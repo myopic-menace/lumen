@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, SG = window.LumenStages, LS = window.LumenStore, HB = window.LumenHabits, PA = window.LumenPast, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, SAID = window.LumenSaid, MU = window.LumenMuscle, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, HE = window.LumenHelps, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, RJ = window.LumenRingJob, SG = window.LumenStages, LS = window.LumenStore, HB = window.LumenHabits, PA = window.LumenPast, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, SAID = window.LumenSaid, MU = window.LumenMuscle, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, HE = window.LumenHelps, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -10,7 +10,7 @@
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 7, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringCk = {}, ringBusy = false, ringEnd = null, gh = null;
-  var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
+  var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false, warming = null;
   var $view = document.getElementById('view');
   // 0.89.2: the scroll listener that set html.scrolled is gone. The veil it switched on was retired in 0.88, and changing a
   // class on the page root at the start and end of every scroll restyled the whole page for nothing.
@@ -44,8 +44,14 @@
     if (window.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(go, 0); });
     setTimeout(go, 400);
   }
+  // The one file is the whole state and more: its text goes over as it is (callText in MainActivity), not inside the JSON.
+  function bigCall(method, args) {
+    var N = window.LumenNative, f = args.files; if (!N.callText || !f || f.length !== 1) return call(method, args);
+    var r = N.callText(nativeTok, method, JSON.stringify(Object.assign({}, args, { files: [Object.assign({}, f[0], { text: '' })] })), f[0].text);
+    return r ? JSON.parse(r) : null;
+  }
   function callAsync(method, args) {
-    return new Promise(function (res) { var id = ++cbN; cbs[id] = res; args = args || {}; args.cb = id; var reply=call(method,args); if (reply && reply.ok===false && !reply.pending) { delete cbs[id]; res(reply); } });
+    return new Promise(function (res) { var id = ++cbN; cbs[id] = res; args = args || {}; args.cb = id; var reply=bigCall(method,args); if (reply && reply.ok===false && !reply.pending) { delete cbs[id]; res(reply); } });
   }
   window.__lumenCb = function (id, o) { var f = cbs[id]; delete cbs[id]; if (f) f(o); };
   window.__lumenBoot = function (tok) { nativeTok = tok; boot(); };
@@ -388,7 +394,7 @@
       asof: mv ? mv + ' workout' + (mv > 1 ? 's' : '') + ' noticed today' : ringInfo && ringInfo.lastSync ? syncedAt() : 'Today' };
   }
   // When the ring was last read: the time today, the day once it isn't.
-  function syncedAt() { var t = LS.localStamp(new Date(ringInfo.lastSync)); return 'Synced ' + (t.slice(0, 10) === today() ? clock(t.slice(11)) : nice(t.slice(0, 10), true)); }
+  function syncedAt() { var t = LS.localStamp(new Date(ringInfo.lastSync)); return 'Synced ' + (t.slice(0, 10) >= today() ? clock(t.slice(11)) : nice(t.slice(0, 10), true)); }
   var REMIND_DAYS = 28;
   // Every reminder still to come, for the phone to schedule.
   function reminderArgs() {
@@ -547,7 +553,7 @@
     return cache[k];
   }
   // The phone missed a walk that day, so its step count is not the day's (autowalk.js).
-  function stepsShort(d) { var k = 'short:' + d; if (!(k in cache)) cache[k] = !S.sample && WK.stepsShort(S, d); return cache[k]; }
+  function stepsShort(d) { var k = 'short:' + d; if (!(k in cache)) cache[k] = !S.sample && WK.stepsShort(S, d, LS.forDay(S, d)); return cache[k]; }
   // The same day's training as it counted up to 0.143, and up to 0.147 (muscle work outside the gym left out), for the before and now page.
   function train147(d) { var k = 'train147:' + d; if (!(k in cache)) cache[k] = S.sample ? trainOf(d) : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }, function (e) { return WK.brisk(S, e); }); return cache[k]; }
   function trainBefore(d) { var k = 'train0:' + d; if (!(k in cache)) cache[k] = S.sample ? trainOf(d) : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }); return cache[k]; }
@@ -557,6 +563,8 @@
   function scores(d) {
     if (!cache[d]) {
       var s = SC.day(S.days, d, Object.assign(scorePlan(d), { drank: drankBefore(d), us: S.units === 'us' })), none = function () { return { score: null, parts: [], notes: [] }; };
+      // After a day logged as ill, or one the ring already called ill, the night shows it goes on: nothing early to watch for.
+      if (!S.sample && s.readiness && (bodyOf(d).k === 'ill' || unwell(SC.addDays(d, -1)))) s.readiness.notes = s.readiness.notes.map(function (n) { return n.replace(/^Possible early signs of illness: /, 'Still looks like an illness: ').replace(' Take it easy, and watch for symptoms.', ' Take it easy.'); });
       cache[d] = { sleep: s.sleep || none(), readiness: s.readiness || none(), activity: s.activity || none() };
     }
     return cache[d];
@@ -938,8 +946,9 @@
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       emptyRing() +
-      '<button class="btn ghost" data-act="sample">Try it with sample data</button>' +
-      '<button class="btn ghost" data-act="howto">How to get the export</button></div>';
+      '<button class="btn ghost" data-act="restore">Restore a backup</button>' +
+      quietFold('empty:more', 'Other ways to start', '', (hasNative() ? '<button class="btn ghost" data-act="import">Import ring export</button>' : '') +
+      '<button class="btn ghost" data-act="howto">How to get the export</button><button class="btn ghost" data-act="sample">Try it with sample data</button>') + '</div>';
   }
 
   /* 0.94: the first screen offers the ring itself, not only an export of its data. Pairing takes the ring away from its
@@ -947,13 +956,13 @@
   function emptyRing() {
     var imp = function (cls) { return '<button class="btn' + cls + '" data-act="import">Import ring export</button>'; }, r = ringInfo;
     if (!hasNative()) return '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and movement scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' + imp('');
-    if (r && r.paired) return '<h2>Your ring is paired</h2><p class="muted">' + (ringBusy ? 'Reading it now.' : 'Scores show here once Lumen has read a night from it. Wear it to bed, then sync in the morning.') + '</p>' + ringWhyText() + ringMainBtn('') + imp(' ghost');
+    if (r && r.paired) return '<h2>Your ring is paired</h2><p class="muted">' + (ringBusy ? 'Reading it now.' : 'Scores show here once Lumen has read a night from it. Wear it to bed, then sync in the morning.') + '</p>' + ringWhyText() + ringMainBtn('');
     var going = r && r.pendingPair || S.ringSetup && rsetup().step > 0;
     if (going) return '<h2>Finish connecting your ring</h2><p class="muted">' + (r && r.pendingPair ? 'Setup is waiting at step 4, pairing.' : 'Setup is at step ' + Math.min(rsetup().step, 4) + ' of 5.') + ' It picks up where you left off.</p>' +
-      '<button class="btn" data-act="ringcard">' + ic('ringi') + (r && r.pendingPair ? 'Resume ring setup' : 'Continue ring setup') + '</button>' + imp(' ghost');
+      '<button class="btn" data-act="ringcard">' + ic('ringi') + (r && r.pendingPair ? 'Resume ring setup' : 'Continue ring setup') + '</button>';
     return '<h2>Connect your ring</h2><p class="muted">Lumen can read the ring itself and work out your sleep, readiness and movement scores on this phone.</p>' +
       '<button class="btn" data-act="ringcard">' + ic('ringi') + 'Pair your ring' + '</button>' +
-      '<p class="small muted emptynote">Pairing needs a factory reset and takes the ring out of its maker\'s app. To keep that app, import its export instead.</p>' + imp(' ghost');
+      '<p class="small muted emptynote">Pairing needs a factory reset and takes the ring out of its maker\'s app. To keep that app, import its export instead, under Other ways to start.</p>';
   }
   /* 0.94: every sheet over a page is built here, so they all share one header, one Close at the top right and the same
      ways out: Close, a tap outside, a drag down on the handle or header, Escape and Back. */
@@ -996,7 +1005,7 @@
     var notes = [];
     ['readiness', 'sleep'].forEach(function (k) { sc[k].notes.forEach(function (n) { if (notes.indexOf(n) < 0 && !/^An estimated night stops at |^Sleep quality needs more than/.test(n)) notes.push(n); }); });
     // A note that sums up the signs has said each of them: not again on its own line, worked out a little differently.
-    var sum = notes.filter(function (n) { return /^(Take it easy today|Possible early signs of illness): /.test(n); })[0] || '';
+    var sum = notes.filter(function (n) { return /^(Take it easy today|Possible early signs of illness|Still looks like an illness): /.test(n); })[0] || '';
     return !sum ? notes : notes.filter(function (n) { return !(/heart rate/.test(sum) && /^Your heart rate asleep is /.test(n) || /HRV/.test(sum) && /^HRV is \d+% below/.test(n) || /temperature/.test(sum) && /^Body temperature is /.test(n)); });
   }
   // What sleep debt is measured against on a day, in hours: the person's own usual sleep (SC.sleepNeed), not the
@@ -1012,7 +1021,7 @@
     if (SC.signal(r,'hrAvg')!=null) vit.push(['Overnight mean',Math.round(r.hrAvg),'bpm',versus(r.hrAvg,usual(d,p=>SC.source(r,'hrAvg')===SC.source(p,'hrAvg')?SC.signal(p,'hrAvg'):null),1,'',false)]);
     if (low !== null) vit.push(['Lowest heart rate', Math.round(low), 'bpm', ['Recorded minimum','']]);
     if (r.tempDev !== undefined) vit.push(['Temperature', tempText(r.tempDev), tempUnit(), [Math.abs(r.tempDev) < 0.3 ? 'Normal' : r.tempDev > 0 ? 'Warmer than usual' : 'Cooler than usual', Math.abs(r.tempDev) < 0.3 ? '' : 'dn']]);
-    if (r.resp !== undefined) vit.push([SC.breathEst(r) ? 'Breathing, estimated' : 'Breathing', r.resp.toFixed(1), 'a minute', versus(r.resp, usual(d, function (p) { return SC.breathEst(p) === SC.breathEst(r) ? p.resp : undefined; }), 0.5, '', false)]);
+    if (r.resp !== undefined) vit.push([SC.breathEst(r) ? 'Breathing rate, estimated' : 'Breathing rate', r.resp.toFixed(1), 'a minute', versus(r.resp, usual(d, function (p) { return SC.breathEst(p) === SC.breathEst(r) ? p.resp : undefined; }), 0.5, '', false)]);
     return vit;
   }
   function floorState() {
@@ -1134,13 +1143,15 @@
     var sc = scores(d), rd = sc.readiness.score, sl = sc.sleep.score, bits = [];
     var title = [rd !== null ? 'Readiness ' + rd : '', sl !== null ? 'Sleep ' + sl : ''].filter(Boolean).join(' · ') || 'Last night';
     // A body that is asking for rest is the first thing to know in the morning, so it goes first.
-    var ill = (sc.readiness.notes || []).map(function (n) { return typeof n === 'string' ? n : n && (n.text || n.t) || ''; }).filter(function (n) { return /^(Take it easy today|Possible early signs of illness): /.test(n); })[0];
+    var ill = (sc.readiness.notes || []).map(function (n) { return typeof n === 'string' ? n : n && (n.text || n.t) || ''; }).filter(function (n) { return /^(Take it easy today|Possible early signs of illness|Still looks like an illness): /.test(n); })[0];
     if (ill) bits.push(ill.split('. ')[0].replace(/\.$/, ''));
     bits.push(nightText(r) + napTxt(r));
     var db = SC.debt(S.days, d, sleepNeedH(d));
     if (db && db.min >= DEBT_SAY) bits.push(SC.hm(db.min * 60) + ' sleep debt');
-    var n = null; try { n = nextAction(); } catch (e) { n = null; }
-    if (n && n.text) bits.push('Next: ' + n.text);
+    var n = null, rest = false; try { rest = !!ill || unwell(d) || !!restWord(d); } catch (e) { }
+    // The day's own step says more than "Morning check-in", which waits on Today anyway.
+    try { n = rest ? null : nextAction(); if (n && n.act === 'qstart' && n.id === 'morning') { var st = roadStepNow(), ro = st && S.longPlan?.now ? roadDay() : null; n = st ? { text: ro && /small version/.test(ro.step) ? ro.step : st.text } : n; } } catch (e) { n = null; }
+    if (rest) bits.push('Rest today'); else if (n && n.text) bits.push('Next: ' + n.text);
     return { title: title, text: bits.join(' · ') };
   }
   // Today's daytime stress line: minutes that looked like stress or recovery while still. '' without data.
@@ -1199,7 +1210,7 @@
   // Which way is better for a measure, for the arrows on Today: 1 higher, -1 lower, 0 neither.
   var GOOD = { total: 1, deep: 1, rem: 1, eff: 1, sleep: 1, readiness: 1, hrv: 1, rhr: -1, hrAvg: -1, hrLow: -1, steps: 1, activeCal: 1, bed: 0, tempDev: 0, resp: 0, weight: 0 };
   var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', spo2: 'aqua', vo2est: 'teal', vo2walk: 'teal', steps: 'teal', activeCal: 'teal', weight: 'peri' };
-  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', bdi: 'an hour', vo2est: 'mL/kg/min', vo2walk: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g', caffeine: 'mg', exMin: 'min', stressMin: 'min', restoreMin: 'min', napMin: 'min', z2Min: 'min', z45Min: 'min' };
+  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', bdi: 'an hour', vo2est: 'mL/kg/min', vo2walk: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g', caffeine: 'mg', exMin: 'min', stressMin: 'min', restoreMin: 'min', napMin: 'min', z2Min: 'min', z45Min: 'min', hrStill: 'bpm', recIdx: '%' };
   var MSHEET = { bp: 'bp', kg: 'weight', mood: 'checkin', gut: 'bath', drink: 'drink', symptom: 'symptom' };
   // A number with nothing in it yet offers the sheet that logs it.
   var MLOG = { weight: ['kg', 'Log weight'], fatPct: ['kg', 'Log weight'], kcal: ['food', 'Log food'], protein: ['food', 'Log food'], energy: ['mood', 'Check in'], stress: ['mood', 'Check in'],
@@ -1220,7 +1231,7 @@
     recIdx: 'How far into the night your heart rate reached its lowest. In the first half usually means your body settled early; late in the night often follows a late meal, alcohol or a hard evening workout.',
     stressMin: 'Daytime minutes when your heart rate was high for that hour of the day and HRV low while you were sitting still.',
     restoreMin: 'Daytime minutes when your heart rate was low and HRV high while you were still: rest, a calm walk, breathing.',
-    bdi: 'How many times an hour your blood oxygen dipped while you slept. It is read against your own usual, never a sea-level norm. Talk to a doctor about snoring, gasping or daytime sleepiness whatever this shows.',
+    bdi: 'How many times an hour your blood oxygen dipped while you slept. Talk to a doctor about snoring, gasping or daytime sleepiness whatever this shows.',
     deep: 'Deep sleep is the most physically restorative stage. It varies a lot night to night, so the trend matters more than one night.',
     rem: 'REM sleep is the dreaming stage, linked with memory and mood.',
     eff: 'The share of time in bed spent asleep. Lying still awake can read as sleep.',
@@ -1235,7 +1246,7 @@
     tempDev: 'Skin temperature against your own normal. A rise of half a degree or more can come before illness.',
     resp: 'Breaths a minute while asleep. It is usually very steady, so a change stands out.',
     bed: 'When you went to bed. A regular bedtime is one of the strongest levers on sleep quality.',
-    steps: 'Steps for the day, counted by your phone or another app. The ring doesn\'t send Lumen a step count.', activeCal: 'Calories burned by moving, beyond what your body uses at rest. An estimate from the ring\'s motion, your weight and the workouts you log.', weight: 'Your logged weight.',
+    steps: 'Steps for the day, counted by your phone or another app.', activeCal: 'Calories burned by moving, beyond what your body uses at rest. An estimate from the ring\'s motion, your weight and the workouts you log.', weight: 'Your logged weight.',
     // 0.77: the rest of what Trends charts most, so each chart can say what its number is.
     exMin: 'Minutes of cardio and workouts, on the days you did any.',
     z2Min: 'Minutes of easy, steady effort (zone 2), the pace where you can still talk.',
@@ -1254,11 +1265,12 @@
   var MCHIPS = ['total', 'hrv', 'rhr', 'tempDev', 'resp', 'spo2', 'vo2est', 'deep', 'rem', 'eff', 'bed', 'readiness', 'sleep', 'steps', 'activeCal'];
   // Resting heart rate: the lowest 5 minutes of a night the ring measured. Without one, the resting value another app
   // gives, then the lowest 5 minutes from an import, then the lowest reading.
+  function lowestOf(l) { var m = Infinity; for (var i = 0; i < l.length; i++) m = Math.min(m, l[i][1]); return m; }
   function restHR(r) {
     if (!r) return null;
-    if (r.hrSource === 'ring' && Array.isArray(r.hrNight) && r.hrNight.length >= 6) return Math.min.apply(null, r.hrNight.map(function (p) { return p[1]; }));
+    if (r.hrSource === 'ring' && Array.isArray(r.hrNight) && r.hrNight.length >= 6) return lowestOf(r.hrNight);
     if (r.hrRest != null && isFinite(r.hrRest)) return r.hrRest;
-    if (Array.isArray(r.hrNight) && r.hrNight.length >= 6) return Math.min.apply(null, r.hrNight.map(function (p) { return p[1]; }));
+    if (Array.isArray(r.hrNight) && r.hrNight.length >= 6) return lowestOf(r.hrNight);
     return SC.val(r, 'hrLow');
   }
   // A measure's value shown with its unit, short enough for a tile.
@@ -1284,7 +1296,8 @@
     // Like with like: only days read the same way as this one (or as the newest, when this one has nothing).
     var a = sameStat(k, spanDays(SC.addDays(d, -1), 30), d);
     if (a.n < 5) return null;
-    var vals = a.pts.map(function (p) { return p.v; }), mu = a.avg, sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - mu) * (v - mu); }, 0) / Math.max(1, a.n - 1));
+    var vals = a.pts.map(function (p) { return p.v; }), mu = k === 'tempDev' ? 0 : a.avg, sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - mu) * (v - mu); }, 0) / Math.max(1, a.n - 1));
+    // A temperature is already a change from the usual, so its usual is none: a week of fever doesn't move it.
     // The middle half of nights, and never past what was really read: no score of 102 and no minutes below zero.
     return { avg: mu, sd: sd, n: a.n, lo: Math.max(mu - sd * 0.67, Math.min.apply(null, vals)), hi: Math.min(mu + sd * 0.67, Math.max.apply(null, vals)) };
   }
@@ -1304,7 +1317,7 @@
     return { up: x > 0, tone: !g ? 'flat' : (x > 0) === (g > 0) ? 'up' : 'dn', text: text };
   }
   function newestRing() { var l = dayList(); return l[l.length - 1] || null; }
-  // Last night's other numbers in one line, for the row under Today's first screen. Each is a tap away on All metrics.
+  // Last night's other numbers in one line, for the row under Today's first screen. Each is a tap away on Last night's numbers.
   var NIGHTLY = [['hrv', 'HRV'], ['rhr', 'resting HR'], ['tempDev', 'temp'], ['resp', 'breathing']];
   function lastNightLine(d) {
     return cap(NIGHTLY.map(function (t) { var v = TM[t[0]].get(d); return v === null || v === undefined || !isFinite(v) ? '' : t[1] + ' ' + mval(t[0], v) + (MUNIT[t[0]] ? ' ' + MUNIT[t[0]] : ''); }).filter(Boolean).join(' · '));
@@ -1333,14 +1346,14 @@
     var k = met.k, m = TM[k], d = newestRing() || today(), n = met.range || 30, list = spanDays(d, n), a = tstat(k, list);
     var h = metricHead(m.name);
     var have = MCHIPS.filter(function (x) { return tstat(x, spanDays(d, 30)).n >= MIN_T; });
-    var night = NIGHTK.indexOf(k) >= 0 || ['spo2', 'bdi'].indexOf(k) >= 0, lt = !night && m.get(d) == null ? latestOf(k, today()) : null;
+    var night = NIGHTK.indexOf(k) >= 0 || ['spo2', 'bdi', 'recIdx'].indexOf(k) >= 0, lt = !night && m.get(d) == null ? latestOf(k, today()) : null;
     if (lt) d = lt.d; // a weight from three days ago is that day's, not last night's
     var v = m.get(d), u = usualOf(k, d), c = cmpUsual(k, d, v), r = S.days[d] || {};
     var bn = k === 'bdi' ? SC.breathing(S.days, d) : null;
     if (bn) h += '<div class="glass card mhero"><span class="kicker">Last 30 nights</span><div class="mbig"><b>' + (bn.word || bn.n + ' of ' + SC.BREATH_N) + '</b><small>' + (bn.word ? 'disturbances' : 'nights so far') + '</small></div>' +
-      (bn.word ? '<p class="msay">About ' + bn.mid.toFixed(1) + ' an hour on a typical night</p>' : '') +
+      (bn.word ? '<p class="msay">' + (bn.word === 'Few' ? 'Under 5' : 'About ' + rnd(bn.mid)) + ' an hour on a typical night</p>' : '') +
       (bn.word && bn.word !== 'Few' ? '<p class="small" style="margin:10px 0 0">A ring is only a rough guide. If this stays, or you snore, gasp or feel sleepy by day, ask a doctor about a sleep test.</p>' : '') +
-      why('Few is under 5 an hour, some is 5 to 15, many is 15 or more. Counted from ' + bn.n + ' night' + (bn.n === 1 ? '' : 's') + '. High altitude can raise it. This can\'t find or rule out sleep apnea.') + '</div>';
+      why('Few is under 5 an hour, some is 5 to 15, many is 15 or more. Counted from ' + bn.n + ' night' + (bn.n === 1 ? '' : 's') + '. High altitude can raise it. A mild case can read as few, so this can\'t rule out sleep apnea.') + '</div>';
     h += '<div class="glass card mhero"><span class="kicker">' + (night ? (d === today() ? 'Last night' : 'Night ending ' + nice(d, true)) : nice(d)) + '</span>' +
       '<div class="mbig"><b>' + esc(mval(k, v)) + '</b>' + (MUNIT[k] ? '<small>' + MUNIT[k] + '</small>' : '') + '</div>' +
       (c ? '<p class="msay">' + esc(usualSay(k, c)) + '</p>' : '') + why((u ? 'Your usual is ' + esc(withUnit(mval(k, u.lo) + (/^[+−-]/.test(mval(k, u.lo) + mval(k, u.hi)) || /^[+−-]/.test(mval(k, u.hi)) ? ' to ' : '–') + mval(k, u.hi), MUNIT[k])) + ', the middle of your last ' + u.n + ' days. ' : 'Lumen needs 5 days of this to know your usual. ') + esc(MEAN[k] || ''));
@@ -1353,15 +1366,18 @@
       ways.push(quietFold('mnight', 'Through the night', '', fold));
     }
     if (k === 'steps' && stepsShort(d)) h += '<p class="small" style="margin:10px 0 0">At least. Your phone missed most of a walk, so this day is left out of your score and step goal.' + (r.stepsRing > r.steps ? ' Your ring counted about ' + TM.stepsRing.fmt(r.stepsRing) + '.' : '') + '</p>';
+    // Half as many again by the ring is past what its estimate can be off by: the phone lay somewhere.
+    else if (k === 'steps' && r.stepsRing >= 1000 && r.stepsRing >= 1.5 * r.steps && d !== today()) h += '<p class="small" style="margin:10px 0 0">Your ring counted about ' + TM.stepsRing.fmt(r.stepsRing) + ', so your phone missed some.</p>';
     if (k === 'activeCal' && r.activeCalLogged > 0) h += '<p class="small" style="margin:10px 0 0">The ring\'s motion shows ' + fmtNum(r.activeCalRing) + ' kcal. Your logged workouts add about ' + fmtNum(r.activeCalLogged) + ' it could not see.</p>';
     if (k === 'total' && v != null && (r.stagesMissing || r.sleepEstimated)) h += '<p class="small" style="margin:10px 0 0">' + (r.nightCut ? 'The ring stopped reading at ' + esc(QZ.clock12(BD.clockMin(r.bedEnd))) + ', so you may have slept longer.' : r.sleepFrom ? 'About: worked out from ' + (r.sleepFrom === 'heart' ? 'overnight heart readings and movement' : 'how still you were') + ', since the ring doesn\'t send sleep stages to Lumen.' : 'Time in bed only. Lumen isn\'t sure how much of it was sleep.') + '</p>';
     if (k === 'resp' && SC.breathEst(r)) h += '<p class="small" style="margin:10px 0 0">An estimate from the rhythm your breath gives your heartbeat. It is left blank on nights it isn\'t clear, and your scores don\'t use it yet.</p>';
     if (k === 'spo2') {
       if (r.spo2Est) h += '<p class="small" style="margin:10px 0 0">An estimate from the ring\'s light readings. It can be a few points off, so watch the trend, not one night.</p>';
-      var ar = AL.spo2Range(S.altFt), rd = v != null ? AL.spo2Read(v, S.altFt) : null;
-      h += '<p class="small" style="margin:10px 0 0">' + (S.altFt ? 'At your home altitude (' + fmtNum(Math.round(S.altFt)) + ' ft), ' : 'At sea level, ') + 'overnight readings around ' + ar.lo + '–' + ar.hi + '% are common' +
-        (rd === 'low' ? '. Last night was well under that; if it keeps happening, or you wake short of breath, talk to a clinician.' : rd === 'below' ? '. Last night was a little under that.' : '.') +
-        (S.altFt ? '' : ' Set your home altitude in Settings → Goals and units → More options: higher up, healthy readings run lower.') + '</p>';
+      var af = knownFt(), ar = AL.spo2Range(af), rd = v != null ? (v < AL.spo2Low(af, r.spo2Est) ? 'low' : AL.spo2Read(v, af)) : null;
+      // Without an altitude nothing is called usual or low: an ordinary night in Denver is low for the coast.
+      h += af === null ? '<div class="inrow" style="margin:10px 0 0">' + fld('Home altitude <i>feet</i>', inp('alt-ft', '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div><p class="small">Shows what is usual where you live.</p>'
+        : '<p class="small" style="margin:10px 0 0">Usual at ' + fmtNum(Math.round(af)) + ' ft: ' + ar.lo + '–' + ar.hi + '%' +
+        (rd === 'low' ? '. Last night was well under that. If it keeps happening, or you wake short of breath, talk to a clinician.' : rd !== 'ok' && rd ? '. Last night was a little under that.' : '.') + '</p>';
     }
     if (k === 'vo2est') {
       var drop = AL.vo2Drop(S.altFt);
@@ -1419,7 +1435,7 @@
   }
   var ALLM = [['Sleep', ['total', 'deep', 'rem', 'eff', 'bed', 'sleep']], ['Heart', ['hrv', 'rhr', 'hrAvg', 'readiness']], ['Body', ['tempDev', 'resp', 'weight']], ['Movement', ['steps', 'activeCal']]];
   function viewAllMetrics() {
-    var d = newestRing() || today(), h = metricHead('All metrics') + '<div class="mh-i">' + why('Every number from the ring and your log, against your usual: the 30 days before it. An arrow marks one away from your usual. Tap it to see by how much.') + '</div>';
+    var d = newestRing() || today(), h = headWhy(metricHead(d === today() ? 'Last night’s numbers' : 'Newest numbers'), 'Every number from the ring and your log, against your usual: the 30 days before it. An arrow marks one away from your usual. Tap it to see by how much.');
     ALLM.forEach(function (g) {
       var rows = g[1].map(function (k) {
         var dd = k === 'weight' ? (tstat(k, spanDays(today(), 30)).pts.slice(-1)[0] || {}).d : d, v = dd ? TM[k].get(dd) : null;
@@ -1468,7 +1484,7 @@
   }
   // A session started from the evening plan runs as long as the plan says.
   function eveBreath() { try { var p = eveNow(), m = eveMin(); if (breath && p && p.mins && m >= p.breathe - 60 && m <= p.bed + 60) { breath.min = p.mins; render(true); } } catch (e) { } }
-  function breathedSince(at) { return LS.forDay(S, HB.today(S)).some(function (e) { return e.type === 'breath' && BD.clockMin(e.at) !== null && (BD.clockMin(e.at) < 720 ? 1440 : 0) + BD.clockMin(e.at) >= at; }); }
+  function breathedSince(at) { return LS.forDay(S, HB.today(S)).some(function (e) { var m = e.type === 'breath' ? clockOf(e.at) : null; return m !== null && m >= at; }); }
   // Tonight's step on Today, one at a time (Everett's pick): the one to do now, else the next one and its time. Tonight has the rest.
   function eveStep() {
     var p = eveShown(); if (!p) return null;
@@ -1519,11 +1535,11 @@
         'Your usual bedtimes leave too little time for ' + (b.goal ? 'your ' + esc(SC.hm(b.goal)) + ' goal' : 'enough sleep') + ', so this one is earlier, an hour at most.') +
         (b.late && !b.short ? ' Nights after ' + esc(clockMin(b.late.after)) + ' averaged ' + b.late.score + ' points lower' + (b.late.hrv > 0 ? ' and ' + b.late.hrv + ' ms less HRV' : '') + '.' : '') +
         ' The window stays within an hour of your usual bedtime, ' + esc(clockMin(b.usual)) + '.</p>');
-    } else if (!cw) say += ' ' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + (b.even ? 'Across ' + b.nights + ' nights, no bedtime near your usual one clearly scored better than the others.' : 'After ' + Math.max(0, 10 - b.nights) + ' more nights with a sleep score, Lumen picks the window from the nights you slept best.');
+    } else if (!cw) say += ' ' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + (b.even ? 'Across ' + b.nights + ' nights, no bedtime near your usual one clearly scored better than the others.' : b.nights >= 10 ? 'Your nights don’t point to one best bedtime yet.' : 'After ' + (10 - b.nights) + (b.nights === 9 ? ' more night' : ' more nights') + ' with a sleep score, Lumen picks the window from the nights you slept best.');
     if (how) h += how.replace('~~', why(say) + '</div>');
     var now = new Date(), nm = now.getHours() * 60 + now.getMinutes(); if (nm < 720) nm += 1440;
     var taken = suppState(today()), caf = LS.forDay(S, today()).filter(function (e) { return e.type === 'caffeine'; }).pop();
-    var cafMin = caf ? BD.clockMin(caf.at) + (caf.at.slice(0, 10) > today() && BD.clockMin(caf.at) < 720 ? 1440 : 0) : 0; // after midnight is later, not earlier
+    var cafMin = caf ? clockOf(caf.at) : 0; // after midnight is later, not earlier
     var steps = tonightRows(), subs = steps.filter(function (x) { return x.sub; }).map(function (x) { return line(x.text, x.sub); }).join('');
     var left = caf && cafMin > 0 && steps.some(function (x) { return x.kind === 'caffeine' && cafMin > x.at; }) ? cafLeft() : null;
     h += '<div class="glass card tn-plan"><h2 class="vh">Tonight\'s plan</h2>' + steps.map(function (x) {
@@ -1701,17 +1717,13 @@
     if (!foods.length) return '';
     var g = OP.plan(S, d), late = d < today() || new Date().getHours() >= 18, Q = MQ.day(foods, { fiber: g.fiber, protein: g.protein }, !!(S.foodComplete && S.foodComplete[d]), late), T = Q.total;
     var n = function (v, u) { return v === null ? '–' : fmtNum(Math.round(v)) + (u ? ' ' + u : ''); };
-    var h = '<div class="glass card mq"><div class="between"><h2>' + (d === today() ? 'Food today' : 'Food that day') + '</h2><span class="small muted">' + n(T.kcal, 'kcal') + '</span></div>' +
-      '<div class="mqtop"><div><b>' + n(T.protein, 'g') + '</b><i>protein' + (Q.protein.target ? ' of ' + Q.protein.target + ' g' : '') + '</i></div><div class="' + (Q.fiber.low ? 'low' : '') + '"><b>' + n(T.fiber, 'g') + '</b><i>fiber of ' + Q.fiber.target + ' g</i>' +
-      (Q.fiber.low ? '<span class="pill warn">Low fiber</span>' : '') + '</div></div>';
-    if (Q.fiber.text && (Q.fiber.low || T.fiber === null)) h += '<p class="small' + (Q.fiber.low ? '' : ' muted') + '">' + esc(Q.fiber.text) + '.' + (Q.fiber.low ? ' ' + esc(MQ.FIBER_IDEAS) : '') + '</p>';
-    h += '<div class="lines">' + Q.meals.map(function (m) {
+    // The day's own numbers stand above this (foodCoverage): here only what to eat when fiber ran low, and the same by time of day.
+    var h = Q.fiber.low ? '<p class="small">' + esc(Q.fiber.text) + '. ' + esc(MQ.FIBER_IDEAS) + '</p>' : '';
+    if (Q.meals.length < 2) return h;
+    h += '<details class="more"><summary>' + (byMeal() ? 'By meal' : 'By time of day') + '</summary><div class="lines">' + Q.meals.map(function (m) {
       var bits = [n(m.kcal, 'kcal'), 'protein ' + n(m.protein, 'g'), 'fiber ' + n(m.fiber, 'g')].join(' · ');
       return '<div class="line mqmeal"><span class="k"><b>' + esc(byMeal() ? cap(m.meal) : clock(foods.filter(function (e) { return (e.meal || 'snack') === m.meal; })[0].at.slice(11))) + '</b><i>' + esc(bits) + '</i>' + (m.notes.length ? '<span class="mqp">' + m.notes.map(function (x) { return '<span class="pill ' + x.tone + '">' + esc(x.text) + '</span>'; }).join('') + '</span>' : '') + '</span></div>';
-    }).join('') + '</div>';
-    h += '<details class="more"><summary>Carbs, fat, sugar and sodium</summary>' + Q.macros.map(function (m) {
-      return '<div class="row monrow"><span class="k">' + esc(m.label) + (m.v === null && m.known ? '<i class="mch">' + m.known + ' of ' + m.of + ' foods have a value</i>' : '') + '</span><span class="v"><b>' + (m.v === null ? '–' : esc(n(m.v, m.unit))) + '</b></span></div>';
-    }).join('') + '<p class="small muted">A number shows only when every food has it. Vitamins and minerals are under Nutrition on the Log.</p></details></div>';
+    }).join('') + '</div></details>';
     return h;
   }
 
@@ -1833,7 +1845,7 @@
       (W.lines.length ? '<ul class="monlines">' + W.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' : '<p class="muted">Much like the week before.</p>') +
       (W.best ? '<p class="small muted">Best night: ' + esc(nice(W.best.d, true)) + ', sleep score ' + Math.round(W.best.v) + '.</p>' : '') + '</div>';
     var C = W.changes, ch = [];
-    if (C.started.length) ch.push(['Started', C.started.join(', ')]);
+    if (C.started.length) ch.push(['First logged', C.started.join(', ')]);
     if (C.stopped.length) ch.push(['Not taken this week', C.stopped.join(', ')]);
     if (C.fresh.length) ch.push(['New in your log', C.fresh.join(', ')]);
     if (C.top.length) ch.push(['Came up most', C.top.join(', ')]);
@@ -1841,9 +1853,10 @@
     for (var i = 0; i < 7; i++) { var a = confirmedNutrient(SC.addDays(W.end, -i), 'fiber'), b = confirmedNutrient(SC.addDays(W.end, -7 - i), 'fiber'); if (Number.isFinite(a)) fib.push(a); if (Number.isFinite(b)) fibOld.push(b); }
     if (fib.length >= 3) { var fa = Math.round(fib.reduce(function (x, y) { return x + y; }, 0) / fib.length), ft = OP.plan(S, W.end).fiber || 30;
       ch.push(['Fiber', fa + ' g a day on ' + fib.length + ' complete days' + (fibOld.length >= 3 ? ' (week before ' + Math.round(fibOld.reduce(function (x, y) { return x + y; }, 0) / fibOld.length) + ' g)' : '') + (fa < ft * 0.5 ? ', low against ' + ft + ' g' : '')]); }
-    var mins = []; for (var j = 6; j >= 0; j--) mins.push(OP.collect(S, SC.addDays(W.end, -j), scores).cardio.reduce(function (x, c) { return x + c.min; }, 0));
+    var mins = []; for (var j = 6; j >= 0; j--) mins.push(aeroMin(SC.addDays(W.end, -j))); // counted the way Targets counts it
     var bb = MV.budget(mins, OP.plan(S, W.end).aerobic || 150);
-    ch.push(['Cardio', bb.done + ' of ' + bb.goal + ' min' + (bb.status === 'met' ? ', target met' : '')]);
+    // That week's own target is only known when the plan still holds it. Without one, it is set against the adult guide, and says so.
+    var own = OP.plan(S, W.end).aerobic; ch.push(['Cardio', (own ? bb.done + ' of ' + bb.goal + ' min' + (bb.status === 'met' ? ', target met' : '') : bb.done + ' min' + (bb.done >= 150 ? ', past' : ' of') + ' the 150 advised for adults') + (mins.some(function (v, i) { return (trainOf(SC.addDays(W.end, i - 6)) || {}).vig >= 1; }) ? '. Hard minutes count twice' : '')]);
     h += '<div class="glass card lines">' + ch.map(function (x) { return '<div class="line observation"><span class="k"><b>' + esc(x[0]) + '</b><i>' + esc(x[1]) + '</i></span></div>'; }).join('') + '</div>';
     if (W.rows.length) {
       h += '<div class="glass card">' + W.rows.map(function (r) {
@@ -2010,7 +2023,9 @@
   function budgetText(b) {
     if (b.status === 'met') return 'Weekly target met: ' + b.done + ' of ' + b.goal + ' min.';
     var days = b.daysLeft === 1 ? 'today' : 'a day for ' + b.daysLeft + ' days';
-    return b.realistic ? 'About ' + b.perDay + ' min ' + days + ' gets you to ' + b.goal + ' by Sunday.' : b.left + ' min left. Any amount still counts; ' + Math.min(60, b.perDay) + ' min ' + days + ' gets you most of the way.';
+    // After an illness, on a trip or on a small day the week isn't something to catch up on.
+    if (!S.sample && (unwell(today()) || dayCtx().low || roadAway(today()) || S.longPlan?.now && road().life.k !== 'normal' && road().life.k)) return 'Any amount counts.';
+    return b.realistic && b.perDay <= 40 ? 'About ' + b.perDay + ' min ' + days + ' gets you to ' + b.goal + ' by Sunday.' : b.left + ' min left. Any amount still counts; ' + Math.min(60, b.perDay) + ' min ' + days + ' gets you most of the way.';
   }
   function fitTrend() {
     var d = today(), list = spanDays(d, 100), out = [];
@@ -2024,14 +2039,17 @@
   function dayCtx() {
     var d = today(), r = S.days[d], morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
     var low = S.sample ? null : MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: false, energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
-    return { illness: r && !S.sample ? SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag : false, low: low ? low.text.replace(/\.?$/, '.') : null };
+    var sign = ringIll(d), fine = sign && saidFine(d), y = SC.addDays(d, -1);
+    // No night yet after a day with signs: nothing says they are gone, so the day starts small.
+    var open = !S.sample && !(r && r.total > 0) && ringIll(y) && !saidFine(y) && !saidFine(d);
+    return { illness: sign && !fine, low: fine ? 'Last night’s readings were off.' : open ? 'Yesterday’s readings were off.' : low ? low.text.replace(/\.?$/, '.') : null };
   }
   function mvdOffer() {
     var d = today(), g = OP.plan(S, d);
     if (S.sample || g.mode !== 'focus' || nextSkipped({ act: 'mmode', id: 'mvd' })) return null;
     var hr = new Date().getHours(); if (hr >= 14) return null;
     var r = S.days[d], morning = LS.forDay(S, HB.today(S)).filter(function (e) { return e.type === 'mood' && e.src === 'morning'; }).pop();
-    return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: r ? SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag : false, energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
+    return MV.mvdReason({ readiness: r ? scores(d).readiness.score : null, sleepSec: r && r.total > 0 && !r.sleepEstimated ? r.total : 0, illness: ringIll(d) && !saidFine(d), energy: morning ? morning.energy : null, stress: morning ? morning.stress : null });
   }
   /* Movement is one page (Everett's pick, Jan 2027): moveNow() is the next session, over the score's own parts;
      moveMore() is today's calories and steps, this week, fitness and the ways on, folded under them. */
@@ -2061,7 +2079,7 @@
     return quietFold('mvweek', 'This week and more', '', h + '<div class="lines mvlines">' + moreLine('au-week', '', 'bars', 'peri', 'Workout recap', 'The last 8 weeks') + moreLine('bsheet', 'mode', MODES[g.mode][2], 'teal', 'Day mode: ' + MODES[g.mode][0], 'Change how hard today is') + '</div>');
   }
   // Day modes. 'focus' is the normal day (its stored name from before).
-  var MODES = { push: ['Push', 'More than usual: a quarter more movement, the training session first.', 'bolt'], focus: ['Normal', 'The full plan: growth on every front.', 'target'], mvd: ['Minimum viable day', 'Just the daily floor and about 60% of the movement target. Still forward, never backward.', 'check'], rest: ['Rest day', 'Recovery: activity goals and training suggestions pause until tomorrow.', 'pause'] };
+  var MODES = { push: ['Push', 'A quarter more movement, training first.', 'bolt'], focus: ['Normal', 'The full plan.', 'target'], mvd: ['Minimum viable day', 'Your daily floor and about 60% of the movement target.', 'check'], rest: ['Rest day', 'Goals and training wait until tomorrow.', 'pause'] };
   function dayMode() { return OP.plan(S, today()).mode; }
   function setMode(m) {
     var d = today(); S.restDays ||= {};
@@ -2069,8 +2087,9 @@
     cache = {}; save();
   }
   function modeHint() {
-    var rd = S.days[today()] ? scores(today()).readiness.score : null;
-    if (rd === null) return '';
+    var R = S.days[today()] ? scores(today()).readiness : null, rd = R ? R.score : null;
+    // An early estimate leans on sleep alone: no reason to push or hold back yet.
+    if (rd === null || R.early) return '';
     return rd >= SC.READY.high ? 'Readiness ' + rd + ': a good day to push if you feel like it.' : rd < SC.READY.fair ? 'Readiness ' + rd + ': a minimum viable day or rest may fit better today.' : 'Readiness ' + rd + ': a normal day fits.';
   }
   function metBack() {
@@ -2232,7 +2251,7 @@
   function roadSlots() { var n = +(S.longPlan || {}).slots; return n >= 1 && n <= 3 ? n : 2; }
   // The two safety questions: true when both are no, false when either is yes, null until both are answered.
   function roadSafe() { var A = (S.longPlan || {}).ask || {}; return A.heart === 'y' || A.signs === 'y' ? false : A.heart === 'n' && A.signs === 'n' ? true : null; }
-  function roadLabs() { var L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (!hold && roadSlide()) hold = 'slide'; if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return o; }
+  function roadLabs() { if (cache.roadlabs) return cache.roadlabs; var box = cache, L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (!hold && roadSlide()) hold = 'slide'; if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return box.roadlabs = o; }
   /* The sore places of a day: the check-in's answer, and "sore legs" said or typed in Log, which counts as much. null when
      neither says anything. */
   var SORE_AT = [[/^sore (?:lower |upper |whole )?(?:legs?|quads?|hamstrings?|cal(?:f|ves)|thighs?|glutes?)$/i, 'legs'], [/^sore (?:lower |upper |whole )?back$/i, 'back'], [/^sore (?:upper )?(?:arms?|biceps?|triceps?|shoulders?)$/i, 'arms']];
@@ -2243,14 +2262,19 @@
     return had || at.length ? at : null;
   }
   function legsSore(d) { return (soreSpots(d) || []).filter(function (x) { return x === 'legs' || x === 'back'; }); }
-  // Ill by what was logged or by the signs of the night. Away by the dates set, or by a night in a far time zone.
+  // Ill by what was logged or by the signs of the night. Away by the dates set, or by a far time zone.
   function roadIll(d) { var k = 'roadill:' + d; return k in cache ? cache[k] : (cache[k] = d <= today() && unwell(d)); }
   function roadAway(d) {
     var k = 'roadaway:' + d; if (k in cache) return cache[k]; if (LS.awayOn(S, d)) return cache[k] = true;
-    var z = S.sample ? null : LL.zoneOf(S.days[d]); return cache[k] = z !== null && LL.abroad(z, spanDays(SC.addDays(d, -1), 28).map(function (x) { return LL.zoneOf(S.days[x]); }));
+    if (S.sample) return cache[k] = false;
+    // Two months of nights say where home is, so a trip of three weeks doesn't become it. Today goes by the clock the phone
+    // is on: away from the landing on, and home again once home. An earlier day counts as away by its night or its evening.
+    var home = spanDays(SC.addDays(d, -1), 56).map(function (x) { return LL.zoneOf(S.days[x]); }), far = function (z) { return LL.abroad(z, home); }, t = today();
+    if (d === t) return cache[k] = far(-new Date().getTimezoneOffset());
+    return cache[k] = far(LL.zoneOf(S.days[d])) || d < t && d > SC.addDays(t, -20) && far(PL.evening(d));
   }
   function roadDays() {
-    return { days: S.days, train: trainOf, rest: function (d) { return !!S.restDays?.[d]; }, ill: bodyOff, signs: roadIll, away: roadAway,
+    return { days: S.days, today: today(), short: stepsShort, train: trainOf, rest: function (d) { return !!S.restDays?.[d]; }, ill: bodyOff, signs: roadIll, away: roadAway,
       minimum: function (d) { return !S.sample && QZ.gear(S, d) === 'mvd'; }, sore: function (d) { return legsSore(d).length > 0; } };
   }
   // What the plan for the week starting `mon` is worked out from. A test counts the moment it is typed in; Lumen's own
@@ -2303,9 +2327,9 @@
      one short check, something past sleep and exercise, or the week's first step. ---------- */
   // Average heart rate asleep for each of the last 26 weeks, with the ring or app it came from. A week of two sources says nothing.
   function roadSlide() {
-    if (S.sample) return null; var k = 'slide:' + today(); if (k in cache) return cache[k];
+    if (S.sample) return null; var k = 'slide:' + today(), sun = SC.addDays(LF.monday(today()), -1); if (k in cache) return cache[k]; // whole weeks, so its numbers hold still from Monday to Sunday
     var W = []; for (var i = 26; i > 0; i--) {
-      var end = SC.addDays(today(), -7 * (i - 1)), v = [], src = {}, ill = 0, away = 0;
+      var end = SC.addDays(sun, -7 * (i - 1)), v = [], src = {}, ill = 0, away = 0;
       for (var j = 0; j < 7; j++) { var d = SC.addDays(end, -j), y = S.days[d], h = y && SC.signal(y, 'hrAvg'); if (h) { v.push(h); src[SC.family(SC.source(y, 'hrAvg'))] = 1; } if (bodyOff(d)) ill++; if (LS.awayOn(S, d)) away++; }
       var fam = Object.keys(src); W.push({ bpm: v.length >= 3 && fam.length === 1 ? v.reduce(function (t, x) { return t + x; }, 0) / v.length : null, src: fam[0] || '', sick: ill >= 3, away: away >= 4 });
     }
@@ -2344,6 +2368,11 @@
     if (!o || o.kind === 'step') return cache[k] = o;
     var key = roadKey(o), go = o.note ? ['mroadnote', key] : o.kind === 'extra' ? ['mroadtake', key] : { size: R.P.who.noSize === 'weight' ? ['mwhgo', 'kg'] : ['mwhopen', 'weight'], smoke: ['bsmoke', 'n'], bp: ['mwhgo', 'bp'], push: ['mroadfit', 'push'], test: walkTest() ? [walkTest(), ''] : ['mroadfit', ''], waist: ['mwhopen', 'weight'] }[o.k];
     if (o.k === 'size' && o.kind === 'check') { o.step = 'Add your ' + R.P.who.noSize; if (!/and/.test(R.P.who.noSize)) { o.btn = 'Add it'; o.why = 'Your fitness number needs it. One minute.'; } }
+    if (o.k === 'push' && o.kind === 'check') {
+      // A set already in the log says what to beat. It was rarely their most, so the count is still theirs to make.
+      var was = null; LS.ofType(S, 'strength').forEach(function (e) { if (e.exercise !== 'Push-up' || e.day > t || e.day < SC.addDays(t, -56)) return; (e.sets || []).forEach(function (x) { if (x.reps > 0 && (!was || x.reps > was.n)) was = { n: +x.reps, d: e.day }; }); });
+      if (was) o.why = 'You did ' + was.n + ' in a set on ' + nice(was.d, true) + '. Is that your most?';
+    }
     if (o.k === 'smoke' && o.kind === 'check') { o.step = 'Do you smoke?'; o.btn = 'No'; }
       o.act = go[0]; o.id = go[1]; o.alts = (o.k === 'smoke' && o.kind === 'check' ? [{ act: 'bsmoke', id: 'y', btn: 'Yes' }] : []).concat({ act: 'mroadoff', id: key, btn: 'Not now' });
     return cache[k] = o;
@@ -2361,7 +2390,13 @@
   }
   function roadStep(k) { return road().plan.steps.filter(function (s) { return s.k === k && !s.paused; })[0] || null; }
   // A day logged as unwell, or one whose night showed the signs.
-  function unwell(d) { return !S.sample && (bodyOff(d) || !!S.days[d] && SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag); }
+  function unwell(d) { return !S.sample && (bodyOff(d) || ringIll(d) && !saidFine(d)); }
+  // The night's own signs of illness. "I feel fine" that day wins over them: the day is then a small one, not a day of rest.
+  function ringIll(d) { return !S.sample && !!S.days[d] && !!SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag; }
+  function illSigns() { return 'Last night’s readings ' + (unwell(SC.addDays(today(), -1)) ? 'still look like an illness.' : 'look like the start of an illness.'); }
+  function saidFine(d) { var i = ''; LS.forDay(S, d).forEach(function (e) { if (e.type === 'mood' && e.issue != null) i = e.issue; }); return i === 'resolved'; }
+  // Hard minutes are never suggested outside the roadmap's own gate: four weeks of easy minutes, both safety questions, no hold, not unwell.
+  function hardOpen() { if (S.sample) return true; if (unwell(today()) || bodyNow().k === 'care') return false; return !!roadStep('hard') || LP.hardGate(road().P).ok; }
   // This week so far: training minutes before today, today's, and the daily steps before today.
   function roadWeek(R) {
     var W = [], done = { mod: 0, vig: 0, str: 0 }, sum = 0, n = 0, wellSum = 0, well = 0, i, now = today();
@@ -2372,6 +2407,8 @@
     }
     return { week: W, done: done, sum: sum, n: n, wellSum: wellSum, well: well, ill: unwell(now), dow: (new Date(now + 'T12:00:00Z').getUTCDay() + 6) % 7 };
   }
+  // Steps a day so far: the days before today, and today once it lifts them, as the Sunday look-back counts it.
+  function roadWalk(W) { var m = W.sum / W.n, t = W.week[W.dow].steps; return t > m ? (W.sum + t) / (W.n + 1) : m; }
   // Today's share of the week, for the kind of day picked this morning.
   function roadToday() {
     var k = 'roadday:' + today() + ':' + new Date().getHours(); if (cache[k] !== undefined) return cache[k];
@@ -2410,6 +2447,11 @@
     var m2 = LL.dots({ done: done, lost: lost, dow: dw, need: need, today: t, off: F.usual ? F.off : null }); need = m2.slice(dw + 1).filter(function (v) { return v === 'plan'; }).length;
     return { dots: m2, need: need, left: Math.min(2, m2.slice(dw + 1).filter(function (v) { return v === 'spare'; }).length + (t === 'spare' ? 1 : 0)) };
   }
+  // Training that no longer fits before bed (RM.fitsNow, as on Today) isn't asked for.
+  function roadLate(o) {
+    if (S.sample || !(o.min || o.kind === 'steps')) return false; var n = new Date(), min = n.getHours() * 60 + n.getMinutes(), night = whyNight();
+    return min >= 1020 && !!night && !RM.fitsNow(o.kind === 'steps' ? 'walk' : o.k === 'strength' ? 'strength' : 'cardio', min, night);
+  }
   var ALT = { full: 'Back to full size', short: 'Shorter', skip: 'Not today', room: '10 minutes in your room', walk: 'A walk instead' };
   // The one thing for today in plain words: what, why in one short line, and what else can be done about it.
   function roadNow(o, D) {
@@ -2417,6 +2459,7 @@
     var then = nx >= 0 ? 'Next: ' + (nx === dw + 1 ? 'tomorrow' : dn[nx]) + '.' : 'This week is done.';
     if (F.k === 'sick' || o && o.kind === 'rest') return { k: '', step: 'Just rest', why: 'The plan waits. Nothing counts as missed.', mode: 'sick', alts: [] };
     if (!o) return null;
+    if (roadLate(o)) return { k: '', step: eveMin() > bedNow().target ? 'Time for bed' : 'In bed by ' + clockMin(bedNow().target), why: 'It’s late for a workout. Nothing counts as missed.', mode: o.why === 'away' || F.k === 'away' ? 'trip' : F.k === 'busy' ? 'busy' : F.k === 'back' ? 'back' : 'late', act: 'mopen', id: 'tonight', btn: 'Tonight’s plan', alts: [] };
     if (o.kind === 'free' && o.why === 'moved') return { k: '', step: 'Free today', mode: 'moved', why: o.optional ? 'Nothing counts as missed.' : nx >= 0 ? 'Moved to ' + (nx === dw + 1 ? 'tomorrow' : dn[nx]) + '. Nothing counts as missed.' : 'Let go for this week. Nothing to catch up on.', alts: [] };
     if (o.kind === 'free') return { k: '', step: 'Free today', mode: 'free', why: then, alts: [] };
     if (o.kind === 'done') return { k: '', step: 'Done for today', mode: 'done', why: then, alts: [] };
@@ -2518,7 +2561,7 @@
     else if (!G && gymShort()) h += '<h2>10 minutes of strength</h2><p class="gym-when">Anywhere. This week is smaller.</p><button class="btn" data-act="mroadgo" data-id="strength">' + (S.workout ? 'Continue' : 'Start') + '</button><button class="btn ghost" data-act="mroadalt" data-id="full">Full session</button>';
     else if (!G) { var nx = week.filter(function (x) { return x.d > nd && x.kind !== 'free'; })[0]; h += '<h2>Free today</h2><p>Next is ' + lcFirst(gymName(nx ? nx.kind : 'lift')) + ' on ' + (nx ? WDL(nx.d) : 'Monday') + '.</p>'; }
     else if (G.done) h += '<h2>' + gymDid(G.kind) + '</h2><p class="gym-when">Done for today</p>';
-    else if (gymRest()) h += '<h2>Rest</h2><p>' + (gymIll() && !bodyOff(nd) && !S.restDays?.[nd] ? 'Last night’s readings look like the start of an illness. ' : '') + 'The plan waits for you. Nothing is lost.</p>';
+    else if (gymRest()) h += '<h2>Rest</h2><p>' + (gymIll() && !bodyOff(nd) && !S.restDays?.[nd] ? illSigns() + ' ' : '') + 'The plan waits for you. Nothing is lost.</p>';
     else {
       var hd = G.kind === 'easy' && roadToday(), hard = hd && hd.k === 'hard', st = hard && roadStep('hard'); LV.use({ esc: esc, ic: ic });
       h += '<h2>' + (hard ? 'Hard minutes' : gymName(G.kind)) + '</h2><p class="gym-when">' + (hard && st ? esc(LV.hardSay(st.ask)) : G.kind === 'lift' ? 'About ' + G.min + ' minutes' : G.min + ' minutes, at a pace you can talk at') + '</p>' + (G.care ? '<p>' + esc(G.care) + '</p>' : '') + (G.spare ? '<p>Your strength holds and this week has enough muscle work. Lift only if you want to.</p>' : '');
@@ -2576,19 +2619,24 @@
     var ok = function (d) { var r = S.days[d]; if (!r || !(r.total > 0) || r.sleepEstimated) return null; var m = SC.midpoint(r); return { regular: mid !== null && m !== null && Math.abs(SC.clockGap(m, mid)) <= (rs ? rs.ask : 30), longer: r.total / 3600 >= (ls ? ls.ask : 7) - 0.05 }; };
     W.week.forEach(function (x) { x.night = ok(x.d) || undefined; });
     var last = spanDays(today(), 7).map(ok).filter(Boolean), hits = function (k) { return [last.filter(function (n) { return n[k]; }).length, last.length]; };
-    var range = null; if (L.score !== null && P.score.raw !== null && P.now) {
-      var key = JSON.stringify([R.save, L.score, R.P.who]); range = roadC.key === key ? roadC.v : null;
+    // Half a year worked out ahead: only the page that shows it asks (the getter below), not every opening of Today.
+    var ahead = function () {
+      if (L.score === null || P.score.raw === null || !P.now) return null;
+      var key = JSON.stringify([R.save, L.score, R.P.who]), range = roadC.key === key ? roadC.v : null;
       if (!range) { var G = LP.range({ who: Object.assign({}, R.P.who, { okHard: R.P.who.okHard !== false }), weeks: R.P.weeks }, 26, { slots: roadSlots() }), off = L.score - P.score.raw, at = function (a) { return Math.max(0, Math.min(100, Math.floor(a[26] + off + 1e-6))); }; range = { low: at(G.low), high: at(G.high), drift: at(G.drift) }; roadC = { key: key, v: range }; }
-    }
+      return range;
+    };
     var look = null; if (sun) { var nx = LF.step(Object.assign({}, R.save), SC.addDays(today(), 1), function (w) { return roadFor(w, R.labs); }, roadOpt(SC.addDays(R.mon, 7))); look = LF.look(R.save.now, nx.P.weeks[nx.P.weeks.length - 1], nx.plan); }
     else if (R.prev && R.prev.week === SC.addDays(R.mon, -7)) look = LF.look(R.prev, R.P.weeks[R.P.weeks.length - 1], P);
+    // The score's change is the one on screen: the number that evening against the one a week before, never the plan's own forecast.
+    if (look) { var le = sun ? today() : SC.addDays(R.mon, -1), l1 = longOf(le).score, l0 = longOf(SC.addDays(sun ? R.mon : le, sun ? -1 : -7)).score; look = Object.assign({}, look, { change: l1 === null || l0 === null ? null : l1 - l0 }); }
     var D = P.now ? roadDots(R, o) : null, nm = SC.addDays(R.mon, 7), pick = (S.longPlan || {}).size;
     var t = vo2For(today()), marks = FT.marks(LS.ofType(S, 'metric')), days = marks.map(function (m) { return m.last && m.last.day; }).concat(t && t.measured ? [t.day] : []).filter(Boolean).sort();
     var G = !S.sample && gymToday(), gs = G && !G.done && o && o.min && o.k === (G.kind === 'lift' ? 'strength' : 'easy') ? gymSay() : null;
     return { now: D && roadNow(o, D), dots: D && D.dots, spare: D && { left: D.left, of: LL.SPARE }, size: pick && pick.week === nm ? pick.v : '', sizeOn: !S.sample && sun && P.mode !== 'rest' && P.steps.some(function (s) { return LD.FIELD[s.k] || s.k === 'steps'; }), life: R.life.k,
-      gym: gs ? { name: gs[0] + (G.kind === 'easy' && G.min ? ', ' + G.min + ' minutes' : ''), sub: gs[1].replace(/ · /g, ', ').replace(', the small version today', ''), act: 'mgymgo' } : null, late: new Date().getHours() >= 17, unwell: S.sample ? '' : bodyNow().why || '', score: L.score, goals: LO.goals(P.steps, R.aims, R.gx), range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
+      gym: gs ? { name: gs[0] + (G.kind === 'easy' && G.min ? ', ' + G.min + ' minutes' : G.small ? ', small version' : ''), sub: gs[1].replace(/ · /g, ', ').replace(', the small version today', ''), act: 'mgymgo' } : null, late: new Date().getHours() >= 17, unwell: S.sample ? '' : bodyNow().why || '', score: L.score, goals: LO.goals(P.steps, R.aims, R.gx), get range() { return ahead(); }, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? roadWalk(W) : (S.days[today()] || {}).steps ?? null,
       nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, eve: S.sample ? null : eveNow(), tryout: tryNow(), labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
-      sex: S.sex || '', age: +S.hrAge || (S.sample ? 40 : 0), today: today(), front: roadFront(), taken: (S.longPlan || {}).taken, folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, walkTest: walkTest(), units: S.units };
+      sex: S.sex || '', age: +S.hrAge || (S.sample ? 40 : 0), today: today(), front: roadFront(), taken: (S.longPlan || {}).taken, folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), get parts() { return longDetail(today()); }, sample: S.sample, walkTest: walkTest(), units: S.units };
   }
   function roadHead(title, set) {
     return '<div class="trend-head"><button class="iconbtn" data-act="mback" aria-label="Back">' + ic('back') + '</button><h1>' + esc(title) + '</h1>' + (set ? '<button class="iconbtn gear" data-act="mroadset" aria-label="Roadmap settings">' + ICON.gear + '</button>' : '') + '</div>';
@@ -2599,17 +2647,21 @@
     if (!S.sample && (S.weekFocus?.trial || S.trials?.length)) more = '<div class="glass sk-list">' + weekLink('mopen', 'trials', 'Your experiments') + '</div>';
     return roadHead('More') + samplePill() + LV.more(m) + more;
   }
+  // The same picture of the week for the three short answers below, until something changes.
+  function roadSame() { var box = cache; return box.roadmodel || (box.roadmodel = roadModel()); }
   // The one thing the roadmap asks for now, so every screen that names a next step names this one.
-  function roadLead() { LV.use({ esc: esc, ic: ic }); return cache.roadnow || (cache.roadnow = RO.now(roadModel())); }
+  function roadLead() { LV.use({ esc: esc, ic: ic }); return cache.roadnow || (cache.roadnow = RO.now(roadSame())); }
   // The same, as a title where a page explains what would raise the movement score. Empty while there is no plan.
   // What the day itself asks, whatever goes first on the roadmap.
-  function roadDay() { LV.use({ esc: esc, ic: ic }); return cache.roadday || (cache.roadday = RO.day(roadModel())); }
+  function roadDay() { LV.use({ esc: esc, ic: ic }); return cache.roadday || (cache.roadday = RO.day(roadSame())); }
+  // The roadmap has the day for something else, or for rest: a reminder for today would ask for two things at once.
+  function roadOther() { return !S.sample && !!S.longPlan?.now && !!roadToday(); }
   function roadTitle(area) {
     if (S.sample || !S.longPlan?.now) return ''; var o = roadDay();
     return o.mode === 'sick' ? o.step : o.btn && (area === 'strength' ? o.k === 'strength' : o.k === 'easy' || o.k === 'hard') ? 'Today: ' + lcFirst(o.step) : '';
   }
   // The week as seven dots, under Today's one step (Everett's pick, Jan 1 2027).
-  function roadStrip() { if (S.sample || !S.longPlan?.now) return ''; LV.use({ esc: esc, ic: ic }); RO.use({ esc: esc, ic: ic }); return cache.roaddots || (cache.roaddots = RO.strip(roadModel())); }
+  function roadStrip() { if (S.sample || !S.longPlan?.now) return ''; LV.use({ esc: esc, ic: ic }); RO.use({ esc: esc, ic: ic }); return cache.roaddots || (cache.roaddots = RO.strip(roadSame())); }
   /* Experiments (tryout.js) live in one card on the roadmap. S.tryout = { i, now: { id, start, a, bed, did }, past }. */
   var TR = window.LumenTryout;
   function tryNum(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
@@ -2630,7 +2682,7 @@
   function tryDid(t) {
     return function (d) {
       if (t.id === 'meal') { var f = lastFood(d); return f === null ? null : f <= t.a + 15 ? 1 : 0; }
-      if (t.id === 'breathe') return LS.forDay(S, d).some(function (e) { var m = BD.clockMin(e.at); return e.type === 'breath' && e.min >= 3 && m !== null && (m < 720 ? m + 1440 : m) >= t.bed - 150; }) ? 1 : 0;
+      if (t.id === 'breathe') return LS.forDay(S, d).some(function (e) { var m = clockOf(e.at); return e.type === 'breath' && e.min >= 3 && m !== null && m >= t.bed - 150; }) ? 1 : 0;
       var v = (t.did || {})[d]; return v === 0 || v === 1 ? v : null;
     };
   }
@@ -2788,7 +2840,7 @@
     if (o && o.min && LP.TRACKS[o.k] && !G) {
       k = o.k === 'strength' ? 'strength' : 'cardio'; if (!RM.fitsNow(k, min, night)) return null;
       var hs = roadStep('hard'), t = o.k === 'hard' && hs ? LV.hardSay(hs.ask) : LV.session(o.k, o.min);
-      return { text: t, sub: (o.kind === 'push' ? 'Push day' + (o.extra ? ' · ' + o.extra + ' more than usual' : o.add ? ' · then ' + o.add.min + ' easy minutes' : ' · one more, only if it feels good') : o.add ? 'Then ' + o.add.min + ' easy minutes · From your roadmap' : o.kind === 'small' ? (o.why === 'short' ? 'The short version, and it counts' : o.say && o.why !== 'mvd' && !dayCtx().low && bodyNow().k !== 'care' ? o.say : o.why === 'mvd' ? 'The small version, and it counts' : o.why + ' The small version counts') : (o.k === 'easy' ? outHint() : '') + (WN.week(whyWeek(o.k)) || 'From your roadmap') + ' · ' + LV.SMALL[o.k].replace(/\.$/, '') + ' counts too'), act: 'mroadgo', id: o.k, btn: 'Start', why: true, small: o.kind === 'normal' ? LV.SMALL[o.k].replace(/\.$/, '') + ' counts too.' : '', cue: whyCue(k, min, night) };
+      return { text: t, sub: (o.kind === 'push' ? 'Push day' + (o.extra ? ' · ' + o.extra + ' more than usual' : o.add ? ' · then ' + o.add.min + ' easy minutes' : ' · one more, only if it feels good') : o.add ? 'Then ' + o.add.min + ' easy minutes · From your roadmap' : o.kind === 'small' ? (o.why === 'short' ? 'The short version, and it counts' : o.say && o.why !== 'mvd' && !dayCtx().low && bodyNow().k !== 'care' ? o.say : o.why === 'mvd' ? 'The small version, and it counts' : o.why + ' The small version counts') : (o.k === 'easy' ? outHint() : '') + (R.life.say || WN.week(whyWeek(o.k)) || 'From your roadmap') + (o.min > 10 && !R.life.say ? ' · ' + LV.SMALL[o.k].replace(/\.$/, '') + ' counts too' : '')), act: 'mroadgo', id: o.k, btn: 'Start', why: true, small: o.kind === 'normal' ? LV.SMALL[o.k].replace(/\.$/, '') + ' counts too.' : '', cue: whyCue(k, min, night) };
     }
     if (st && min >= 660) {
       var left = LD.walkLeft(OP.plan(S, today()).steps, (S.days[today()] || {}).steps);
@@ -2821,7 +2873,7 @@
     var gym = n.id === 'gym', G = gym && gymToday(), o = roadToday() || {}, k = gym ? (G.kind === 'lift' ? 'strength' : o.k === 'hard' ? 'hard' : 'easy') : n.id, r = S.days[today()], st = roadStep(k), c = dayCtx(), lifted = null, i;
     for (i = 1; i <= 28 && !lifted; i++) { var d = SC.addDays(today(), -i); if (((trainOf(d) || {}).str || 0) >= 6) lifted = d; }
     var x = { k: k, gym: gym, day: gym && G.small && o.kind !== 'small' ? { kind: 'small', why: 'mvd' } : o, readiness: r ? scores(today()).readiness.score : null, early: !!r && !!scores(today()).readiness.early, slept: r && r.total > 0 && !r.sleepEstimated ? r.total / 3600 : null, low: c.low || '', care: bodyNow().k === 'care' ? bodyNow().why : '',
-      flag: whyFlag(), lifted: lifted, today: today(), sore: legsSore(today()), hardYesterday: ((trainOf(SC.addDays(today(), -1)) || {}).vig || 0) >= 8, week: whyWeek(k), usual: whyUsual(k === 'strength' ? k : 'cardio'), now: min, end: whyEnd(night), worth: st ? LV.worth(st) : '', lab: !!(st && st.lab),
+      flag: whyFlag(), lifted: lifted, today: today(), sore: legsSore(today()), hardYesterday: ((trainOf(SC.addDays(today(), -1)) || {}).vig || 0) >= 8, week: whyWeek(k), usual: whyUsual(k === 'strength' ? k : 'cardio'), now: min, end: whyEnd(night), worth: st ? LV.worth(st) : '', lab: st && st.lab || '', life: !!road().life.say,
       steps: k === 'steps' ? { have: (r || {}).steps || 0, ask: OP.plan(S, today()).steps } : null };
     var L = WN.reasons(x); if (gym) L.push(['The plan', whyPlan(G, lifted)]);
     h += '<div class="glass card lr-big"><span class="kicker">One next step</span><h2>' + esc(n.text) + '</h2><p>' + esc(n.small || n.sub) + '</p><button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button></div>';
@@ -2831,16 +2883,18 @@
   }
   // The rest of the plan, and why it is not the next step right now.
   function whyWait(k, night) {
-    var y = trainOf(SC.addDays(today(), -1)) || {}, sore = legsSore(today()), out = [], have = (S.days[today()] || {}).steps;
+    var y = trainOf(SC.addDays(today(), -1)) || {}, sore = legsSore(today()), out = [], have = (S.days[today()] || {}).steps, life = road().life.say;
+    // In a smaller week nothing is counted as missing, and on a Sunday there is no other day left.
+    var wait = function (w) { var on = w && w.left > 1; return life ? on ? 'Later this week, if it fits.' : 'A new week starts tomorrow.' : cap(WN.week(w)) + (on ? '. Another day.' : '. A new week starts tomorrow.'); };
     road().plan.steps.forEach(function (s) {
       if (s.k === k) return; var w = whyWeek(s.k), v = '';
       if (s.paused) v = s.why === 'back' ? 'Waits out your first week back.' : 'Paused until you feel well.';
       else if (s.k === 'regular' || s.k === 'longer') v = 'Tonight: ' + lcFirst(LV.ask(s, { bed: bedNow().target })) + '.';
       else if (s.k === 'steps') v = (have > 0 ? fmtNum(Math.round(have)) + ' of ' + fmtNum(OP.plan(S, today()).steps) + ' so far. ' : '') + (k === 'easy' ? 'Walk for the easy minutes and both move.' : 'They add up through the day.');
       else if (w && w.done >= w.ask * 0.95) v = 'Done for this week.';
-      else if (s.k === 'strength') v = (y.str || 0) >= 10 ? 'You lifted yesterday, so it waits a day.' : sore.indexOf('back') >= 0 ? 'Waits until your back feels better.' : cap(WN.week(w)) + '. Another day.';
-      else if (s.k === 'hard') v = (y.vig || 0) >= 8 ? 'Yesterday was hard. Never two in a row.' : sore.indexOf('legs') >= 0 ? 'Waits until your legs feel better.' : cap(WN.week(w)) + '. Another day.';
-      else v = cap(WN.week(w)) + '. ' + (gymOn() ? 'Your easy days are Tuesday and Thursday.' : 'Another day.');
+      else if (s.k === 'strength') v = (y.str || 0) >= 10 ? 'You lifted yesterday, so it waits a day.' : sore.indexOf('back') >= 0 ? 'Waits until your back feels better.' : wait(w);
+      else if (s.k === 'hard') v = (y.vig || 0) >= 8 ? 'Yesterday was hard. Never two in a row.' : sore.indexOf('legs') >= 0 ? 'Waits until your legs feel better.' : wait(w);
+      else v = life || !gymOn() || !w || w.left <= 1 ? wait(w) : cap(WN.week(w)) + '. It goes between the lifting days.';
       out.push([LV.NAMES[s.k], v]);
     });
     return out;
@@ -3025,7 +3079,7 @@
       if (nightMissed()) return 'No sleep recorded';
       return ri.lastSync > wake ? 'Ring sent no night yet' : 'Sync to bring in last night';
     }
-    return hcWasOn() ? 'Not in Health Connect yet' : 'No night yet today';
+    return hcNights() ? 'Not in Health Connect yet' : hcWasOn() ? 'No night recorded' : 'No night yet today';
   }
   /* From midday, a ring that has synced since late morning without a night has none to send (it was off, or flat). A few
      hours of waiting come first, for a night that ended late. */
@@ -3039,10 +3093,10 @@
     return new Date(+p[0], +p[1] - 1, +p[2], +w[0] || 6, +w[1] || 0).getTime();
   }
   function readyWhy(rd) {
-    if (rd.why === 'baseline') return 'Baseline ' + Math.min(rd.have, 6) + ' of 7 nights';
+    if (rd.why === 'baseline') return Math.min(rd.have, 6) + ' of 7 nights so far';
     if (rd.why === 'heart') return 'No heart readings';
     if (rd.why === 'sleep') return 'Not enough from the ring';
-    return 'Building your baseline';
+    return 'Learning your normal';
   }
   /* The Readiness number (0.96): Jost Light digits (0.102, Duskfall 2.1: white, no gradient), set by their ink, in
      thousandths of an em. They are outlines rather than text so the phone's text size, or a font still loading, cannot
@@ -3083,7 +3137,7 @@
   // With no score the space is left to the sky, and the words say why.
   function skHero(d, r, sc, isToday, notes) {
     var s = sc.readiness.score, night = r.total > 0;
-    var why = s !== null ? (S.sample ? 'Sample score' : sc.readiness.early ? (sc.readiness.why === 'heart' ? 'Estimate · no heart data' : 'Estimate · baseline ' + Math.min(sc.readiness.have, 6) + ' of 7') : sc.readiness.partial ? 'Partial estimate' : SC.band(s, 'readiness')) : night ? readyWhy(sc.readiness) : waitText(isToday);
+    var why = s !== null ? (S.sample ? 'Sample score' : sc.readiness.early ? (sc.readiness.why === 'heart' ? 'Estimate · no heart data' : 'Estimate · ' + Math.min(sc.readiness.have, 6) + ' of 7 nights') : sc.readiness.partial ? 'Partial estimate' : SC.band(s, 'readiness')) : night ? readyWhy(sc.readiness) : waitText(isToday);
     // What the number is comes first when it is not a plain score (an estimate, sample data, a partial reading, none at all).
     var qual = s === null || S.sample || sc.readiness.early || sc.readiness.partial, say = qual || !notes.length ? why : notes[0], more = qual ? notes.length : notes.length - 1;
     return '<button class="sk-hero sk-on-art' + (s === null ? ' none' : sc.readiness.partial ? ' estimate' : '') + '" data-ring="readiness" aria-label="' + esc('Readiness ' + (s === null ? 'not available' : s) + ', ' + say + ', open the detail') + '">' + (s === null ? '' : skNumber(s)) +
@@ -3130,7 +3184,7 @@
     var ri = ringInfo || {}, w = ri.paired && !ringBusy ? ringWhy() : null;
     var t = ringBusy ? 'Reading the ring now.' : nightOpen() ? 'The score comes once the night is over.' : w ? w.title + '. ' + w.text :
       nightMissed() ? 'The ring has synced since you woke and had no sleep to send. It may have been off or flat.' :
-      ri.paired ? 'The score comes with last night. A ring often has it ready a little after you get up.' : hcWasOn() ? 'The score comes when last night reaches Health Connect.' : 'The score needs a night from a ring or Health Connect.';
+      ri.paired ? 'The score comes with last night. A ring often has it ready a little after you get up.' : hcNights() ? 'The score comes when last night reaches Health Connect.' : 'The score needs a night from a ring or Health Connect.';
     return '<div class="note">' + esc(t) + '</div>' + (ri.paired && !ringBusy && !nightOpen() ? '<div class="chips" style="margin:8px 0 16px"><button class="chip sm aq" data-act="' + (w ? w.act : 'ringsync') + '">' + esc(w ? w.button : 'Sync now') + '</button></div>' : '');
   }
   function staleNote(d, r, isToday) {
@@ -3201,6 +3255,8 @@
     }
     const body = S.sample ? { k: '' } : bodyNow();
     if (body.k === 'ill' || body.k === 'rest') return issue ? stepPanel(cap(issue) + ' logged: progression is paused', '', '<button class="btn" data-act="tolog">Review check-in</button>') : stepPanel('Rest today', body.why + (body.hold ? ' Training waits until then.' : ' Training waits until you feel well.'), body.hold ? '' : '<button class="btn ghost" data-act="sf-well">I feel fine</button>');
+    // The ring's signs rest the roadmap and the gym, so Today says the same. In the evening, tonight's step takes over.
+    if (!S.sample && dayCtx().illness) { nextShown = { key: 'rest', text: 'Rest today' }; return stepPanel('Rest today', illSigns() + ' Training waits until you feel well.', '<button class="btn ghost" data-act="sf-well">I feel fine</button>'); }
     // After the evening review the day is finished: say so, and offer nothing more to do.
     if (S.quizDone?.evening === day) return '<div class="dl-row dl-done" role="status"><em>' + ic('check') + '</em><b>Done for today</b></div>';
     const quiet = S.restDays?.[day];
@@ -3310,23 +3366,23 @@
   function timeline() {
     const d=timelineDate, night=S.days[d], wake=BD.clockMin(night?.bedEnd);
     const list=LR.rows(S,LS.forDay(S,d).filter(e=>LS.TYPES[e.type]&&!isBath(e)&&!SX.isSexual(e)&&!CR.isCare(e)&&e.type!=='cycle'&&e.type!=='glp'))
-      .map(r=>r.group?{name:LR.title(S,r.group),detail:LR.names(r.group),at:r.group[0].at,type:'supplement'}:
+      .map(r=>r.group?{name:LR.title(S,r.group),detail:r.group.map(e=>suppShort(e.name)).join(', '),at:r.group[0].at,type:'supplement'}:
         r.bp?{name:'Blood pressure',detail:BP.text(r.bp),at:r.bp.s.at,type:'metric'}:
         {...entryShown(r.e,false),...(r.e.type==='habit'?{name:r.e.name||'Habit',at:r.e.did||'',detail:r.e.value>1?PA.amount(S,r.e):''}:{at:r.e.at}),type:r.e.type,note:r.note})
       .map(e=>({...e,detail:[e.detail,e.note&&goodText(e.note)].filter(Boolean).join(' · '),icon:({workout:'walk',cardio:'walk',food:'food',habit:'check',todo:'check',water:'drop',dailyTag:'tag'})[e.type]||'clock'}));
     if(night?.total>0) list.push({name:'Sleep',detail:nightText(night),icon:'moon',at:wake==null?'':d+'T'+hm2(wake%1440)});
     list.sort((a,b)=>a.at.localeCompare(b.at));
-    return panelHead('Daily timeline')+'<div class="between"><button class="chip" data-act="au-prev" aria-label="Previous day">←</button>'+nice(d,true)+
-      '<button class="chip" data-act="au-next" aria-label="Next day" '+(d>=today()?'disabled':'')+'>→</button></div>'+
+    return panelHead('Daily timeline')+'<div class="between"><button class="chip" data-act="au-prev" aria-label="Previous day">'+ic('back')+'</button>'+nice(d,true)+
+      '<button class="chip" data-act="au-next" aria-label="Next day" '+(d>=today()?'disabled':'')+'>'+ic('chev')+'</button></div>'+
       '<div class="au-track">'+list.map(e=>'<div><time>'+(e.at?clock(e.at.slice(11,16)):'')+'</time><i>'+ic(SVG[e.icon]?e.icon:'clock')+'</i><span><b>'+esc(e.name)+'</b><small>'+esc(e.detail)+'</small></span></div>').join('')+'</div>'+
-      (list.length?'':'<p>No timeline entries for this day.</p>')+'<button class="btn" data-act="au-log">'+ic('plus')+'Add event</button>';
+      (list.length?'':'<p>Nothing on this day.</p>')+'<button class="btn" data-act="au-log">'+ic('plus')+'Add event</button>';
   }
   function discoveries() {
     const sleep=discoveryMetric==='sleep', end=SC.addDays(today(),-1), ss=nowSrc('total',end), hs=nowSrc('hrv',end);
     const rows=IN.compare(S,{sleep:d=>S.days[d]?.total>0&&srcOf('total',d)===ss?S.days[d].total/60:null,hrv:d=>TM.hrv.get(d)!=null&&srcOf('hrv',d)===hs?TM.hrv.get(d):null},end,discoveryDays)
       .filter(q=>q.id.startsWith(sleep?'tagSleep:':'tagHrv:')).sort((a,b)=>Number(!!a.suppressed)-Number(!!b.suppressed)||b.used-a.used);
     const fmt=v=>sleep?SC.hm(v*60):Math.round(v)+' ms', gapOf=q=>Math.round(q.groups[0].mean)-Math.round(q.groups[1].mean); // between the two numbers shown
-    const even=q=>Math.abs(q.diff)<=OP.bar(q.df+1)*q.se; // the same bar as everything else that is looked for
+    const looked=Math.max(12,2*rows.filter(q=>!q.suppressed).length), even=q=>OP.chance(q.diff/q.se,q.df+1)>.05/looked; // the more tags, the higher the bar
     return headWhy(panelHead('Discoveries'),'Each tag is compared with the night that followed. Small differences can be chance. A clear one is still a hint, not proof. A tag needs '+IN.MIN_N+' measured nights with it and '+IN.MIN_N+' without.')+'<div class="seg">'+['sleep','hrv'].map(k=>'<button class="'+(discoveryMetric===k?'on':'')+'" data-act="au-metric" data-id="'+k+'">'+(k==='sleep'?'Time asleep':'Overnight HRV')+'</button>').join('')+'</div>'+
       '<div class="chips">'+[30,60,90].map(n=>'<button class="chip '+(discoveryDays===n?'on':'')+'" data-act="au-period" data-id="'+n+'">'+n+' days</button>').join('')+'</div>'+
       (rows.length?quietCard(rows.map(q=>{
@@ -3353,8 +3409,8 @@
     }
     const values=dates.map(d=>mins.get(d)||0), week=values.slice(-7), peak=Math.max(1,...week);
     const sum=a=>a.reduce((x,y)=>x+y,0), total=sum(week), prev=sum(values.slice(-14,-7));
-    return panelHead('Workout recap')+'<div class="between"><button class="chip" data-act="au-older" aria-label="Previous week">←</button>'+nice(dates[49],true)+' – '+nice(end,true)+
-      '<button class="chip" data-act="au-newer" aria-label="Next week" '+(!recapPage?'disabled':'')+'>→</button></div>'+
+    return panelHead('Workout recap')+'<div class="between"><button class="chip" data-act="au-older" aria-label="Previous week">'+ic('back')+'</button>'+nice(dates[49],true)+' – '+nice(end,true)+
+      '<button class="chip" data-act="au-newer" aria-label="Next week" '+(!recapPage?'disabled':'')+'>'+ic('chev')+'</button></div>'+
       '<div class="glass card au-result"><strong>'+total+' min</strong> of cardio and workouts logged'+
       '<div class="au-bars">'+week.map((v,i)=>'<span'+(v?'':' class="none"')+'>'+(v||'')+'<i style="height:'+(v?75*v/peak:2)+'px"></i>'+'MTWTFSS'[i]+'</span>').join('')+'</div>'+
       (prev&&total?(total===prev?'The same as the week before':Math.abs(total-prev)+' min '+(total>prev?'more':'less')+' than the week before'):'')+
@@ -3397,14 +3453,20 @@
       add('Go to','Appointment summary','To show a doctor','clip','aqua','doctor visit clinic appointment medicines medications list',()=>{ go('log'); LLA.llpage('fopen|care'); careAct('fkgo','visit'); }); }
     add('Go to','What would help','What costs your scores the most','bars','teal','points score sleep readiness movement improve costing tips',trend('vtab','help'));
     if (dayList().length) { add('Go to','Long-term stress','The last month against your usual','heart','rose','chronic stress strain burnout resilience cumulative long term',()=>metAct('mopen','strain')); add('Go to','Body clock','When sleep comes by itself','moon','peri','chronotype early bird night owl natural sleep timing ideal bedtime',()=>metAct('mopen','clock')); }
-    add('Go to','This week against your usual','Sleep, recovery and movement','cal','teal','overview trend week',trend('vusual',''));
+    add('Go to','Sleep coach','One wake time, and a six-week program','moon','peri','insomnia cbt-i cbti trouble sleeping awake at night wake time program',()=>metAct('mopen','coach')); add('Go to','This week against your usual','Sleep, recovery and movement','cal','teal','overview trend week',trend('vusual',''));
     add('Go to','Targets','Where this week stands','target','teal','goals',trend('vtab','targets'));
     add('Go to','What affects you','Patterns from your own days','spark','violet','correlations patterns experiment test compare cause why',trend('vtab','patterns'));
     add('Go to','Every number','Pinned readings and charts','grid','teal','all metrics charts readings explore',trend('vbrowse',''));
     add('Go to','Look back','This week, last week, months and workouts','cal','teal','past history recap calendar',trend('vtab','back'));
     if (hasWeek()) add('Go to','Last week','Against the week before','cal','violet','look back recap',()=>{ go('trends'); trendAct('vlastweek',''); });
     add('Go to','By month','Against the month before','cal','aqua','monthly month look back',()=>{ range='month'; monSel=null; go('trends'); });
-    AREAS.filter(A=>A[0]!=='gut' && A[0]!=='sexual').forEach(A=>areaKeys(A).forEach(k=>{ if (TM[k]) add('Go to',TM[k].name,A[1]+' chart',A[2],A[3],(TM[k].say||'')+(k==='spo2' ? ' spo2' : ''),trend('vopen',A[0]+':'+k)); }));
+    AREAS.filter(A=>A[0]!=='gut' && A[0]!=='sexual').forEach(A=>areaKeys(A).forEach(k=>{ if (TM[k]) add('Go to',TM[k].name,(subjFor(k) ? subjFor(k).quiet ? subjFor(k).s : subjFor(k).n : A[1])+' chart',A[2],A[3],(TM[k].say||'')+(k==='spo2' ? ' spo2' : ''),trend('vopen',A[0]+':'+k)); }));
+    // What sits inside a settings page opens with its fold open.
+    if (QZ.setupDone(S)) add('Settings','Sleep times','Usual wake-up and bedtime','moon','peri','usual wake up time bedtime bed hours schedule',()=>{ toSettings('you'); foldKept['goal:sleep']=1; render(); });
+    add('Settings','About you','Age, sex, smoking, altitude','grid','peri','age birthday birth date born sex male female gender smoke smoking smoker tobacco altitude elevation maximum max heart rate zones profile',()=>{ toSettings('you'); goalMore=true; render(); const el=document.querySelector('[data-fold="goal:rare"]'); if (el && el.scrollIntoView) el.scrollIntoView({block:'start'}); });
+    add('Settings','Edit pins','What is one tap away behind the plus','grid','peri','pin pins pinned favorites shortcuts reorder',()=>{ go('log'); LLA.llpage('lpins|'); });
+    if (PA.left(S)) add('Settings','Old to-dos and habits','Copy or share them','grid','peri','habit habits todo to do to-do tasks',()=>toSettings('export'));
+    add('Settings','Settings','Every setting, and the version','grid','peri','version update about app lumen preferences',()=>toSettings());
     Object.keys(SETPAGES).forEach(k=>add('Settings',SETPAGES[k],'Settings','grid','peri','setting settings '+(SET_SYN[k]||''),()=>toSettings(k)));
     return P;
   }
@@ -3427,7 +3489,10 @@
     // Words in any order, each from the start of a word: "how did I sleep", "last workout", "bed time".
     const rank=p=>{ const t=p.t.toLowerCase(), all=(t+' '+p.keys+' '+p.sub).toLowerCase();
       if (t===q || p.sub==='Health page' && p.keys.split(' ').includes(q)) return -1;
-      if (t.startsWith(q)) return 0; if (t.includes(q)) return 1; if (all.includes(q)) return 2;
+      if (t.startsWith(q)) return 0;
+      // Two or three letters count only from the start of a word: "age" is not in "average".
+      const at=x=>q.length>3 ? x.includes(q) : (' '+x).includes(' '+q);
+      if (at(t)) return 1; if (at(all)) return 2;
       if (t.startsWith(core)) return 2.1; if (t.includes(core)) return 2.2;
       const starts=w=>(' '+all.replace(/[-()·/,.']/g,' ')).includes(' '+w);
       return words.length && words.every(starts) ? 3 : words.length>1 && starts(whole) ? 4 : words.length>1 && words.some(w=>w.length>2 && starts(w)) ? 5 : 9; };
@@ -3444,7 +3509,9 @@
     const group=(g,n)=>{ const L=hits.filter(p=>p.g===g).slice(0,n); return L.length ? '<div class="kicker">'+g+'</div>'+L.map(row).join('') : ''; };
     // The name of a page, typed out, is that page before it is a food that sounds like it.
     const named=q.includes(' ') && hits.length && rank(hits[0])===0, logs=log ? '<div class="jump-log">'+log+'</div>' : '';
-    const h=(named ? '' : logs)+group('Go to',7)+group('Settings',5)+(named ? logs : '');
+    // A settings page typed by its name comes first: "ring" is not onion rings.
+    const page=hits.some(p=>p.g==='Settings' && p.t.toLowerCase()===q) ? group('Settings',5) : '';
+    const h=page+(named ? '' : logs)+group('Go to',7)+(page ? '' : group('Settings',5))+(named ? logs : '');
     return h || '<p class="muted">Nothing called "'+esc(jumpQ.trim())+'". Try a shorter word.</p>';
   }
   function jumpPanel() {
@@ -3532,7 +3599,7 @@
       if (now7) { h += now7.say; rows.push(now7.row); }
       var sel = sc[ringSel], s = sel.score, maker = { readiness: r.makerReadiness, sleep: r.makerSleep, activity: r.makerActivity }[ringSel];
       var extra = ringSel === 'sleep' && r.total !== undefined ? nightText(r) : ringSel === 'activity' && !isToday && r.steps !== undefined ? fmtNum(Math.round(r.steps)) + ' steps' : '';
-      head = '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>' + names[ringSel] + '</b><i>' + esc([ringSel === 'activity' && s !== null ? moveWord(s) : SC.band(s, ringSel) || 'No data', extra].filter(Boolean).join(' · ')) + '</i></span>';
+      head = '<span class="ring mini flat">' + dial(s, false) + '</span><span class="k"><b>' + names[ringSel] + '</b><i>' + esc([ringSel === 'activity' && s !== null ? moveWord(s) : SC.band(s, ringSel) || (ringSel === 'activity' && (r.steps > 0 || r.activeCal > 0) ? 'No score yet' : 'No data'), extra].filter(Boolean).join(' · ')) + '</i></span>';
       var from7 = '';
       // A night without stages is explained in full under "Where this comes from", so the score's short form of it is not said too.
       (ringSel === 'readiness' ? dayNotes(sc) : sel.notes).filter(function (n) { return !(r.stagesMissing && ringSel !== 'activity' && /^Estimated from the ring's heart readings/.test(n)); }).slice(0, 4).forEach(function (n) { if (/^Counts the last 7 days/.test(n)) from7 = n; else h += '<div class="note">' + esc(n) + '</div>'; });
@@ -3597,11 +3664,11 @@
       h += trainingCard() + '<button class="btn" data-act="bquick" data-id="move">Start a workout</button>';
     } else if (sheet === 'mode') {
       var md = dayMode();
-      head = badge(MODES[md][2], 'teal') + '<span class="k"><b>How hard today?</b><i>' + esc(modeHint() || 'Pick the day you are going for. You can change it any time.') + '</i></span>';
+      head = badge(MODES[md][2], 'teal') + '<span class="k"><b>Day mode</b><i>' + esc(modeHint() || 'Pick the day you are going for. You can change it any time.') + '</i></span>';
       h += ['push', 'focus', 'mvd', 'rest'].map(function (k) { return '<button class="line modeopt' + (k === md ? ' on' : '') + '" data-act="mmode" data-id="' + k + '">' + badge(MODES[k][2], k === 'push' ? 'rose' : k === 'mvd' ? 'aqua' : k === 'rest' ? 'peri' : 'teal', true) + '<span class="k"><b>' + esc(MODES[k][0]) + '</b><i>' + esc(MODES[k][1]) + '</i></span>' + (k === md ? '<span class="tick on">' + ic('check') + '</span>' : '') + '</button>'; }).join('');
     } else return '';
     if (trend) h += '<div class="row2"><button class="btn ghost" data-act="vopen" data-id="' + trend[0] + ':' + trend[1] + '">' + trend[2] + '</button></div>';
-    return sheetBox({ act: 'bclose', head: head, body: h, label: { score: names[ringSel], body: 'Body signals', floor: 'Daily floor', train: 'Next session', mode: 'How hard today?' }[sheet] });
+    return sheetBox({ act: 'bclose', head: head, body: h, label: { score: names[ringSel], body: 'Body signals', floor: 'Daily floor', train: 'Next session', mode: 'Day mode' }[sheet] });
   }
   function briefAct(a, id) {
     if (a === 'bsheet') { if (id === 'move') { ringSel = 'activity'; id = 'score'; } sheet = id; sheetIn = true; haptic(); render(); return true; }
@@ -3629,7 +3696,7 @@
   function viewMonth() {
     var t = today(), mon = monSel || LB.defaultMonth(t);
     var R = LB.month(S, mon, t, { sleep: function (d) { return scores(d).sleep.score; }, readiness: function (d) { return scores(d).readiness.score; } });
-    var h = '<div class="hdr"><button class="iconbtn" data-range="7" aria-label="Back to Health">' + ic('back') + '</button><h1><span class="sub">' + (S.sample ? 'Sample data · ' : '') + esc(R.name + (R.soFar ? ' so far' : '') + ' against ' + R.prevName) + '</span>' + esc(R.name) + ' look-back</h1>' + gearBtn() + '</div>';
+    var h = '<div class="hdr"><button class="iconbtn" data-range="7" aria-label="Back to Health">' + ic('back') + '</button><h1><span class="sub">' + (S.sample ? 'Sample data · ' : '') + esc((R.soFar ? 'So far, against ' : 'Against ') + R.prevName) + '</span>' + esc(R.name) + ' look-back</h1>' + gearBtn() + '</div>';
     h += '<div class="row2 monnav"><button class="btn ghost" data-act="xmon" data-id="-1">' + esc(LB.name(LB.shift(mon, -1))) + '</button>' +
       (mon < t.slice(0, 7) ? '<button class="btn ghost" data-act="xmon" data-id="1">' + esc(LB.name(LB.shift(mon, 1))) + '</button>' : '') + '</div>';
     if (!R.rows.length) return h + '<div class="glass card"><p class="muted">Not enough data in ' + esc(R.name) + ' yet. Each number needs at least ' + LB.MIN_DAYS + ' days.</p></div>';
@@ -3681,6 +3748,12 @@
   function fitOn() { return S.fitAuto === true && hasNative(); }
   function fitActivity(a) { return /^(walk|walking|run|running|jog|jogging)$/i.test(String(a || '').trim()); }
   // The altitude readings are shown at: home, or where the newest walk was until that is set.
+  // Home altitude as far as it is known: typed in, else the middle of the walks' own. null: not known, which isn't sea level.
+  function knownFt() {
+    if (typeof S.altFt === 'number') return S.altFt;
+    var W = S.fitWalks || {}, a = Object.keys(W).map(function (k) { return W[k].altFt; }).filter(function (v) { return v > 0; }).sort(function (x, y) { return x - y; });
+    return a.length ? a[a.length >> 1] : null;
+  }
   function homeFt() { if (S.altFt) return S.altFt; var W = S.fitWalks || {}, k = Object.keys(W).sort(function (a, b) { return W[a].d < W[b].d ? -1 : 1; }).pop(); return k ? W[k].altFt || 0 : 0; }
   function fitOf(d) { return S.sample ? null : FW.best(fitKept(), d, homeFt()); }
   // The walks and runs still in the log: one that was deleted there says nothing about fitness anymore.
@@ -3756,7 +3829,7 @@
     spo2: { name: 'Blood oxygen', say: 'blood oxygen', unit: '% overnight', tu: '%', get: ringV('spo2'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, ptsUnit: '%', small: 0.5, band: true, hi: 'Highest', lo: 'Lowest' },
     // Cardio fitness, estimated without a test (vo2Sea), as it would read at home.
     vo2est: { name: 'Cardio fitness', say: 'cardio fitness estimate', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: vo2On, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 },
-    resp: { name: 'Breathing', say: 'breathing rate', unit: 'a minute', get: ringV('resp'), fmt: function (v) { return v.toFixed(1); }, better: 0, pts: true, dec: 1, small: 0.3, band: true },
+    resp: { name: 'Breathing rate', say: 'breathing rate', unit: 'a minute', get: ringV('resp'), fmt: function (v) { return v.toFixed(1); }, better: 0, pts: true, dec: 1, small: 0.3, band: true },
     weight: { name: 'Weight', say: 'weight', unit: '', get: function (d) { return sumOf(d).weightKg; }, fmt: function (v) { return toShow({ unit: 'kg' }, v) + ' ' + LS.shownUnit('kg', S.units); }, ax: function (v) { return String(toShow({ unit: 'kg' }, v)); }, axScale: function () { return LS.toUS(1, S.units === 'us' ? 'kg' : ''); },
       chg: function (x) { return toShow({ unit: 'kg' }, x) + ' ' + LS.shownUnit('kg', S.units); }, better: 0, small: 0.3, pts: true, dec: 1 },
     energy: { name: 'Energy', say: 'energy at check-in', unit: 'of 5', tu: 'of 5 energy', get: function (d) { return sumOf(d).energy; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 1, pts: true, dec: 1, small: 0.25 },
@@ -3773,7 +3846,7 @@
     sexN: { name: 'Sexual activity', say: 'sexual activity', unit: 'times on days with any logged', tu: 'times', get: function (d) { return sexOf(d).acts; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     libido: { name: 'Libido', say: 'libido', unit: '1 very low to 5 very high', tu: 'of 5', get: function (d) { return sexOf(d).libido; }, fmt: function (v) { return (Math.round(v * 10) / 10).toString(); }, better: 0, pts: true, dec: 1, small: 0.25 },
     liftSets: { name: 'Lifting sets', say: 'lifting sets', pl: true, unit: 'sets on lifting days', tu: 'sets', get: function (d) { return liftOf(d).sets; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.5 },
-    liftVol: { name: 'Lifting volume', say: 'lifting volume', unit: 'reps × load as logged, on lifting days', tu: 'volume', get: function (d) { return liftOf(d).vol; }, fmt: function (v) { return fmtNum(Math.round(toShow({ unit: 'kg' }, v))) + ' ' + LS.shownUnit('kg', S.units); }, ax: function (v) { return fmtNum(Math.round(toShow({ unit: 'kg' }, v))); }, axScale: function () { return LS.toUS(1, S.units === 'us' ? 'kg' : ''); }, better: 0, bar: true, hi: 'Most', lo: 'Least' },
+    liftVol: { name: 'Lifting volume', say: 'lifting volume', unit: 'reps × load as logged, on lifting days', tu: '', get: function (d) { return liftOf(d).vol; }, fmt: function (v) { return fmtNum(Math.round(toShow({ unit: 'kg' }, v))) + ' ' + LS.shownUnit('kg', S.units); }, ax: function (v) { return fmtNum(Math.round(toShow({ unit: 'kg' }, v))); }, axScale: function () { return LS.toUS(1, S.units === 'us' ? 'kg' : ''); }, better: 0, bar: true, hi: 'Most', lo: 'Least' },
     careOral: { name: 'Oral care', say: 'oral care', unit: 'sessions on days with any logged', tu: 'sessions', get: function (d) { return careOf(d).oral; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     careEye: { name: 'Eye care', say: 'eye care', unit: 'times on days with any logged', tu: 'times', get: function (d) { return careOf(d).eye; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
     careSkin: { name: 'Skincare routines', say: 'skincare routines', pl: true, unit: 'on days with any logged', tu: 'routines', get: function (d) { return careOf(d).skin; }, fmt: rnd, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: 0.3 },
@@ -3795,7 +3868,7 @@
   TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined && (!DT || DT.enough(r)) ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   TM.stepsRing = { name: 'Steps by the ring', say: 'steps by the ring', pl: true, unit: 'a day, estimate', tu: 'steps', get: ringV('stepsRing'), fmt: function (v) { return thousands(Math.round(v / 100) * 100); }, ax: TM.steps.ax, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: TM.steps.small };
   TM.hrStill = { name: 'Heart rate at rest, awake', say: 'heart rate at rest, awake', unit: 'bpm', tu: 'bpm', get: ringV('hrStill'), fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 2, band: true };
-  TM.bdi = { name: 'Breathing at night', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: function (d) { var r = S.days[d]; return r ? SC.dips(r) : null; }, fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
+  TM.bdi = { name: 'Breathing at night', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: function (d) { var r = S.days[d]; return r ? SC.dips(r) : null; }, fmt: function (v) { return v % 1 && v < 4.95 ? v.toFixed(1) : String(Math.round(v)); }, better: -1, pts: true, dec: 1, small: 5, band: true };
   TM.vo2maker = { name: 'Cardio capacity (imported)', say: 'imported cardio capacity', unit: 'mL/kg/min', tu: 'mL/kg/min', get: ringV('vo2maker'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
   // One point per walk or run that counted, each the estimate as it stood that day.
   TM.vo2walk = { name: 'Cardio fitness from walks', say: 'cardio fitness from walks', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: function (d) { var f = fitOf(d); return f && f.day === d ? f.v : null; }, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
@@ -3920,7 +3993,12 @@
      It reads steady, with no arrow, colour, "better" or "worse", and keeps its size in `near` for the one place with
      room to say "2 ms lower, within your normal range" (the chart page). Before, 2 ms of HRV between two months got an
      arrow and the weekly review said "HRV fell". raw: skip that test (the week pages do their own against the usual). */
+  /* Days of a stretch the ring sent nothing for (SC.ringGone). Three of them and movement is not held against the usual:
+     the workouts of those days are missing, not undone. 0 for anything else. */
+  function goneIn(k, a) { var n = /^(actScore|exMin|z2Min|z45Min)$/.test(k) ? (a.pts || []).filter(function (p) { return SC.ringGone(S.days, p.d); }).length : 0; return n >= 3 ? n : 0; }
+  function unsure(k, a) { var n = goneIn(k, a); return n ? 'The ring was off for ' + n + ' of these days' : 'Still learning your usual'; }
   function tchange(k, a, b, raw) {
+    if (goneIn(k, a)) return null;
     var m = TM[k];
     if (a.n < MIN_T || b.n < MIN_T) return null;
     var x = a.avg - b.avg, rel = b.avg ? Math.abs(x / b.avg) : 0, seen = seenGap(k, a.avg, b.avg);
@@ -4010,10 +4088,10 @@
     if (C.a.n < (TM[k].x ? 1 : MIN_T)) {
       var lt = latestOf(k, e2), nn = C.a.n;
       return { a: CL.stat([]), list: list, chart: '', cmp: '', html: kick + '<b class="chgv none">–</b><p class="chgline">' + (nn ? 'Only ' + nn + ' ' + unitWord(k, nn) + ' with ' + esc(TM[k].say) + ' recorded' : 'No ' + esc(TM[k].say) + ' recorded') + ' in these ' + range + ' days yet.' + (TM[k].x ? '' : ' A chart needs at least ' + MIN_T + '.') +
-        (lt ? ' The newest is ' + esc(withUnit(TM[k].fmt(lt.v), unitOf(k))) + ' on ' + esc(nice(lt.d, true)) + '.' + (range < 365 ? ' Try a longer range.' : '') : '') + '</p>' };
+        (lt ? ' The newest is ' + esc(withUnit(TM[k].fmt(lt.v), unitOf(k))) + ' on ' + esc(nice(lt.d, true)) + '.' + (range < 365 && tstat(k, spanDays(e2, 365)).n > nn ? ' Try a longer range.' : '') : '') + '</p>' };
     }
     var m = TM[k], a = C.a, b = C.b, rest = C.rest, U = unitWord(k, 2), ch = b.n >= MIN_T ? tchange(k, a, b) : null, line;
-    if (!ch) line = range === 7 ? 'Still learning your usual' : (b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) : 'Nothing') + ' recorded in ' + beforeWords();
+    if (!ch) line = goneIn(k, a) ? unsure(k, a) : range === 7 ? 'Still learning your usual' : (b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) : 'Nothing') + ' recorded in ' + beforeWords();
     else if (ch.steady && !ch.near) line = 'About the same as ' + beforeWords();
     else line = moveTag(k, ch.near ? ch.near.x : a.avg, ch.near ? 0 : b.avg, ch.near ? 'flat' : ch.tone) + ' vs ' + beforeWords() + (ch.near ? ', in your normal range' : '');
     var unit = unitOf(k), val = function (v) { return withUnit(m.fmt(v), unit); };
@@ -4109,7 +4187,7 @@
     return '<div class="glass card ql pin-list">' + P.map(k => {
       const A = areaFor(k), m = TM[k], X = mstat(k, end), unit = unitOf(k);
       const value = X.a.n ? m.fmt(X.a.avg) : X.lt ? m.fmt(X.lt.v) : null;
-      const note = X.lt ? 'Latest · ' + nice(X.lt.d, true) : !X.a.n ? 'No readings' : m.median ? 'Median' : X.a.n === 1 ? 'One reading' : '';
+      const note = X.lt ? 'Latest · ' + nice(X.lt.d, true) : m.median ? 'Median' : X.a.n === 1 ? 'One reading' : '';
       return '<button class="qr pn" data-act="vopen" data-id="' + esc(A[0] + ':' + k) + '"><span><b>' + esc(m.name) + '</b>' + (note ? '<small>' + esc(note) + '</small>' : '') + '</span>' +
         (X.a.n > 1 ? pinChart(X.a.pts, A[3]) : '') + '<i>' + (value === null ? '–' : esc(withUnit(value, unit))) + '</i></button>';
     }).join('') + '</div>';
@@ -4156,7 +4234,7 @@
     const spread = usual.length >= 7 ? Math.sqrt(usual.reduce((t,v) => t+(v-mid)*(v-mid),0)/(usual.length-1)) : null;
     const moved = dir === 'up' || dir === 'down';
     const beyond = moved && spread !== null && Math.abs(C.a.avg-C.b.avg) > 2*spread*Math.sqrt(1/C.a.n+1/C.b.n);
-    const verdict = dir === 'none' ? (C.a.n >= MIN_T ? 'Still learning your usual' : 'Not enough readings this week yet') :
+    const verdict = dir === 'none' ? (C.a.n >= MIN_T ? unsure(k,C.a) : 'Not enough readings this week yet') :
       dir === 'same' ? 'About the same as your usual' : amount+' '+word+' than your usual'+(beyond ? '' : ', within your normal range');
     const flag = beyond && (k === 'rhr' ? dir === 'up' : dir === 'down');
     return { ...C, k, change, delta, now:fmt(C.a), before:fmt(C.b), dates, dir, amount, word, verdict, flag, beyond, tone:!beyond ? 'flat' : flag ? 'dn' : 'up' };
@@ -4253,11 +4331,12 @@
     const caption = !ok(sleep) ? (sleep.a.n ? sleep.a.n+(sleep.a.n === 1 ? ' night' : ' nights')+' recorded so far. An average needs 3.' : 'No nights recorded in the last 7 days.') :
       sleep.now+' a night. '+(sleep.dir === 'none' ? 'Still learning your usual.' : 'Your usual is '+sleep.before+'.');
     // Recovery: say the reading that moved in full, and the other one briefly.
-    const said = (x,name) => name+' '+x.now+(moved(x) ? ', '+x.amount+' '+x.word+' than usual' : '');
+    const said = (x,name) => name+(x === (ok(hrv) ? hrv : pulse) ? '' : ' '+x.now)+(moved(x) ? ', '+x.amount+' '+x.word+' than usual' : '');
     const recovery = !ok(hrv) && !ok(pulse) ? 'Waiting for readings' :
-      ok(hrv) && ok(pulse) && same(hrv) && same(pulse) ? 'HRV '+hrv.now+', resting heart rate '+pulse.now :
+      ok(hrv) && ok(pulse) && same(hrv) && same(pulse) ? 'HRV. Resting heart rate '+pulse.now :
+      ok(hrv) && !ok(pulse) && same(hrv) ? 'HRV' :
       [ok(hrv) ? said(hrv,'HRV') : '', ok(pulse) ? (moved(pulse) || !ok(hrv) ? said(pulse,'Resting heart rate') : same(pulse) ? 'resting heart rate steady' : '') : ''].filter(Boolean).join(' · ');
-    const movement = !ok(move) ? 'Waiting for readings' : move.now.replace(' kcal',' active calories')+' a day'+
+    const movement = !ok(move) ? 'Waiting for readings' : 'Active calories a day'+ // the number is beside it
       (move.dir === 'none' ? '' : same(move) ? '' : ', '+move.amount+' '+move.word+' than usual');
     /* 0.73: a reading that moved the wrong way against its usual (HRV or movement lower, resting heart rate higher)
        leads the list under "Worth a look". Steady, better or still-building readings keep their place. */
@@ -4268,12 +4347,12 @@
        cards with their week drawn as a line, and the other areas as one list. Status words carry a coloured dot. */
     const state = (x, flag) => flag ? ['low', flag] : x.dir === 'same' || (x.a.n >= MIN_T && x.dir !== 'none' && !x.beyond) ? ['ok', 'As usual'] : x.beyond ? ['ok', cap(x.word) + ' than usual'] : null;
     const recX = ok(hrv) ? hrv : pulse;
-    (recFlag?flagged:calm).push(skLineCard(recX.k === 'hrv' ? 'hrv' : 'rhr', recX, 'Recovery', 'heart', state(recX, recFlag), recovery));
+    (recFlag?flagged:calm).push(skLineCard(recX.k === 'hrv' ? 'hrv' : 'rhr', recX, 'Heart', 'heart', state(recX, recFlag), recovery));
     (moveFlag?flagged:calm).push(skLineCard('activeCal', move, 'Movement', 'flame', state(move, moveFlag), movement));
     const lowest = ok(sleep) && sleep.b.n >= MIN_T ? Math.min(...sleep.a.pts.map(p => p.v)) : null;
     return '<div class="week-view"><section class="glass card sk-sleep">'+
       '<span class="kicker">7 days vs the 4 weeks before</span><strong>'+esc(head)+'</strong>'+
-      (ok(sleep) ? '<div class="sk-big"><b>'+esc(sleep.now)+'<small>a night</small></b>'+(sleep.dir === 'none' ? '' : '<span>usual '+esc(sleep.before)+'</span>')+'</div>' : '<span class="small muted">'+esc(caption)+'</span>')+
+      (ok(sleep) ? '<div class="sk-big"><b>'+esc(sleep.now)+'<small>a night</small></b></div>' : '<span class="small muted">'+esc(caption)+'</span>')+
       (sleep.a.n ? weekBars('total', sleep, '', lowest !== null && lowest < sleep.b.avg ? lowest : null) : '')+
       '<button class="btn ghost" data-act="vweek" data-id="total">View Sleep</button></section>'+
       (flagged.length ? '<div class="kicker">Worth a Look</div>'+flagged.join('')+'<div class="kicker">Also This Week</div>' : '<div class="kicker">This Week</div>')+
@@ -4288,7 +4367,7 @@
      way on to the long chart. */
   function weekDetail(k) {
     const x = weekReading(k), sleep = k === 'total', recovery = k === 'hrv';
-    const title = sleep ? 'Sleep' : recovery ? 'Recovery' : 'Movement';
+    const title = sleep ? 'Sleep' : recovery ? 'Heart' : 'Movement';
     const row = (name,val,note) => '<p class="between"><span>'+esc(name)+(note ? '<i>'+esc(note)+'</i>' : '')+'</span><b>'+esc(val)+'</b></p>';
     const longer = (id,what,unit) => weekLink('vopen',id,what,'',badge('chart','peri'));
     let h = trendHeader(title,'vback')+'<div class="week-view">';
@@ -4440,6 +4519,11 @@
     if (!cache[ck]) cache[ck] = PO.week(spanDays(SC.addDays(today(), -7 * (back || 0) - (k === 'activity' ? 1 : 0)), 7).map(function (d) { return S.days[d] ? scores(d)[k] : null; }));
     return cache[ck];
   }
+  // Readiness without the days spent unwell: an illness lowers it by itself, and no earlier dinner would have kept those points.
+  function wellWeek() {
+    if (cache.wellWk) return cache.wellWk; var D = spanDays(today(), 7), ill = D.filter(function (d) { return S.days[d] && unwell(d); });
+    return cache.wellWk = !ill.length || unwell(today()) ? null : PO.week(D.map(function (d) { return S.days[d] && ill.indexOf(d) < 0 ? scores(d).readiness : null; }));
+  }
   /* Two sides of a comparison as bars from zero, the better side first and bright. rows: [name, shown value, number]. */
   function pointBars(rows, note) {
     var top = Math.max.apply(null, rows.map(function (r) { return r[2]; })) || 1;
@@ -4528,12 +4612,14 @@
       // What the week's own target still needs, when that is less: two different numbers for one week read as a mistake.
       // From Sunday 5 PM its reminder is for Monday, so it is next week's.
       var nx = new Date(), nextWk = nx.getDay() === 0 && nx.getHours() >= 17, wkb = S.sample || nextWk ? null : weekBudget(), need = wkb && wkb.goal > wkb.done ? Math.ceil((wkb.goal - wkb.done) / 10) * 10 : 60;
-      var eq = wk.mod + 2 * wk.vig, more = Math.min(60, need, Math.ceil((450 - eq) / 10) * 10); step('aerobic', eq, more);
-      return with_(roadTitle() || 'Add about ' + more + ' minutes of cardio ' + (nextWk ? 'next week' : 'this week'), { text: num(eq) + ' minutes in the last 7 full days. Full points at 450. Hard minutes count twice.' }, { todo: 'Easy cardio', at: 1020 });
+      var eq = wk.mod + 2 * wk.vig, road1 = roadTitle(), dayO = road1 && roadToday(), more = Math.min(eq < 60 ? 20 : 60, need, Math.ceil((450 - eq) / 10) * 10);
+      // The points are for the minutes the title names. Little cardio lately asks for a little more, not an hour.
+      step('aerobic', eq, dayO && dayO.min ? dayO.min * (dayO.k === 'hard' ? 2 : 1) : more);
+      return with_(road1 || 'Add about ' + more + ' minutes of cardio ' + (nextWk ? 'next week' : 'this week'), { text: num(eq) + ' minutes in the last 7 full days. Full points at 450. Hard minutes count twice.' }, (road1 ? new Date().getHours() >= 17 : roadOther()) ? null : { todo: 'Easy cardio', at: 1020 });
     }
     if (k === 'Strength') {
-      var lift = Math.min(30, Math.ceil((90 - wk.str) / 5) * 5); step('strength', wk.str, lift);
-      return with_(roadTitle('strength') || 'Add ' + lift + ' minutes of strength this week', { text: num(wk.str) + ' minutes in the last 7 full days. Full points at 90.' }, { todo: 'Strength session', at: 1020 });
+      var lift = Math.min(30, Math.ceil((90 - wk.str) / 5) * 5), road2 = roadTitle('strength'), dayS = road2 && roadToday(); step('strength', wk.str, dayS && dayS.min ? Math.min(lift, dayS.min) : lift);
+      return with_(road2 || 'Add ' + lift + ' minutes of strength this week', { text: num(wk.str) + ' minutes in the last 7 full days. Full points at 90.' }, (road2 ? new Date().getHours() >= 17 : roadOther()) ? null : { todo: 'Strength session', at: 1020 });
     }
     if (k === 'Hard minutes') {
       step('hard', wk.vig, Math.min(15, 75 - wk.vig));
@@ -4570,7 +4656,7 @@
     if (cache.helpX) return cache.helpX;
     var b = bedNow(), p = S.sample ? null : eveNow(), d14 = spanDays(SC.addDays(today(), -1), 14), T = d14.map(function (d) { return OP.timing(S, d).factors; });
     var loose = S.sample || b.from === 'setup' && !QZ.setupDone(S), bed = p ? p.bed : b.target, mid = function (k) { var a = T.map(function (f) { return f[k]; }).filter(Number.isFinite); return a.length >= 5 ? HE.median(a) : null; };
-    var x = { bed: bed, away: p ? p.away : null, breathe: p ? p.breathe : null, loose: loose, us: S.units === 'us', program: !!b.cbti, unwell: unwell(today()), lastFood: mid('Last food'), lastCaf: mid('Last caffeine'), drinks: 0, lateWork: 0, breathes: false };
+    var x = { bed: bed, away: p ? p.away : null, breathe: p ? p.breathe : null, loose: loose, us: S.units === 'us', program: !!b.cbti, unwell: unwell(today()), age: +S.hrAge || 0, lastFood: mid('Last food'), lastCaf: mid('Last caffeine'), drinks: 0, lateWork: 0, breathes: false };
     if (!S.sample) {
       d14.forEach(function (d) {
         var L = LS.forDay(S, d); if (L.some(function (e) { return e.type === 'alcohol' && e.drinks > 0; })) x.drinks++;
@@ -4582,7 +4668,9 @@
     x.settle = S.sample ? null : HE.settle(spanDays(today(), 7).map(function (d) { var r = SC.recoveryIndex(S.days[d]); return r ? r.at : null; }));
     return cache.helpX = x;
   }
-  function clockOf(at) { var m = BD.clockMin(at); return m === null ? null : m < 300 ? m + 1440 : m; }
+  // Minutes into the day an entry was made, with the hours before 5 AM counting as late last evening. Not BD.clockMin: that
+  // one is for nights, and puts a 9 AM workout after midnight.
+  function clockOf(at) { var q = /T(\d\d):(\d\d)/.exec(at || ''), m = q ? +q[1] * 60 + +q[2] : null; return m === null ? null : m < 300 ? m + 1440 : m; }
   function helpDoctor(k) {
     if (S.sample) return null;
     var d7 = spanDays(today(), 7), get = function (f) { return d7.map(function (d) { var r = S.days[d], v = r ? SC.val(r, f) : null; return typeof v === 'number' ? v : null; }); }, base = function (f) { var b = SC.baseline(S.days, d7[0], f); return b ? b.mean : null; };
@@ -4597,7 +4685,7 @@
   // When a reminder would ring: the next time that minute of the evening comes round. at may be past 1440.
   function helpWhen(at) {
     var d = SC.addDays(today(), at >= 1440 ? 1 : 0), m = ((at % 1440) + 1440) % 1440, t = pad(Math.floor(m / 60)) + ':' + pad(m % 60), now = LS.localStamp(new Date()).slice(0, 16), late = d + 'T' + t <= now;
-    return { due: late ? SC.addDays(d, 1) : d, time: m, word: (late ? 'tomorrow' : 'tonight') + ' at ' + clockMin(m) };
+    return { due: late ? SC.addDays(d, 1) : d, time: m, word: (late || d > today() && m >= 300 ? 'tomorrow' : m >= 1080 || m < 300 ? 'tonight' : 'today') + ' at ' + clockMin(m) };
   }
   // A reminder set for once (S.helpRem), and not rung yet.
   function helpSet(name) { var now = LS.localStamp(new Date()); return (S.helpRem || []).filter(function (t) { return t.name === name && t.at > now; })[0] || null; }
@@ -4606,6 +4694,11 @@
     var set = helpSet(name), w = helpWhen(at);
     return set ? '<button class="btn ghost pt-rem set" data-act="vhelpoff" data-id="' + esc(set.id) + '">' + ic('check') + 'Reminder set</button>' : '<button class="btn ghost pt-rem" data-act="vhelp" data-id="' + esc(at + '|' + name) + '" aria-label="Remind me ' + esc(w.word) + '">' + ic('bell') + esc(cap(w.word).replace(' at ', ', ')) + '</button>';
   }
+  // Points lost for nights over 9 hours, not for short ones: ill or catching up, and an earlier bedtime is no help.
+  function longNights(n) {
+    var over = 0, under = 0; spanDays(today(), n).forEach(function (d) { var v = S.days[d] ? SC.val(S.days[d], 'total') : null; if (v > 9 * 3600) over++; else if (v > 0 && v < 7.25 * 3600) under++; });
+    return over > under;
+  }
   // k: the score, part: its name, W: that part of the week when there is one. '' when there is nothing honest to say.
   // used: what this page already said, so no two parts give the same line and the two HRV parts share one.
   function helpHtml(k, part, W, used) {
@@ -4613,12 +4706,18 @@
     var wrap = function (cls, sym, t, say, body) { return '<details class="pt-help' + cls + '" data-fold="help:' + k + ':' + esc(part) + '"><summary>' + ic(sym) + '<b>' + esc(say) + '</b>' + helpTag(t) + ic('down', 'fold') + '</summary><div>' + body + '</div></details>'; };
     var X = helpFacts(), list = function () { return HE.tips(part, Object.assign({}, X, { own: helpOwn(part) })); };
     var also = function (L) { return L.length ? '<ul class="pt-also" aria-label="Also">' + L.map(function (o) { return '<li>' + ic(o.ic) + '<span>' + esc(o.say) + '</span>' + helpTag(o.tag) + '</li>'; }).join('') + '</ul>' : ''; };
+    if (!doc && part === 'Total sleep' && longNights(W ? 7 : 1)) return '';
     if (doc) return wrap(' doc', 'care', '', doc.say, '<p>' + esc(doc.why) + '</p>' + (/today/.test(doc.say) ? '' : also(list().slice(0, 2))));
     if (k === 'activity') {
-      if (X.unwell) return wrap('', 'bed', '', 'Rest first', '<p>This waits until you feel well.</p>');
-      if (part === 'Hard minutes' && X.aerobic < 150) return wrap('', 'run', '', 'Build easy minutes first', '<p>Hard sessions come after about 150 easy minutes a week.</p>');
+      if (X.unwell) { if (used) { if (used.rest1) return ''; used.rest1 = 1; } return wrap('', 'bed', '', 'Rest first', '<p>This waits until you feel well.</p>'); } // once a page
+      if (part === 'Hard minutes' && (X.aerobic < 150 || !hardOpen())) { var hg = S.sample ? null : LP.hardGate(road().P); return wrap('', 'run', '', 'Build easy minutes first', '<p>' + (hg && hg.lab ? 'Hard minutes wait for now. Your roadmap says why.' : hg && hg.ask ? 'Your roadmap has two quick safety questions first.' : hg && hg.no ? 'Ask your doctor before hard sessions.' : 'Hard sessions come after four weeks of about 120 easy minutes.') + '</p>'); }
       var pl = pointPlan(part, W || null), M = SC.METHODS.filter(function (m) { return m.k === part; })[0];
       return wrap('', { Steps: 'walk', Strength: 'lift' }[part] || 'run', 'Studied', pl.title.replace(/ this week$/, ''), '<p>' + esc(pl.k || pl.bars || !S.sample && /last 7/.test(pl.text) ? pl.text : 'Small steps you keep up win.') + '</p>' + (M ? '<p class="pt-ev">' + ic('book') + '<span>' + esc(M.src) + '</span></p>' : '') + pointRemind(pl.rem));
+    }
+    if (k === 'readiness' && wellWeek()) {
+      // Half or more of what this part lost went on the unwell days. The 7-day HRV carries them for a week.
+      var missOf = function (wk) { var p = wk.parts.filter(function (x) { return x.k === part; })[0]; return p ? p.miss : 0; };
+      if (part === 'HRV over 7 days' || missOf(wellWeek()) <= missOf(pointsWeek(k)) / 2) { if (used) { if (used.ill1) return ''; used.ill1 = 1; } return wrap('', 'bed', '', 'Mostly from the days you were unwell', '<p>It comes back by itself as you recover.</p>'); }
     }
     if (used && /^HRV/.test(part)) { if (used.hrv) return ''; used.hrv = 1; }
     var L = list().filter(function (o) { return !used || !used[o.id]; }), t = L[0]; if (!t) return ''; if (used) used[t.id] = 1;
@@ -4647,7 +4746,8 @@
   function pointHelp(part, open) {
     var d = helpDoctor(part); if (d) return { rest: true, title: d.say, text: /today/.test(d.say) ? d.why : d.why.split('. ')[0] + '.', bars: '', btns: '' };
     var t = open && HE.tips(part, Object.assign({}, helpFacts(), { own: helpOwn(part) }))[0]; if (!t) return null;
-    return { title: t.say, text: 'Most points lost: ' + (/^HRV/.test(part) ? part : lcFirst(part)) + '. ' + (t.sure ? t.why : { Studied: 'Studied, not sure yet for you.', 'Best guess': 'Best guess.' }[t.tag] || ''), btns: helpBtns(t) };
+    // A studied idea moves the heart a little. What it would be worth on this person's own nights is unknown, so no points are promised.
+    return { soft: !t.sure && /^(Heart rate asleep|HRV|Body temperature|Breathing rate)/.test(part), title: t.say, text: 'Most points lost: ' + (/^HRV/.test(part) ? part : lcFirst(part)) + '. ' + (t.sure ? t.why : { Studied: 'Studied, not sure yet for you.', 'Best guess': 'Best guess.' }[t.tag] || ''), btns: helpBtns(t) };
   }
   function helpBtns(t) {
     var h = '', id = Object.keys(HELP_TRY).filter(function (q) { return HELP_TRY[q] === t.id; })[0], now = (S.tryout || {}).now;
@@ -4737,7 +4837,10 @@
   function inLeast(k, end, f) {
     var fits = function (r) { return inRange(r, function () { return mstat(k, end).a.n > 1; }); };
     if (!k || !TM[k] || typeof range !== 'number' || NIGHTK.concat(DAYK).indexOf(k) >= 0 || fits(range)) return f();
-    var l = RANGES.map(function (r) { return r[0]; }).filter(function (r) { return r > range && fits(r); })[0]; if (!l) return f();
+    var l = RANGES.map(function (r) { return r[0]; }).filter(function (r) { return r > range && fits(r); })[0];
+    // No chart anywhere yet: open on the range that holds the one reading there is.
+    if (!l && !inRange(range, function () { return mstat(k, end).a.n; })) l = RANGES.map(function (r) { return r[0]; }).filter(function (r) { return r > range && inRange(r, function () { return mstat(k, end).a.n; }); })[0];
+    if (!l) return f();
     leastR = l; try { return inRange(l, f); } finally { leastR = 0; }
   }
   // No length of time has a chart of it yet: one reading, or readings too few to average.
@@ -4813,17 +4916,23 @@
     var L = longOf(today()), st = road().plan.steps.filter(function (x) { return !x.paused; })[0], say = L.score === null ? longWait(L) : st ? roadLead().step : longLast(today());
     return '<button class="hl-long" data-act="mopen" data-id="roadmap" aria-label="' + esc('Longevity ' + (L.score === null ? 'not available yet' : L.score) + '. ' + (L.score !== null && st ? 'Today: ' : '') + say + '. Open your roadmap') + '">' + (L.score === null ? '<b class="sk-num">–</b>' : skNumber(L.score)) + '<span><span class="kicker">Longevity</span><small>' + (L.score !== null && st ? ic('flag') : '') + esc(say) + '</small></span></button>';
   }
+  // Most of the week's Readiness ceiling came from nights under 6h 30m, not from signs of illness.
+  function shortCap() { var D = spanDays(today(), 7).filter(function (d) { return S.days[d] && S.days[d].total > 0; }); return D.some(function (d) { return S.days[d].total < 6.5 * 3600 && !ringIll(d); }) && !D.some(ringIll); }
   /* What would help: for each score, the part that costs the most, biggest gain first, then a pattern that is working.
      Returns { all: [{ k: score, title, gain, body }], shown: html, good: html, none: html }. */
   function pointCards() {
     if (cache.pointCards) return cache.pointCards;
     var W = {}, picks = [], used = [], B = S.sample ? {} : bedNow();
     ['readiness', 'sleep', 'activity'].forEach(function (k) {
-      W[k] = pointsWeek(k);
+      W[k] = k === 'readiness' && wellWeek() || pointsWeek(k);
       // During the sleep-window program bedtime belongs to the program, so nothing here asks for an earlier one.
-      var p = PO.pick(W[k], function (x) { if (B.cbti && x === 'Total sleep') return false;
-        // Hard sessions come after a base: nobody under 150 minutes a week is told to go harder.
-        return x !== 'Hard minutes' || spanDays(SC.addDays(today(), -1), 7).reduce(function (t, d) { var v = trainOf(d); return v ? t + v.mod + 2 * v.vig : t; }, 0) >= 150; });
+      var p = PO.pick(W[k], function (x) { if ((B.cbti || longNights(7)) && x === 'Total sleep') return false;
+        // Hard sessions come when the roadmap opens them, and after 150 minutes that week.
+        return x !== 'Hard minutes' || hardOpen() && spanDays(SC.addDays(today(), -1), 7).reduce(function (t, d) { var v = trainOf(d); return v ? t + v.mod + 2 * v.vig : t; }, 0) >= 150; });
+      // Short nights cap Readiness: when that cost more than any part, sleep is the answer, not the heart rate.
+      if (k === 'readiness' && p && !B.cbti && !unwell(today()) && W[k].cap > p.gain && shortCap()) { picks.push({ s: k, pl: pointPlan('Total sleep'), gain: W[k].cap }); return; }
+      // While unwell nothing is worth moving more for.
+      if (k === 'activity' && p && unwell(today())) { picks.push({ s: k, pl: { title: 'Rest today', text: 'This waits until you feel well.', rest: true, bars: '', btns: '' }, gain: 0 }); return; }
       if (p) { var pl = pointPlan(p.k, p.part), hp = S.sample ? null : pointHelp(p.k, pl.open); if (hp) Object.assign(pl, hp); picks.push({ s: k, pl: pl, gain: pl.gain === null ? p.gain : pl.gain }); }
     });
     picks.sort(function (a, b) { return b.gain - a.gain; });
@@ -4831,7 +4940,7 @@
       var pl = x.pl, gain = Math.round(x.gain); if (pl.k) used.push(pl.k);
       // Resting, or seeing a doctor, is never sold with points, and a rest day gets no reminder to move.
       var rest = !!pl.rest || /^(Rest|Take it easy)\b/.test(pl.title); if (rest) pl.rem = null;
-      return { k: x.s, title: pl.title, gain: gain, rest: rest, body: pl.bars + (pl.text ? '<p>' + esc(pl.text) + '</p>' : '') + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns), bars: pl.bars, btns: pl.btns === undefined ? pointRemind(pl.rem) : pl.btns, text: pl.text };
+      return { k: x.s, title: pl.title, gain: gain, rest: rest, soft: rest || !!pl.soft, body: pl.bars + (pl.text ? '<p>' + esc(pl.text) + '</p>' : '') + (pl.btns === undefined ? pointRemind(pl.rem) : pl.btns), bars: pl.bars, btns: pl.btns === undefined ? pointRemind(pl.rem) : pl.btns, text: pl.text };
     });
     var most = Math.max(W.readiness.n, W.sleep.n, W.activity.n);
     var none = '<div class="glass card pt-card"><p class="pt-none">' + (most >= PO.MIN_DAYS ? 'Nothing is costing you much this week.' : 'This fills in after ' + PO.MIN_DAYS + ' days with a score. You have ' + most + ' in the last 7.') + '</p></div>';
@@ -4851,9 +4960,9 @@
     var by = {}, L = []; all.forEach(function (x) { var k = x.title.toLowerCase(); if (!by[k]) L.push(by[k] = []); by[k].push(x); });
     return quietCard(L.map(function (g) {
       var x = g[0], uniq = function (f) { return g.map(function (y) { return y[f]; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }); };
-      return quietFold('point:' + x.title, x.title.replace(/^Add about /, '').replace(/ this week$/, '').replace(/^./, function (c) { return c.toUpperCase(); }), g.map(function (y) { return (y.rest ? '' : '<em class="up">+' + y.gain + '</em> ') + PNAME[y.k]; }).join('<br>'),
+      return quietFold('point:' + x.title, x.title.replace(/^Add (about )?/, '').replace(/^./, function (c) { return c.toUpperCase(); }), g.map(function (y) { return (y.soft ? '' : '<em class="up">+' + y.gain + '</em> ') + PNAME[y.k]; }).join('<br>'),
         uniq('bars').join('') + uniq('text').map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + x.btns +
-        '<p class="small muted pt-say">' + (x.rest ? '' : 'The most it could add on a typical day. ') + 'Patterns are hints, not proof.</p>' + g.map(function (y) { return quietRow('vpts', y.k, PNAME[y.k] + ' points'); }).join(''));
+        '<p class="small muted pt-say">' + (g.every(function (y) { return y.soft; }) ? '' : 'The most it could add on a typical day. ') + 'Patterns are hints, not proof.</p>' + g.map(function (y) { return quietRow('vpts', y.k, PNAME[y.k] + ' points'); }).join(''));
     }), 'pt-list');
   }
   function viewHelp() {
@@ -4861,9 +4970,8 @@
     return (C.shown || C.none) + C.good;
   }
   function viewBack() {
-    return '<div class="glass sk-list">' + weekLink('vusual', '', 'This week', 'Against your usual', badge('cal', 'teal')) + (hasWeek() ? weekLink('vlastweek', '', 'Last week', 'Against the week before', badge('cal', 'violet')) : '') +
-      '<button class="simple-row" data-range="month">' + badge('cal', 'aqua') + '<span><b>By month</b><small>Against the month before</small></span>' + CHEV + '</button>' +
-      weekLink('au-week', '', 'Workouts', 'The last 8 weeks', badge('lift', 'peri')) + '</div>';
+    return quietCard([quietRow('vusual', '', 'This week', '', { icon: 'cal' }), hasWeek() && quietRow('vlastweek', '', 'Last week', '', { icon: 'cal' }),
+      quietRow('bymonth', '', 'By month', '', { icon: 'cal' }).replace('data-act="bymonth"', 'data-range="month"'), quietRow('au-week', '', 'Workouts', '', { icon: 'lift' })]);
   }
 
   /* One subject on one page. */
@@ -4883,7 +4991,7 @@
     });
     var rate = s.wh.map(function (k) { var D = whDo(k, P[k]); return quietRow('mwhopen', k, whArea(k)[1], P[k].state === null ? 'Not rated yet' : esc(whWord(P[k].state, k))) + (P[k].state !== null && P[k].state < 2 ? '<p class="small muted">' + esc(D.title + '. ' + D.text) + '</p>' : ''); }).join('');
     return quietCard(bad.map(function (k) { return quietRow('mwhopen', k, whArea(k)[1] + ' needs work', ''); })) + quietCard(rows) +
-      quietCard([also.length ? quietFold('care:also', 'Also logged', also.length, also.join('')) : '', none.length ? quietFold('care:none', 'Nothing logged yet', none.length, '<p>' + esc(none.join(', ')) + '</p>') : '', quietFold('care:rate', 'Ratings', '', rate)]);
+      quietCard([also.length ? quietFold('care:also', 'Also logged', also.length, also.join('')) : '', none.length ? quietFold('care:none', 'Not logged yet', none.length, '<p>' + esc(none.join(', ')) + '</p>') : '', quietFold('care:rate', 'Ratings', '', rate)]);
   }
   function lcDay(d) { return d === 'Yesterday' ? 'yesterday' : d; }
   function subjBody(s) {
@@ -4897,14 +5005,14 @@
     /* Under the chart, one short list (Everett's pick, Jan 2027): the week against its targets, what would help, then two
        folds that hold every reading and every way on. Without a chart the readings are the page, so they stand open. */
     var rows = T.map(targetLine);
-    if (s.k === 'heart' && roadSlide()) rows.unshift(quietRow('mopen', 'roadmap', 'Your heart rate is climbing', '<em class="dn">Needs work</em>'));
+    if (s.k === 'heart' && roadSlide()) rows.unshift(quietRow('mopen', 'roadmap', 'Asleep, up ' + Math.round(roadSlide().by) + ' bpm in ' + roadSlide().months + ' months', '<em class="dn">Needs work</em>'));
     else if (low) rows.unshift(quietRow('vpts', s.score, 'Why it needs work', ''));
     rows = bad.map(function (k) { return quietRow('mwhopen', k, bad.length > 1 || s.wh.length > 1 ? whArea(k)[1] + ' needs work' : 'Why it needs work', ''); }).concat(rows);
     if ((big) && s.k === 'heart') rows.push(quietRow('mopen', 'strain', 'Long-term stress', strainWord()));
     if ((big) && s.k === 'sleep') rows.push(quietRow('mopen', 'clock', 'Body clock', clockWord()));
     // What would help: the part of the score that costs the most, or the next step for a subject without a score.
     var card = s.score && pointCards().all.filter(function (x) { return x.k === s.score; })[0], D = s.score ? null : whDo(s.wh[0], P[s.wh[0]]), warn = D && /doctor|therapist/i.test(D.text) && !(P[s.wh[0]].state === null && !P[s.wh[0]].cap); // "ask for a first blood test" is no warning
-    if (card) rows.push(quietFold('help:' + s.k, card.title.replace(/^Add about /, 'Add ').replace(/ this week$/, ''), card.rest ? '' : '<em class="up" aria-label="Up to ' + card.gain + ' more points">+' + card.gain + '</em>', card.body));
+    if (card) rows.push(quietFold('help:' + s.k, card.title.replace(/^Add about /, 'Add ').replace(/ this week$/, ''), card.soft ? '' : '<em class="up" aria-label="Up to ' + card.gain + ' more points">+' + card.gain + '</em>', card.body));
     else if (D) {
       // Words that send someone to a doctor are never folded away.
       rows.push(quietFold('help:' + s.k, D.title, '', '<p>' + esc(D.text) + '</p>' + (D.btn ? '<button class="btn ghost pt-rem" data-act="' + D.act + '" data-id="' + esc(D.id) + '">' + esc(D.btn) + '</button>' : ''), warn));
@@ -4926,7 +5034,7 @@
       var help = rows.filter(function (r) { return !warn && /data-fold="help:/.test(r); }), rest = rows.filter(function (r) { return help.indexOf(r) < 0; });
       // The button above already does it.
       if (D && D.act === 'mwhgo' && !warn) help = help.map(function (r) { return r.replace(/<button class="btn ghost pt-rem" data-act="mwhgo"[^>]*>[^<]*<\/button>/, ''); });
-      return h + '<div class="glass card hl-none">' + ic(s.ic) + '<p>' + ({ body: 'No weight yet', labs: 'No results yet', bp: 'No readings yet', food: 'No food yet', mind: 'No check-ins yet', move: 'No workouts yet', fit: 'No workouts yet' }[s.k] || 'Nothing logged yet') + '</p><button class="btn" data-act="mwhgo" data-id="' + s.log[0] + '">' + esc(s.log[1]) + '</button></div>' +
+      return h + '<div class="glass card hl-none">' + ic(s.ic) + '<p>' + ({ body: 'No weight yet', labs: 'No results yet', bp: 'No readings yet', food: 'No food yet', mind: 'No check-ins yet', move: 'No workouts yet', fit: LS.ofType(S, 'cardio').length ? 'No lifting yet' : 'No workouts yet' }[s.k] || 'Nothing logged yet') + '</p><button class="btn" data-act="mwhgo" data-id="' + s.log[0] + '">' + esc(s.log[1]) + '</button></div>' +
         quietCard(rest) + quietCard(quietFold('ways:' + s.k, 'More', '', help.concat(L.map(function (x) { return quietRow(x.act, x.id, x.say.split(',')[0]); })).join('')));
     }
     // Sleep and Heart fill from the ring: before the first night, one line says what they wait for.
@@ -4952,7 +5060,7 @@
     var away = daily && end < SC.addDays(today(), -1);
     var same = !has && !gone && X.lt.d === (night ? today() : SC.addDays(today(), -1));
     return '<div class="glass card hl-hero"><div class="hl-top"><div class="hl-big"><span class="kicker">' + esc(m.name + (has && away ? ' · ' + dspan(SC.addDays(end, 1 - range), end) : has && leastR ? ' · ' + (range === 365 ? 'year' : range + ' days') : '')) + '</span><b class="sk-num">' + esc(m.fmt(has ? X.a.avg : X.lt.v)) + unitTag(unitOf(k), m.fmt(has ? X.a.avg : X.lt.v)) + '</b><p>' +
-      (!has ? esc(nice(X.lt.d, true)) : !X.c ? 'Still learning your usual' : X.c.steady ? 'About the same' : moveTag(k, X.a.avg, X.b.avg, X.c.tone) + ' vs ' + esc(beforeWords())) + '</p></div>' +
+      (!has ? esc(nice(X.lt.d, true)) : !X.c ? unsure(k, X.a) : X.c.steady ? 'About the same' : moveTag(k, X.a.avg, X.b.avg, X.c.tone) + ' vs ' + esc(beforeWords())) + '</p></div>' +
       '<div class="hl-side"><button class="iconbtn" data-act="vopen" data-id="' + openId(k) + '" aria-label="Chart of ' + esc(m.say) + '">' + ic('chart') + '</button>' +
       (daily && same ? '' : daily ? '<p><span>' + (night ? 'Last night' : 'Yesterday') + '</span><b' + (gone ? ' aria-label="No reading"' : '') + '>' + (gone ? '–' : esc(m.fmt(last)) + unitTag(unitOf(k), m.fmt(last))) + '</b></p>' : lt ? '<p><span>' + esc(nice(lt.d, true)) + '</span><b>' + esc(m.fmt(lt.v)) + unitTag(unitOf(k), m.fmt(lt.v)) + '</b></p>' : '') + '</div></div>' + (noChart(k, end) ? '' : rangeSelect()) +
       (has && range === 7 && daily ? dayBars(k, end) : has > 1 ? '<button class="hl-chart" data-act="vopen" data-id="' + openId(k) + '" aria-label="Open the chart of ' + esc(m.say) + '">' + tchart(k, X.a, metricPeriod(k, end).list, areaFor(k)[3], { line: true, left: true, area: true, goal: goalOf(k) }) + '</button>' : '') +
@@ -5061,11 +5169,11 @@
     return cache.firstDay = l[0] || today();
   }
   function targetRows() {
-    var wk = weekDays(), t = today(), g = OP.plan(S, t), rows = [], left = 7 - wk.length, calm = !S.sample && !!(restWord(t) || roadAway(t));
+    var wk = weekDays(), t = today(), g = OP.plan(S, t), rows = [], left = 7 - wk.length, calm = !S.sample && !!(restWord(t) || roadAway(t) || roadIll(SC.addDays(t, -1)) || dayCtx().low || S.longPlan?.now && road().life.small);
     function dayG(d) { return OP.plan(S, d); }
     function add(name, now, goal, o) {
       var st = CL.standing(now, goal, o), soft = st.state === 'behind' && o.kind !== 'avg' && calm;
-      // A rest day, a day unwell and a trip ask for nothing, so what is left is said without "Behind".
+      // A rest day, a day unwell, the day after it, a small day and a trip ask for nothing, so what is left is said without "Behind".
       if (soft) st = Object.assign({}, st, { state: 'pace' });
       rows.push({ soft: soft, name: name, st: st, val: o.val, of: o.of, note: o.note || '', gap: o.gap, word: st.state === 'met' ? 'On target' : st.state === 'none' ? 'No data yet' : st.state === 'behind' ? 'Behind' : o.kind === 'avg' ? 'Close' : (o.left ? o.left(st.left) : 'On pace'), open: o.open });
     }
@@ -5085,9 +5193,12 @@
     });
     if (!S.sample) {
       var cardio = wk.reduce(function (a, d) { return a + aeroMin(d); }, 0), hard = hardMin(wk), lifts = strongDays(wk);
-      var aer = g.aerobic || 150, str = g.strength || 2, began = firstDay(), frac = Math.max(0, wk.filter(function (d) { return d >= began; }).length - 1) / 7;
-      add('Cardio', cardio, aer, { pace: aer * frac, val: cardio + ' min', of: aer + ' min', note: [hard ? 'hard minutes count twice' : '', g.aerobic ? '' : 'general adult guide'].filter(Boolean).join(', '), left: function (l) { return Math.round(l) + ' min to go'; }, open: 'activity:exMin' });
-      add('Strength days', lifts, str, { pace: str * frac, val: lifts + (lifts === 1 ? ' day' : ' days'), of: String(str), note: g.strength ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' to go'; } });
+      var aer = g.aerobic || 150, str = g.strength || 2, fresh = firstDay() > wk[0], open_ = left + 1;
+      // Sessions can go on any day, so an empty Monday is not behind. It is once the days left, today too, would have to hold more
+      // than a quarter of the week's minutes each, or strength on two days in a row.
+      var aerPace = fresh ? 0 : Math.max(0, aer - open_ * aer / 4), strPace = fresh ? 0 : Math.max(0, str - Math.ceil(open_ / 2));
+      add('Cardio', cardio, aer, { pace: aerPace, val: cardio + ' min', of: aer + ' min', note: [hard ? 'hard minutes count twice' : '', g.aerobic ? '' : 'general adult guide'].filter(Boolean).join(', '), left: function (l) { return Math.round(l) + ' min to go'; }, open: 'activity:exMin' });
+      add('Strength days', lifts, str, { pace: strPace, val: lifts + (lifts === 1 ? ' day' : ' days'), of: String(str), note: g.strength ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' to go'; } });
       [['protein', 'Protein'], ['fiber', 'Fiber']].forEach(function (x) {
         if (!g[x[0]]) return;
         var values = wk.map(d => confirmedNutrient(d, x[0])).filter(Number.isFinite);
@@ -5255,7 +5366,7 @@
   }
   function zonesBody(end, period, said) {
     var max = ZN.maxHr(S);
-    if (!max) return '<p class="small muted">Zones come from your max heart rate. Add your age or your measured max under Settings → Goals and units → More options.</p><button class="btn ghost" data-act="xsethr">Set max heart rate</button>';
+    if (!max) return '<p class="small muted">Zones come from your max heart rate. Add your age or your measured max under Settings → Goals and units → About you.</p><button class="btn ghost" data-act="xsethr">Set max heart rate</button>';
     var from = SC.addDays(end, -(period - 1)), sp = ZN.span(S, from, end), R = ZN.ranges(max), tot = sp.mins.slice(1).reduce(function (x, y) { return x + y; }, 0), h = '';
     if (!sp.sessions) return '<p class="small muted">No workouts with heart rate in this period. Zones come from heart rate during a workout: one done in Lumen with your ring, or one recorded in Health Connect. Lumen never estimates them from calories.</p>';
     h += '<div class="zbar" role="img" aria-label="' + ZN.NAMES.map(function (n, i) { return n + ' ' + Math.round(sp.mins[i + 1]) + ' minutes'; }).join(', ') + '">' + [1, 2, 3, 4, 5].map(function (i) { var w = tot ? sp.mins[i] / tot * 100 : 0; return w > 0 ? '<span class="z' + i + '" style="width:' + w.toFixed(1) + '%"></span>' : ''; }).join('') + '</div>';
@@ -5266,7 +5377,7 @@
   function exploreBar(k) {
     var on = pins().indexOf(k) >= 0;
     return '<div class="ex-name"><h2>' + esc(TM[k].name) + '</h2>' +
-      '<button class="iconbtn star' + (on ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Unpin metric' : 'Pin metric') + '">' + ic('star') + '</button></div>';
+      '<button class="iconbtn star' + (on ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Unpin' : 'Pin') + '">' + ic('star') + '</button></div>';
   }
   // What the chart's colors mean and how many days are on it wait behind the small i, except while two measures share it.
   function chartWhy(L, k) {
@@ -5278,7 +5389,7 @@
     if (!k) { tv = null; return viewTrends(dayList()); }
     tv.m = k;
     var m = TM[k], L = changeLead(k, end, A), a = L.a, list = L.list;
-    let h = trendHeader((subjFor(k) || { n: A[1] }).n, 'vback') + exploreBar(k) + '<div class="glass card ex-card">' + L.html + rangeSelect() + L.chart + chartWhy(L, k) + '</div>';
+    let sj = subjFor(k), h = trendHeader(sj ? sj.s || sj.n : A[1], 'vback') + exploreBar(k) + '<div class="glass card ex-card">' + L.html + rangeSelect() + L.chart + chartWhy(L, k) + '</div>';
     if (!a.n) return h + (k === 'z2Min' || k === 'z45Min' ? zonesCard(end) : k === 'vo2est' || k === 'vo2walk' ? (k === 'vo2est' ? vo2NeedCard() : '') + fitCard() : '') + moreIn(A, k, end);
     var sd = a.n >= 7 ? Math.sqrt(a.pts.reduce(function (s, p) { return s + (p.v - a.avg) * (p.v - a.avg); }, 0) / (a.n - 1)) : null;
 
@@ -5319,7 +5430,7 @@
     }).join('');
     // Under the chart, lines (Everett's pick, Jan 2 2027).
     var hi = m.fmt(top[0] ? top[0].v : 0), lo = m.fmt(top.length ? top[top.length - 1].v : 0);
-    h += quietCard([ends && quietFold('hist:ends', (m.better === 1 ? 'Best' : m.hi || 'Highest') + ' and ' + (m.lo || 'Lowest').toLowerCase(), esc(hi + ' and ' + lo), ends), week,
+    h += quietCard([ends && quietFold('hist:ends', (m.better === 1 ? 'Best' : m.hi || 'Highest') + ' and ' + (m.lo || 'Lowest').toLowerCase(), esc(hi === lo ? hi : hi + ' and ' + lo), ends), week,
       quietFold('hist:each', 'Each ' + (m.x ? 'reading' : U1), '', each), quietRow('vaffects', k, 'What affects it'), quietRow('vcmp', '', 'Compare', tv.cmp && TM[tv.cmp] ? 'With ' + esc(TM[tv.cmp].name) : ''), moreIn(A, k, end, true)]);
     if (tCmp) h += cmpSheet(k, list);
     return h;
@@ -5327,7 +5438,7 @@
   // The subject's other numbers: a line that opens to them. row: the line alone, for a card that has others.
   function moreIn(A, k, end, row) {
     var s = subjFor(k), sib = (s ? subjKeys(s) : areaKeys(A)).filter(function (x) { return x !== k && latestOf(x, end); });
-    var f = sib.length ? quietFold('hist:more', 'Other ' + (s ? s.s || s.n : A[1]).replace(/ and .*$/, '').replace(/^[A-Z](?=[a-z])/, function (c) { return c.toLowerCase(); }) + ' numbers', sib.length, sib.map(function (x) { return quietRow('vmeasure', x, TM[x].name); }).join('')) : '';
+    var f = sib.length ? quietFold('hist:more', 'Other ' + (s ? s.s || s.n : A[1]).replace(/ and .*$/, '').replace('Labs', 'Lab').replace(/^[A-Z](?=[a-z])/, function (c) { return c.toLowerCase(); }) + ' numbers', sib.length, sib.map(function (x) { return quietRow('vmeasure', x, TM[x].name); }).join('')) : '';
     return row ? f : quietCard(f);
   }
   // What is most often worth laying over a measure, by the subject it belongs to.
@@ -5378,12 +5489,18 @@
       quietFold('goal:more','Optional targets',rest.filter(k=>g[k]).length ? rest.filter(k=>g[k]).length+' on' : '','<p>Leave one blank to keep it off.</p><div class="grid2">'+rest.map(field).join('')+'</div>')+'</div>'+
       '<button class="btn plan-save" data-act="plan-save">Save goals</button>';
   }
+  // The usual wake and bed times from setup: the check-ins and the bedtime advice go by them.
+  function sleepTimesFold() {
+    const P=QZ.profile(S), m=v=>v ? clockMin(+v.slice(0,2)*60 + +v.slice(3)) : '–';
+    return quietFold('goal:sleep','Sleep times',esc((m(P.bed)+' to '+m(P.wake)).replace(/:00/g,'')),'<div class="pairrow">'+fld('Wake-up','<input id="st-wake" type="time" value="'+esc(P.wake || '')+'">')+fld('Bedtime','<input id="st-bed" type="time" value="'+esc(P.bed || '')+'">')+'</div><button class="btn ghost slim" data-act="xsleeptimes">Save times</button>');
+  }
   // The weight ring calories are worked out with, and where it came from.
   function weightFold() {
     const cw=calWeight();
     return quietFold('goal:kg','Weight for ring calories',esc(wShown(cw.kg)),'<p>'+esc(
       cw.from==='log' ? 'From your log, '+nice(cw.day,true)+'.' :
-        cw.from==='typed' ? (cw.day ? 'Typed in ring settings, '+nice(cw.day,true)+'.' : 'Typed in ring settings.') : 'A default until you log your weight.')+'</p>');
+        cw.from==='typed' ? (cw.day ? 'Typed here, '+nice(cw.day,true)+'.' : 'Typed here.') : 'A default until you log your weight.')+'</p>'+
+      '<label class="field"><span>Another weight <i>'+(S.units==='us'?'lb':'kg')+'</i></span><input id="wlb" type="number" inputmode="decimal" value="'+esc(S.units==='us'?weightLb():Math.round(cw.kg*10)/10)+'"></label>');
   }
   function planSave() {
     const g={}, was=OP.plan(S,today(),true).steps;
@@ -5415,16 +5532,16 @@
   function foodCoverage(d,s) {
     if (!s.foods) return '';
     const done=!!S.foodComplete?.[d], g=OP.plan(S,d);
-    const rows=s.nutrients.filter(n=>n.n || g[n.key] || n.supp).map(n=>{
-      const complete=done && n.n===s.foods, sp=n.supp||0, all=Math.round((n.total+sp)*10)/10;
-      // With a target, say what is left instead of making you subtract. On a partial log it is "so far".
+    const rows=s.nutrients.filter(n=>n.key==='kcal' ? g[n.key] : n.n || g[n.key] || n.supp).map(n=>{
+      const miss=s.foods-n.n, sp=n.supp||0, all=Math.round((n.total+sp)*10)/10;
+      // With a target, say what is left instead of making you subtract.
       // Supplements count toward it, and say how much they gave.
-      const t=g[n.key], rest=t && (n.n || sp) ? Math.round((t-all)*10)/10 : null;
-      return line(n.label+' · '+(n.n || sp ? all+' '+n.unit:'unknown'),n.n+'/'+s.foods+' foods'+(sp?' · '+IG.fmtAmt(sp)+' '+n.unit+' from supplements':'')+
-        (t?' · target '+t+' '+n.unit:'')+(rest===null?'':rest>0?' · '+rest+' '+n.unit+' to go':' · target met')+(!complete?' · partial'+(rest>0?', so far':''):''));
+      const t=g[n.key] || (n.key==='fiber' && n.n ? MQ.day([],{},false,false).fiber.target : 0), rest=t && (n.n || sp) ? Math.round((t-all)*10)/10 : null;
+      return line(n.label+' · '+(n.n || sp ? all+' '+n.unit:'–'),[!t?'':rest===null?'target '+t+' '+n.unit:rest>0?rest+' '+n.unit+' to go of '+t:'target met',
+        sp?IG.fmtAmt(sp)+' '+n.unit+' from supplements':'',miss?miss+(miss===1?' food':' foods')+' without a number':''].filter(Boolean).join(' · '));
     });
-    return rows.join('')+'<p>Only confirmed days with values for every food count toward nutrient targets.</p>'+
-      '<button class="btn ghost" data-act="food-complete">'+(done?'Reopen food log':'All food logged for this day')+'</button>';
+    return rows.join('')+
+      '<button class="btn ghost" style="margin:14px 0" data-act="food-complete">'+(done?'Reopen food log':'All food logged')+'</button>';
   }
   function peopleHistory(week) {
     const counts=new Map(), totals=[];
@@ -5513,7 +5630,7 @@
     var pk0 = 'pe:' + O.k + ':' + today(), R = cache[pk0] || (cache[pk0] = PE.ranges(rows, O.k));
     var found = R.filter(function (r) { return r.status === 'range' || r.status === 'plateau'; }), rest = R.filter(function (r) { return found.indexOf(r) < 0; });
     h += found.length ? found.map(function (r) {
-      if (r.status === 'plateau') return line(r.exposure.name + ': ' + PE.plateauText(r) + ' or more', 'Below that, ' + O.say + ' averaged ' + outFmt(O, r.rest) + '; above it ' + outFmt(O, r.top) + ', and going further higher added nothing clear · ' + r.n + ' mornings · ' + span(r.from, r.to));
+      if (r.status === 'plateau') return line(r.exposure.name + ': ' + PE.plateauText(r) + ' or more', 'Below that, ' + O.say + ' averaged ' + outFmt(O, r.rest) + '; above it ' + outFmt(O, r.top) + ', and going higher added nothing clear · ' + r.n + ' mornings · ' + span(r.from, r.to));
       return line(r.exposure.name + ': ' + PE.rangeText(r), O.name + ' averaged ' + outFmt(O, r.bins[r.best].mean) + ' vs ' + outFmt(O, r.rest) + ' otherwise · ' + r.bins[r.best].n + ' of ' + r.n + ' mornings · ' + span(r.from, r.to));
     }).join('') : '<p class="small">No range stands out for ' + esc(O.say) + ' yet.</p>';
     // 35.3 / 35.5 One thing that looks like it is holding this outcome back, with how it was chosen. Never a list.
@@ -5532,7 +5649,7 @@
     if (rest.length) h += detail('Not enough to say · ' + rest.length, rest.map(function (r) { return line(r.exposure.name, r.reason + (r.n ? ' ' + r.n + ' mornings' + (r.from ? ', ' + span(r.from, r.to) : '') + '.' : '')); }).join(''));
     var src = R.filter(function (r) { return r.source; })[0], excl = R.reduce(function (a, r) { return Math.max(a, r.excluded || 0); }, 0);
     h += detail('Why these', '<p class="small muted">Each range is the third of your own values that went with your best ' + esc(O.say) + ', named only when the same third came out best in both the earlier and later half of the last 120 days and stood clear of the others. ' +
-      (src ? 'All from ' + (/^\[/.test(src.source) ? 'the same sources' : esc(srcName(src.source))) + (excl ? '; ' + excl + ' mornings from elsewhere left out' : '') + '. ' : '') +
+      (src ? 'All from ' + (/^\[/.test(src.source) ? 'the same sources' : esc(srcName(src.source))) + (excl ? '; ' + excl + (excl === 1 ? ' morning' : ' mornings') + ' from elsewhere left out' : '') + '. ' : '') +
       'Days with a symptom flagged are skipped. Other things can explain a link: weekends, travel, illness, a new device. This is what went together for you. It is not proof of what caused it, and not a medical target.</p>');
     out.push(quietFold('more:ranges', 'Your ranges', some(found.length), h));
     // Delayed associations describe explicit answers only.
@@ -5570,7 +5687,7 @@
     h = '<p class="small muted">Against your goal, the last 14 nights.</p>';
     if (F.status !== 'ok') h += '<p class="small muted">' + esc(F.reason) + '</p>';
     else {
-      h += line(F.short ? PE.fmt(F.short, 'hm') + ' under, on short nights alone' : 'No short nights', F.nShort + ' of ' + F.measured + ' measured nights under your ' + PE.fmt(F.plan, 'hm') + ' goal · ' + span(F.from, F.to));
+      h += line(F.short ? PE.fmt(F.short, 'hm') + ' under, on short nights alone' : 'No short nights', F.nShort + ' of ' + F.measured + ' measured nights under that night’s goal · ' + span(F.from, F.to));
       h += line('Average', PE.fmt(F.avg, 'hm') + ' a measured night' + (F.earlier ? ' · first week ' + PE.fmt(F.earlier, 'hm') + ', second week ' + PE.fmt(F.later, 'hm') : ''));
       if (F.missing) h += '<p class="small muted">' + F.missing + (F.missing === 1 ? ' night has' : ' nights have') + ' no reading and ' + (F.missing === 1 ? 'is' : 'are') + ' not counted as short or long.</p>';
       h += '<p class="small muted">Longer nights are not subtracted from short ones. This is a measurement, not a medical judgment, and it does not change your training.</p>';
@@ -5637,10 +5754,10 @@
     const timed=!['Eating window','Movement minutes'].includes(item.name);
     const cut=timed?clockMin(Math.floor(item.cut)):OP.round(item.cut)+' min';
     const label=timed?'After '+cut:'Over '+cut;
-    const value=v=>r.metric==='Sleep'?SC.hm(v*60):v+(r.unit==='/5'?'/5':' '+r.unit);
+    const value=v=>patNum(v,r.unit);
     const change=r.metric==='Sleep'?(r.diff>0?'longer':'shorter'):(r.diff>0?'higher':'lower');
     const metric=r.metric==='energy'?'Latest energy rating':r.metric;
-    const amount=Math.abs(r.diff)+(r.unit==='/5' || r.unit==='points'?(Math.abs(r.diff)===1?' point':' points'):' '+r.unit);
+    const amount=patAmount(r.diff,r.unit);
     const when=['Sleep','HRV','Overnight heart rate'].includes(r.metric)?'overnight':'the next day';
     const what=lcFirst(item.name);
     return '<div class="glass card brief"><div class="kicker">One pattern that keeps showing up</div>'+
@@ -5657,7 +5774,9 @@
   /* 0.82: the comparison list shows its numbers the way the rest of the app does: time as 8h 29m, the sleep
      midpoint as a clock time, whole steps, weight in the shown unit, one decimal elsewhere. Only the wording
      changes; the comparison is the same. */
-  var PATNAME = { latency: 'Time to fall asleep', awake: 'Awake time', deep: 'Deep sleep', light: 'Light sleep', REM: 'REM sleep' };
+  var PATNAME = { latency: 'Time to fall asleep', awake: 'Awake time', deep: 'Deep sleep', light: 'Light sleep', REM: 'REM sleep',
+    // The same names as everywhere else in Lumen.
+    Sleep: 'Time asleep', Efficiency: 'Sleep efficiency', 'Overnight heart rate': 'Night average heart rate', 'Active energy': 'Active calories', 'Temperature deviation': 'Temperature', Breathing: 'Breathing rate', Oxygen: 'Blood oxygen' };
   function patName(m) { return PATNAME[m] || cap(m); }
   function patUnit(u) { return u === '/5' ? ' of 5' : u === '/min' ? ' a minute' : u === '%' ? '%' : u ? ' ' + u : ''; }
   function patRound(v, unit) {
@@ -5760,14 +5879,15 @@
       xmeasures();
       // Back from the chart returns to where it was opened: a subject, the full list, a week or a pattern.
       tv = { area, m, parent:tv?.week || tv?.usual || tv?.affects || tv?.topic ? tv : tv?.parent }; tvPick = null; tCmp = false; tPts = null;
-      // Keep the selected window, including for pinned measurements and labs.
+      // The chosen window stays, unless this number has no chart in it: then the shortest one that has.
+      if (TM[m] && !TM[m].x) { var has = function (n) { return tstat(m, spanDays(runs(m) ? SC.addDays(today(), -1) : today(), n)).n >= MIN_T; }, wide = has(range) ? 0 : RANGES.map(function (x) { return x[0]; }).filter(function (n) { return n > range && has(n); })[0]; if (wide) range = wide; }
       haptic(); render(true); return true;
     }
     if (a === 'vlastweek') { cur = today(); haptic(); go('today', null, { page: 'lastweek', back: 'trends' }); return true; }
     if (a === 'vtab') { tTab = trendPart(id); tv = tvPick = tPts = null; tQ = ''; haptic(); render(true); return true; }
     if (a === 'vtopic') { tTab = 'points'; tPts = null; tv = { topic: id }; tvPick = null; var at = placeKey(); if (at !== placeNow) places = places.filter(function (p) { return p.k !== at; }); haptic(); render(true); return true; }
     if (a === 'vgrp') { id = (subjOf(id) || { k: id }).k; tOpen[id] = !tOpen[id]; haptic(); render(); return true; }
-    if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Star removed' : 'Starred'); return true; }
+    if (a === 'vstar') { var P = pins(), at = P.indexOf(id); if (at >= 0) P.splice(at, 1); else P.unshift(id); S.trendPins = P.slice(0, 6); save(); haptic(); render(); toast(at >= 0 ? 'Unpinned' : 'Pinned'); return true; }
     if (a === 'vcmp') { tCmp = true; haptic(); render(); return true; }
     if (a === 'vcmpset') { tCmp = false; if (id === 'none') delete tv.cmp; else if (id) tv.cmp = id; haptic(); render(); return true; }
     if (a === 'vlimitoff') {
@@ -5817,8 +5937,7 @@
     h += eveToggles(eveNow());
     if (!w.fromRing && !QZ.setupDone(S)) return h + '<p class="hint">Lumen times it from your nights once it has 5 nights of ring data, or from the bedtime you give in setup.</p></div>';
     if (on) {
-      h += '<div class="bigline"><b>' + esc(QZ.clock12(w.at)) + '</b><i>for bed by ' + esc(QZ.clock12(w.target)) + '</i></div>';
-      h += '<div class="field"><span>How long before bed</span><div class="chips">' + [0, 30, 45, 60, 90].map(function (n) {
+      h += '<div class="field"><span>How long before bed <i>' + esc(QZ.clock12(w.target)) + '</i></span><div class="chips">' + [0, 30, 45, 60, 90].map(function (n) {
         return '<button class="chip' + (w.own === n ? ' on' : '') + '" data-act="xwindlead" data-id="' + n + '">' + (n ? n + ' min' : 'Lumen’s estimate') + '</button>'; }).join('') + '</div></div>';
       h += '<details class="more how"><summary>How it\'s timed</summary><p class="small muted">' + (w.fromRing ? 'From your last ' + w.nights + ' nights: you usually go to bed around ' + QZ.clock12(w.bed) + ' and wake around ' + QZ.clock12(w.wake) + '. Your sleep ' + (w.goal ? 'goal' : 'need') + ' is ' + QZ.hmLen(w.need) + '. Estimated sleep in this window is '+QZ.hmLen(w.expected)+'.'
         : 'From the times in setup, until Lumen has 5 nights of ring data.') + bedReason(w) + '</p></details>';
@@ -5884,9 +6003,9 @@
     if (r && r.paired && r.keySaved && !ringError && !r.pendingTransfer) return '<div class="glass card ql rline"><div class="sqr"><button class="qr" data-act="xset" data-id="ring">' + ic('ringi') + '<b>Ring</b><i>' +
       esc([ringBusy ? ringMsg || 'Syncing' : r.lastSync ? ago(r.lastSync) : 'Not synced yet', b === null ? '' : b + '%'].filter(Boolean).join(', ')) + '</i></button><button class="addb" data-act="ringsync" aria-label="Sync now"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + '</button></div></div>';
     if (r && r.paired) return '<div class="glass card rtop"><button class="rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring</b><i>' +
-      esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? ringWhy().title : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span>' + tag('Paired', 'ok') + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</button>' +
+      esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? ringWhy().title : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span>' + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</button>' +
       (!ringBusy && ringError && ringWhy().blocked ? '<div>' : '<div class="row2">') + ringMainBtn('') + // a longer label gets the full width
-      (r.keySaved ? '<button class="btn ghost" data-act="xset" data-id="ring">' + ic('key') + 'Key saved</button>' : '<button class="btn ghost warnb" data-act="ringkeysave">' + ic('key') + 'Save ring key</button>') + '</div></div>';
+      (r.keySaved ? '' : '<button class="btn ghost warnb" data-act="ringkeysave">' + ic('key') + 'Save ring key</button>') + '</div></div>';
     var paused = r && r.pendingPair, st = S.ringSetup ? rsetup().step : 0;
     return '<div class="glass card rtop"><button class="rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring</b><i>' +
       (paused ? 'Pick up at step 4, pairing' : st > 0 ? 'Setup is at step ' + Math.min(st, 4) + ' of 5' : 'Five short steps, about five minutes') + '</i></span>' + tag(paused ? 'Setup paused' : 'Not paired', paused ? 'peri' : 'mut') + '</button>' +
@@ -5932,7 +6051,7 @@
   var awayDraft = null;
   function awayPage() {
     var a = S.away || {}, t = today(), on = !!awayText(), f = awayDraft || { from: on ? a.from : t, to: on ? a.to || '' : '' };
-    var h = '<div class="glass card solo"><p class="hint first">For a trip or a drill weekend. While it is on, the tag screen offers your away usuals and the reminders you pick below stay quiet. Nothing is logged for you.</p>';
+    var h = '<div class="glass card solo">';
     var stay = LS.stayOn(S, t);
     if (on || stayText()) h += '<p class="awon">' + ic('flag') + '<b>' + esc(awayText() || stayText()) + '</b></p>';
     h += '<div class="pairrow">' + fld('From', '<input id="aw-from" type="date" value="' + esc(f.from) + '">') + fld('Until <i>optional</i>', '<input id="aw-to" type="date" value="' + esc(f.to) + '">') + '</div>';
@@ -5940,23 +6059,23 @@
     if (on || stay) h += '<button class="btn ghost" data-act="awback">I\'m back home</button>';
     h += '</div>';
     var tags = (a.tags || ['Away']), names = LS.tagNames(S).concat(tags).filter(function (n, i, l) { return l.map(function (x) { return x.toLowerCase(); }).indexOf(n.toLowerCase()) === i; });
-    h += '<div class="hsec"><span class="kicker">Usual tags while away</span><span>Your home usuals: ' + esc(LS.usualTags(S).join(', ') || 'none yet') + '</span></div>';
+    h += '<div class="hsec"><span class="kicker">Usual tags while away</span>' + (LS.usualTags(S).length ? '<span>Your home usuals: ' + esc(LS.usualTags(S).join(', ')) + '</span>' : '') + '</div>';
     h += '<div class="glass card"><div class="chips">' + names.map(function (n, i) {
       var sel = tags.some(function (x) { return x.toLowerCase() === n.toLowerCase(); });
       return '<button class="chip' + (sel ? ' on' : '') + '" aria-pressed="' + sel + '" data-act="awtag" data-id="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
       '<div class="inrow">' + '<input id="aw-tag" class="inbox" maxlength="40" autocomplete="off" placeholder="Another tag" aria-label="Another tag">' + '<button class="btn ghost" data-act="awtagadd">Add</button></div></div>';
     // Nights away planned ahead: tags marked "Not on nights away" are off on these, whether or not Away is on.
     var stays = LS.nightsAway(S).filter(function (x) { return x.to >= t; });
-    h += '<div class="hsec"><span class="kicker">Nights away ahead</span><span>Away turns on by itself on the first day and off after the day you get home. Tags set to "Not on nights away" are off on these nights.</span></div>';
+    h += '<div class="hsec"><span class="kicker">Nights away ahead</span><span>Away turns on and off by itself.</span></div>';
     h += '<div class="glass card">' + (stays.length ? '<div class="lines">' + stays.map(function (x) {
       var n = Math.round((Date.parse(x.to) - Date.parse(x.from)) / 864e5) + 1, name = igSpan(x.from, x.to);
       return '<div class="line"><span class="k"><b>' + esc(name) + '</b><i>' + esc(x.from.slice(0, 4) + ' · ' + n + (n === 1 ? ' night' : ' nights') + (x.back ? '' : ', home ' + nice(SC.addDays(x.to, 1), true))) + '</i></span><button class="chip" data-act="awnightdel" data-id="' + esc(x.from) + '" aria-label="' + esc('Remove ' + name) + '">Remove</button></div>'; }).join('') + '</div>' : '') +
       '<div class="pairrow">' + fld('First night', '<input id="an-from" type="date">') + fld('Last night', '<input id="an-to" type="date">') + '</div><button class="btn ghost" data-act="awnightadd">Add nights away</button></div>';
     var mute = a.mute || [], rows = [];
     LS.items(S, 'supplement').filter(function (x) { return x.remind && !x.paused; }).forEach(function (x) { rows.push([x.id, x.name, x.med ? 'Medication reminder' : 'Supplement reminder', 'pill']); });
-    h += '<div class="hsec"><span class="kicker">Quiet while away</span><span>' + (rows.length ? 'Switch one on and it stays quiet on away days' : '') + '</span></div>';
+    h += rows.length ? '<div class="hsec"><span class="kicker">Quiet while away</span></div>' : '';
     h += rows.length ? '<div class="glass card slist">' + rows.map(function (r) { var q = mute.indexOf(r[0]) >= 0; return setTog(r[3], q ? 'peri' : 'aqua', r[1], q ? 'Quiet while away' : r[2] + ', as usual', 'awmute', r[0], q); }).join('') + '</div>'
-      : '<div class="glass card"><p class="muted small">No supplements have reminders yet.</p></div>';
+      : '';
     return h;
   }
   function awayAct(a, id) {
@@ -6035,6 +6154,8 @@
     /* One card of switches, each a line with its explanation behind the words, and one card with the times of those that
        are on (Everett's pick, Jan 2027). Anything that keeps a switch from working stays in sight under it. */
     var paired = !!(ringInfo && ringInfo.paired), needRing = '<p class="hint warn">' + ic('info') + 'Pair the ring first. Until then there is nothing to read.</p>', sw = '', set = [];
+    // The two check-ins, asked about in setup. Their times follow the sleep times under Goals and units.
+    if (QZ.setupDone(S)) { var qr = QZ.profile(S).remind || {}, qw = QZ.checkTimes(S); sw += [['morning', 'Morning check-in', qw.morning], ['evening', 'Evening review', qw.evening]].map(function (x) { return toggle('xalquiz', !!qr[x[0]], x[1], 'One notification a day, and none once it is done. The time follows your sleep times in Goals and units.', QZ.clock12(x[2])).replace('data-act="xalquiz"', 'data-act="xalquiz" data-id="' + x[0] + '"'); }).join(''); }
     sw += toggle('xalmove', B.move.on, 'Nudge after sitting still', 'One nudge when you have not moved for a while. Uses the phone\'s own step counter, checked every 15 minutes in the hours you set. One nudge, then none for the same stretch again. Nothing is logged from it. Quiet during a workout you started in Lumen and while Away mutes reminders.');
     if (B.move.on) {
       if (hasNative() && st.stepSensor === false) sw += '<p class="hint warn">' + ic('info') + 'This phone has no step counter, so nudges can\'t run.</p>';
@@ -6044,7 +6165,7 @@
     if (B.morning.on && !paired) sw += needRing;
     // 0.37: one notification after the morning read with sleep, readiness and the next step. Off until switched on.
     sw += toggle('xalsum', !!(B.morning.on && B.morning.summary), 'Morning summary', 'Sleep, readiness and your one next step, after the morning read. It is worked out on this phone the same way as Today. Turning it on also turns on the morning read.');
-    if (!S.sample) sw += toggle('xalweek', sundayOn(), 'Your week, on Sunday', 'Sunday at 10 AM: what got better, and your one next step.');
+    if (!S.sample) sw += toggle('xalweek', sundayOn(), 'Your week, on Sunday', 'Sunday at 10 AM: what changed, and your one next step.');
     if (S.checks && !S.sample) sw += toggle('xalcheck', S.checks.remind !== false, 'When a checkup comes due', 'Once, at 10 AM that day. It doesn’t repeat.');
     sw += toggle('xalhr', !!B.hr.on, 'Heart rate up while still', 'Offers two minutes of slow breathing when it stays high. A short ring read every 30 minutes between the hours you set. When your heart rate has stayed well above your own still normal for 15 minutes or more while you weren\'t moving, one notification comes, at most once every two hours. The level comes from your own readings and moves as your normal changes. The same reads give daytime stress and restorative time.');
     if (B.hr.on && !paired) sw += needRing;
@@ -6072,6 +6193,7 @@
     else if (a === 'xalmoveask') { callAsync('moveAsk', {}).then(function () { syncPhone(); render(); }); return true; }
     else if (a === 'xalcheck') { checkSet(function (C) { C.remind = C.remind === false; }); if (S.checks.remind) askNotify(); toast(S.checks.remind ? 'Lumen will tell you once' : 'Checkup reminders off'); }
     else if (a === 'xalkeep') { var kw = (S.keepRem || {})[id]; if (kw === undefined) return true; delete S.keepRem[id]; toastUndo('Reminder off', function () { S.keepRem[id] = kw; save(); syncPhone(); render(); }); }
+    else if (a === 'xalquiz') { var qp = QZ.profile(S); qp.remind = Object.assign({ morning: false, evening: false }, qp.remind); qp.remind[id] = !qp.remind[id]; if (qp.remind[id]) askNotify(); toast((id === 'morning' ? 'Morning check-in' : 'Evening review') + (qp.remind[id] ? ' on' : ' off')); }
     else if (a === 'xalweek') { S.wholeWeek = !sundayOn(); if (S.wholeWeek) askNotify(); toast(S.wholeWeek ? 'Your week comes on Sundays at 10 AM' : 'Sunday summary off'); }
     else if (a === 'xalafter') B.move.after = [45, 60, 90, 120].indexOf(+id) >= 0 ? +id : 60;
     else if (a === 'xalhours') {
@@ -6103,9 +6225,9 @@
     var h = '<div class="hdr sethdr"><button class="iconbtn" data-act="setback" aria-label="Back to Settings">' + ICON.prev + '</button><h1>' + esc(SETPAGES[k]) + '</h1></div>';
     if (k === 'floor') {
       var fs = floorState();
-      h += '<div class="glass card"><p class="hint first">Your floor is the few things that make a hard day still count. Lumen ticks them off from what you log.</p>';
+      h = headWhy(h, 'Your floor is the few things that make a hard day still count. Lumen ticks them off from what you log.') + '<div class="glass card">';
       if (fs) h += '<div class="subsec"><h2>' + (fs.left.length ? 'Today · ' + fs.left.length + ' of ' + fs.F.length + ' left' : 'Today · done') + '</h2><div class="floor">' + fs.F.map(function (x) { return '<button class="chip' + (x.done ? ' on' : '') + '" data-act="qfloor" data-id="' + x.k + '">' + esc(x.label) + '</button>'; }).join('') + '</div><p class="hint">Tap one to do it now.</p></div>';
-      h += '<div class="subsec"><h2>What is in it</h2><p class="hint first">' + (QZ.setupDone(S) ? 'Chosen in setup. Run it again to change your floor.' : 'Setup picks your floor. It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Change my floor' : 'Set up') + '</button></div></div>';
+      h += '<div class="subsec">' + (QZ.setupDone(S) ? '' : '<p class="hint first">Setup picks your floor. It takes about a minute.</p>') + '<button class="btn ghost" data-act="qstart" data-id="setup">' + (QZ.setupDone(S) ? 'Change my floor' : 'Set up') + '</button></div></div>';
       return h;
     }
     if (k === 'you') {
@@ -6113,30 +6235,28 @@
       var mx = ZN.maxHr(S);
       // 0.94: the rarely changed ones sit in one fold at the end of the page. Values and controls are the same.
       var rare = '<div class="subsec"><h2>Home altitude</h2><p class="hint first">Blood oxygen and cardio fitness both read lower the higher you live, so Lumen reads them against your altitude.</p>' +
-        '<div class="inrow">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
+        '<div class="inrow">' + fld('Altitude <i>feet</i>', inp('alt-ft', typeof S.altFt === 'number' ? S.altFt : '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
       if (hasNative()) rare += toggle('xfit', S.fitAuto === true, 'Cardio fitness from walks and runs', 'Uses your location only during a walk or run you start in Lumen, to tell how far you went. Where you went is never saved.');
       rare += '<div class="subsec"><h2>Sex</h2><p class="hint first">With your age, it sets who your cardio fitness is compared with in the Longevity score.</p><div class="chips">' + [['m', 'Male'], ['f', 'Female']].map(function (x) { return '<button class="chip' + (S.sex === x[0] ? ' on' : '') + '" data-act="bsex" data-id="' + x[0] + '" aria-pressed="' + (S.sex === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
       rare += '<div class="subsec"><h2>Do you smoke?</h2><p class="hint first">Counts in the Longevity score.</p>' + smokeChips() + '</div>';
-      rare += '<div class="subsec"><h2>Max heart rate</h2><p class="hint first">Sets your heart rate zones. Use a max you measured if you have one; otherwise your age gives an estimate (208 − 0.7 × age).</p>' +
-        '<div class="inrow">' + fld('Measured <i>bpm</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + fld('Or your age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="xhrmax">Save</button></div>' +
-        '<p class="hint">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet, so zones stay hidden.') + '</p></div>';
-      var qd = S.quickDays || 30, done = QZ.setupDone(S);
+      rare = '<div class="subsec"><h2>Age and max heart rate</h2><p class="hint first">Your age sets who you are compared with and your heart rate zones (208 − 0.7 × age). Add a max only if you measured one.</p>' +
+        '<div class="inrow">' + fld('Age', inp('hr-age', S.hrAge || '', ' type="number" inputmode="numeric"')) + fld('Max <i>bpm, optional</i>', inp('hr-max', S.hrMax || '', ' type="number" inputmode="numeric"')) + '<button class="btn ghost" data-act="xhrmax">Save</button></div>' +
+        '<p class="hint">' + (mx ? 'Zones use ' + mx + ' bpm' + (S.hrMax ? ', your measured max.' : ', from your age.') : 'Not set yet, so zones stay hidden.') + '</p></div>' + rare;
+      var done = QZ.setupDone(S);
       h += quietCard(toggle('units', S.units === 'us', 'US units', 'Pounds, inches and fluid ounces. Nothing you logged changes.') +
         toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off and hidden everywhere.') +
         (cycleOn() ? quietFold('goal:stage', 'Stage', '', '<p>Perimenopause or after menopause adds menopause symptoms to Cycle and a Menopause insights section there. It changes nothing else.</p>' + careChips('xmstage', MN.STAGES, MN.stage(S))) : '') +
         toggle('xglp', glpOn(), 'Log a GLP-1 medication', glpOn() ? 'On: a page for doses and how you feel, on Log and Today. Lumen logs what you enter and never suggests a dose.' : 'Off and hidden everywhere.'), 'qsw');
-      h += quietCard([weightFold(), quietFold('goal:setup', 'Setup', done ? esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) : 'Not done yet', '<p>' + (done ? 'Run it again to change your daily floor, sleep times or quiz reminders.' : 'It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (done ? 'Run setup again' : 'Set up') + '</button>'),
-        quietFold('goal:rare', 'More options', '', '<div class="field"><span>Usuals drop off after</span><div class="chips">' + [14, 30, 60, 90].map(function (n) {
-          return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
-          '</div><p class="hint">A food you have not logged in that long leaves your usuals. It stays in search. Favorites always stay.</p></div>' + rare, goalMore)]);
+      h += quietCard([weightFold(), done && sleepTimesFold(), quietFold('goal:setup', 'Setup', done ? esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) : 'Not done yet', '<p>' + (done ? 'Run it again to go through every question.' : 'It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (done ? 'Run setup again' : 'Set up') + '</button>'),
+quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrAge ? '' : 'age', S.sex ? '' : 'sex'].filter(Boolean).join(' and '), rare, goalMore)]);
     } else if (k === 'wind') h += windCard() + nightCardSet();
     else if (k === 'alerts') h += alertsPage();
     else if (k === 'mode') {
       var md = dayMode();
-      h += '<div class="glass card lines"><p class="small muted" style="margin:4px 0 6px">' + esc(modeHint() || 'How hard today? It sets the movement target and what Lumen suggests. It goes back to Normal tomorrow.') + '</p>' +
+      h += '<div class="glass card lines"><p class="small muted" style="margin:4px 0 6px">' + esc(modeHint() || 'How hard today? Back to Normal tomorrow.') + '</p>' +
         ['push', 'focus', 'mvd', 'rest'].map(function (m) { return '<button class="line modeopt' + (m === md ? ' on' : '') + '" data-act="mmode" data-id="' + m + '">' + badge(MODES[m][2], m === 'push' ? 'rose' : m === 'mvd' ? 'aqua' : m === 'rest' ? 'peri' : 'teal', true) + '<span class="k"><b>' + esc(MODES[m][0]) + '</b><i>' + esc(MODES[m][1]) + '</i></span>' + (m === md ? '<span class="tick on">' + ic('check') + '</span>' : '') + '</button>'; }).join('') + '</div>';
     }
-    else if (k === 'away') h += awayPage();
+    else if (k === 'away') h = headWhy(h, 'For a trip or a drill weekend. While it is on, the tag screen offers your away usuals and the reminders you pick below stay quiet. Nothing is logged for you.') + awayPage();
     else if (k === 'strap') h += strapPage();
     else if (k === 'findring') h += findPage();
     else if (k === 'ring') {
@@ -6165,6 +6285,10 @@
       h += kick('Usual meals') + '<div class="glass card">' + (cs.length ? cs.map(function (c) {
         return '<div class="row"><span class="k entry"><b>' + esc(c.name) + '</b><i>' + c.foods.length + ' foods' + (c.uses ? ', logged ' + c.uses + (c.uses === 1 ? ' time' : ' times') : '') + '</i></span><button class="x" data-act="xcombodel" data-id="' + esc(c.id) + '" aria-label="Remove">×</button></div>';
       }).join('') : '<p class="hint first">None yet. On the Log, a meal with two foods or more can be saved, and then one tap logs it all.</p>') + '</div>';
+      var qd = S.quickDays || 30;
+      h += quietCard(quietFold('food:usuals', 'Usuals drop off after', qd + ' days', '<div class="chips">' + [14, 30, 60, 90].map(function (n) {
+        return '<button class="chip' + (qd === n ? ' on' : '') + '" data-act="xquickdays" data-id="' + n + '">' + n + ' days</button>'; }).join('') +
+        '</div><p class="hint">A food you have not logged in that long leaves your usuals. It stays in search. Favorites always stay.</p>'));
     } else if (k === 'export') {
       h += '<div class="glass card"><h2>Backup</h2><p class="muted small">Everything in one file, to keep or to bring back.</p>' +
         '<div class="row2"><button class="btn ghost" data-act="backup">Save backup</button><button class="btn ghost" data-act="restore">Restore</button></div>' +
@@ -6175,7 +6299,7 @@
     } else if (k === 'aishare') { h += aiPage();
     } else if (k === 'hidden') {
       var nk = neverKeys();
-      h += '<div class="glass card lines"><p class="small muted">Suggestions you chose never to see again. “Not today” and “Not now” hide one for a while; “Never suggest” in the message that follows puts it here. Your data is not changed either way.</p>';
+      h = headWhy(h, 'Suggestions you chose never to see again. “Not today” and “Not now” hide one for a while; “Never suggest” in the message that follows puts it here.') + '<div class="glass card lines">';
       if (!nk.length) h += '<p class="muted">Nothing is hidden.</p>';
       nk.forEach(function (key) {
         var v = S.neverSuggest[key], where = key.indexOf('tip:') === 0 || key.indexOf('limit:') === 0 ? 'Health, Patterns' : 'Today, Next';
@@ -6185,11 +6309,15 @@
     } else if (k === 'scorecmp') {
       h += scoreCompare();
     } else if (k === 'about') {
-      h += '<div class="glass sk-list lines">' + moreLine('xset', 'scorecmp', 'bars', 'teal', 'Scores, before and now', 'Your last two weeks under the old and the new scoring') + '</div>';
-      h += '<div class="glass card methods"><p class="small muted">From published sleep and recovery research. For your own tracking, not medical advice.</p>' +
-        why('They are close to the ring maker\'s idea but not the same numbers. Each part\'s share of its score is shown beside it. A part with no reading that night is left out, and the others share its weight.');
-      SC.METHODS.forEach(function (m) { h += '<details class="more" data-fold="how:' + esc(m.k) + '"><summary>' + esc(m.k) + ' · ' + esc(m.w) + '</summary><div class="method">' + esc(m.t) + '<i>' + esc(m.src) + '</i></div></details>'; });
-      h += '</div>';
+      h = headWhy(h, 'From published sleep and recovery research. For your own tracking, not medical advice. The scores are close to the ring maker\'s idea but not the same numbers. A part with no reading that night is left out, and the others share its weight.');
+      // One card per score, and each part's share at the end of its line. A part without points sits with the score it was considered for.
+      var HOW = [], grp = null;
+      SC.METHODS.forEach(function (m) {
+        var x = /^(Sleep|Readiness|Movement)\b,? ?(.*)$/.exec(m.w);
+        if (x && (!grp || grp.n !== x[1])) HOW.push(grp = { n: x[1], rows: [] });
+        grp.rows.push(quietFold('how:' + m.k, m.k, esc(x ? cap(x[2]) : m.w), '<div class="method">' + esc(m.t) + '<i>' + esc(m.src) + '</i></div>'));
+      });
+      h += quietCard([quietRow('xset', 'scorecmp', 'Scores, before and now')]) + HOW.map(function (g) { return kick(g.n) + quietCard(g.rows); }).join('');
     }
     return h;
   }
@@ -6246,7 +6374,12 @@
     // earlier in the day still running (7 AM typed at 1 AM is yesterday's 7 AM), never a time still to come.
     var nowS = LS.localStamp(new Date());
     if (d === nowS.slice(0, 10) && d === base.slice(0, 10) && d + 'T' + t > nowS && LS.dayOf(S, nowS) !== d) d = LS.dayOf(S, nowS);
-    return d + 'T' + t;
+    return e && e.id ? keepEvening(e.at, d, t) : d + 'T' + t;
+  }
+  // Only the time was changed: it stays on its Lumen day. A beer at 11 PM set to 12:20 AM is later that night, not 23 hours before.
+  function keepEvening(was, d, t) {
+    if (d !== was.slice(0, 10) || t === was.slice(11, 16)) return d + 'T' + t;
+    var at = LS.stampFor(S, LS.dayOf(S, was), t); return at > LS.localStamp(new Date()) ? d + 'T' + t : at;
   }
   // " logged at 1:05 PM", or on an earlier day " logged for Tue, Dec 8, 1:05 PM".
   function loggedWhen(e) { return ' logged ' + (e.day === today() ? 'at ' : 'for ' + nice(e.day, true) + ', ') + clock(e.at.slice(11)); }
@@ -6278,6 +6411,7 @@
      read "170 · g" on the timeline. */
   function entryShown(e, full) {
     var f = fmtEntry(e); if (e.type === 'supplement') f.name = suppShort(e.name);
+    if (e.type === 'caffeine' && e.name) { f.name = cap(e.name); f.detail = num(e.mg) + ' mg caffeine'; }
     if (e.type === 'food') f.detail = [byMeal() && e.meal && cap(e.meal), full ? foodSub(e) :
       Number.isFinite(e.kcal) ? kcalWords(e) : foodAmount(e)].filter(Boolean).join(' · ');
     if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : LS.doseWords(e.dose, e.unit)) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
@@ -6655,10 +6789,10 @@
   }
   /* 37.4 The Log search box also finds Settings pages and Trends metrics, by name or a few plain synonyms.
      Private areas (bathroom, sexual health) are never offered here. */
-  var SET_SYN = { you: 'goals units metric imperial lb kg profile sleep weight calories', wind: 'night mode colors dark bedtime wind down sleep nudge reminder evening notification',
-    alerts: 'notification alert notify mute', mode: 'push normal minimum viable rest day gear',
-    away: 'travel trip vacation holiday mute', ring: 'ring pair battery sync bluetooth', strap: 'chest strap belt heart rate monitor polar garmin wahoo bluetooth workout', findring: 'lost missing where locate ring', hc: 'health connect sync steps import', food: 'food lookup barcode online',
-    export: 'export backup restore import delete privacy data github folder csv', aishare: 'ai assistant chat share send file claude chatgpt gemini', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
+  var SET_SYN = { you: 'goals units metric imperial lb kg pounds kilograms inches setup sleep step steps weight calories menstrual cycle period menopause glp medication', wind: 'night mode colors dark bedtime wind down sleep nudge reminder evening notification grayscale greyscale gray phone away',
+    alerts: 'check-in checkin evening review notification alert notify mute quiet hours morning weekly summary sitting still heart rate bundle', mode: 'push normal minimum viable rest day gear',
+    away: 'travel trip vacation holiday mute', ring: 'ring pair battery sync bluetooth', strap: 'chest strap belt heart rate monitor polar garmin wahoo bluetooth workout', findring: 'lost missing where locate ring', hc: 'health connect sync steps import google fit samsung fitbit permission', food: 'food lookup barcode scan online usual meals usuals',
+    export: 'export backup restore import delete erase clear everything all records privacy data github folder csv spreadsheet encrypted encryption password passphrase', aishare: 'ai assistant chat share send file claude chatgpt gemini', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
   function searchJumps(words) {
     words = words.filter(function (w) { return w.length > 2; });
     if (!words.length) return [];
@@ -6766,6 +6900,11 @@
   // The words read as entries, with any time in them ("at 7am", "last night") on the day the Log is showing.
   function hear(text, on) {
     var d = on || tab === 'log' && logDay || today(), r = VO.parse(text, S, { now: LS.localStamp(new Date()), day: d, hour: new Date().getHours(), mealTimes: mealTimes(), water: LS.ofType(S, 'water').length ? usualWater() : 0, tags: LS.allTags(S).map(function (t) { return t.name; }), doses: function (q) { return saidDoses(q, d); } });
+    // A medicine named without an amount takes the one it had last time.
+    r.items.forEach(function (x) {
+      if (!x.once || x.type !== 'supplement' || x.fields.dose) return; var k = x.fields.name.toLowerCase(), e = llNewest(LS.ofType(S, 'supplement').filter(function (o) { return !o.skipped && o.dose > 0 && o.unit && String(o.name).toLowerCase() === k; }));
+      if (e) { x.fields.dose = e.dose; x.fields.unit = e.unit; x.detail = LS.doseWords(e.dose, e.unit) + ', as last time'; }
+    });
     // On a day gone by, food without a time takes the meal that day is missing, dinner first, and says "about".
     if (d < today()) r.items.forEach(function (x) { if (x.type === 'food' && !x.at) { var m = flow === 'food' && foodMeal || r.named || mealMissing(d); x.fields.meal = m; x.at = flow === 'food' && flowAt || LS.stampFor(S, d, mealTimes()[m]); x.about = true; } });
     return r;
@@ -6803,12 +6942,24 @@
     var t = document.getElementById('lf-at'), dd = document.getElementById('lf-day'); if (t) t.value = flowAt.slice(11, 16); if (dd) dd.value = flowAt.slice(0, 10);
   }
   // What was typed, read as entries: one tap logs it, a tap on the words opens it to check first.
+  // What a heard entry is called, and the rest: "Coffee", "about 95 mg caffeine", not "Caffeine", "95 mg, coffee (typical)".
+  function heardAs(i) {
+    var f = i.fields, cut = function (n) { return i.detail === n ? '' : i.detail.indexOf(n + ', ') === 0 ? i.detail.slice(n.length + 2) : i.detail; };
+    if (i.type === 'food') return [i.itemId ? foodWhole(f) : i.label, i.detail];
+    if (i.type === 'supplement') return [suppShort(f.name), cut(f.name)];
+    if (i.type === 'caffeine' && f.name && f.mg >= 0) return [cap(f.name), (i.guess ? 'about ' : '') + num(f.mg) + ' mg caffeine'];
+    return i.type === 'cardio' && f.activity ? [f.activity, cut(f.activity) || (i.needs ? 'how long?' : '')] : [i.label, i.detail];
+  }
+  // Several things at one time: the time is said once. '' when they differ.
+  function sameTime(l) { return l.length > 1 && l[0].at && l.every(function (i) { return i.at === l[0].at && !i.about === !l[0].about; }) ? whenSaid(l[0]) : ''; }
   function typedRow(q, saved) { // saved: one of your own foods is worth a row too, because no list shows it
     var r; try { r = hear(q); } catch (e) { return ''; }
     var x = r.items[0]; if (!x || !saved && r.items.length === 1 && x.type === 'food' && x.itemId && !x.at && !/\d/.test(q) && LS.items(S, 'food').some(function (f) { return f.id === x.itemId && (f.qty || 1) === x.fields.qty; })) return '';
-    var nm = function (i) { return i.type === 'food' && i.itemId ? foodWhole(i.fields) : i.label; }, say = function (i) { return nm(i) + ' · ' + i.detail + (i.at ? ' · ' + whenSaid(i) : ''); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length;
+    // A dose still to take has its own row below, one tap as well.
+    if (r.items.length === 1 && x.type === 'supplement' && x.itemId && !x.at && flow === 'events' && llDay() === today() && suppActive().some(function (s) { var st = suppState(today()); return s.id === x.itemId && s.name.toLowerCase().indexOf(q.trim().toLowerCase()) >= 0 && suppSlots(s).some(function (k) { return !st[s.id + '|' + k]; }); })) return '';
+    var nm = function (i) { return heardAs(i)[0]; }, once = sameTime(r.items), rest = function (i) { return [heardAs(i)[1], i.at && !once ? whenSaid(i) : ''].filter(Boolean).join(' · '); }, say = function (i) { return [nm(i), rest(i)].filter(Boolean).join(' · '); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length && !r.left.some(function (l) { return /\d/.test(l); }); // a number left over is worth a look first
     return '<div class="kicker">Log what you typed</div><div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>' + esc(r.items.length === 1 ? nm(x) : r.items.length + ' entries') + '</b><i>' +
-      esc(r.items.length === 1 ? say(x).slice(nm(x).length + 3) : r.items.map(say).join(', ')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>' + eitherRow(r);
+      esc(r.items.length === 1 ? rest(x) : r.items.map(say).join(', ') + (once ? ' · ' + once : '')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>' + eitherRow(r);
   }
   // "Steak 1200" can be calories or noon: the other way it could be meant is one tap away.
   function eitherRow(r) {
@@ -6889,11 +7040,13 @@
   }
   function voiceCard() {
     var v = voiceRes, n = v.items.filter(function (x) { return x.on; }).length;
-    var h = '<div class="glass card voicecard"><div class="kicker" style="margin:0 0 6px">Lumen heard</div><p class="heard">“' + esc(v.text) + '”</p>';
+    var h = '<div class="glass card voicecard"><div class="kicker" style="margin:0 0 6px">Lumen heard</div><p class="heard">“' + esc(v.text) + '”</p>', once = sameTime(v.items);
+    var lit = once && !byMeal() && v.items.some(function (x) { return x.on && x.type === 'food' && x.about && mealOrder().some(function (m) { return mealTimes()[m] === x.at.slice(11, 16); }); }); // the time lit below says it
+    if (once && !lit) h += '<p class="small muted">' + esc(cap(once)) + '</p>';
     v.items.forEach(function (x, i) {
-      h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.type === 'food' ? foodWhole({ name: x.label }) : x.label) + '</b><i>' + esc(x.detail + (x.at ? ' · ' + whenSaid(x) : '')) + '</i></span></button>';
+      h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.type === 'food' ? foodWhole({ name: x.label }) : heardAs(x)[0]) + '</b><i>' + esc([heardAs(x)[1], x.at && !once ? whenSaid(x) : ''].filter(Boolean).join(' · ')) + '</i></span></button>';
       if (x.est && x.on) h += '<p class="small muted vlike">' + esc(x.like ? 'An estimate, from ' + x.like : 'An estimate') + '</p><div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { return '<button class="chip' + ((x.size || 'usual') === z[0] ? ' on' : '') + '" data-act="lvsize" data-id="' + i + ':' + z[0] + '" aria-pressed="' + ((x.size || 'usual') === z[0]) + '">' + z[1] + '</button>'; }).join('') + '</div>';
-      if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">' + (x.ask ? esc(x.ask) : 'Add the minutes for ' + esc(x.fields.activity.toLowerCase())) + '</button>';
+      if (x.needs) h += '<button class="chip" data-act="lvopen" data-id="' + i + '">' + (x.ask ? esc(x.ask) : 'Add the minutes') + '</button>';
     });
     if (v.unknown.length) {
       v.unknown.forEach(function (u, i) {
@@ -6904,9 +7057,8 @@
       });
     }
     var af = v.items.filter(function (x) { return x.on && x.type === 'food' && x.about; });
-    if (af.length) h += '<div class="chips mealpick" role="group" aria-label="' + (byMeal() ? 'Which meal' : 'About when') + '">' + mealOrder().map(function (m) { return '<button class="chip' + (af[0].fields.meal === m ? ' on' : '') + '" data-act="lvmeal" data-id="' + m + '">' + mealWord(m) + '</button>'; }).join('') + '</div>';
+    if (af.length) h += '<div class="chips mealpick" role="group" aria-label="' + (byMeal() ? 'Which meal' : 'About when') + '">' + mealOrder().map(function (m) { return '<button class="chip' + ((byMeal() ? af[0].fields.meal === m : af[0].at.slice(11, 16) === mealTimes()[m]) ? ' on' : '') + '" data-act="lvmeal" data-id="' + m + '">' + mealWord(m) + '</button>'; }).join('') + '</div>';
     if (v.left.length) h += '<p class="small muted">Not logged: ' + v.left.map(function (t) { return '“' + esc(t) + '”'; }).join(', ') + '</p>';
-    if (v.items.some(function (x) { return x.guess; })) h += '<p class="small muted">Caffeine is a typical amount for that drink. Tap the entry after logging to change it.</p>';
     h += n ? '<button class="btn" data-act="lvsave">Log ' + (n === 1 ? 'it' : 'all ' + n) + '</button>' : '';
     h += '<div class="row2"><button class="btn ghost" data-act="lvagain">Say it again</button><button class="btn ghost" data-act="lvcancel">Cancel</button></div></div>';
     return h;
@@ -6918,7 +7070,7 @@
     else if (a === 'lvcancel') { voiceRes = null; render(); }
     else if (a === 'lvagain') { voiceRes = null; render(); voiceStart(); }
     else if (a === 'lvsize') { sizeItem(v.items[i], id.split(':')[1]); haptic(); render(); }
-    else if (a === 'lvmeal') { v.items.forEach(function (x) { if (x.type === 'food' && x.about) { x.fields.meal = id; x.at = LS.stampFor(S, LS.dayOf(S, x.at), mealTimes()[id]); if (x.at > LS.localStamp(new Date())) x.at = LS.localStamp(new Date()); } }); haptic(); render(); }
+    else if (a === 'lvmeal') { var was = (v.items.filter(function (x) { return x.type === 'food' && x.about; })[0] || {}).at; v.items.forEach(function (x) { if (x.about && (x.type === 'food' || x.at === was)) { if (x.type === 'food') x.fields.meal = id; x.at = LS.stampFor(S, LS.dayOf(S, x.at), mealTimes()[id]); if (x.at > LS.localStamp(new Date())) x.at = LS.localStamp(new Date()); } }); haptic(); render(); }
     else if (a === 'lvest') { var ue = v.unknown.splice(i, 1)[0], kc = +id.split(':')[1], un = ue.phrase.charAt(0).toUpperCase() + ue.phrase.slice(1); v.items.push({ type: 'food', fields: { name: un, meal: v.meal, qty: 1, unit: kc === 200 ? 'snack' : kc === 600 ? 'meal' : 'big meal', kcal: kc, db: EST }, label: un, detail: 'about ' + num(kc) + ' kcal', on: true, at: ue.at || undefined, about: ue.about }); haptic(); render(); }
     else if (a === 'lvmove') { var um = v.unknown.splice(i, 1)[0], tm = tookTime(um.phrase); v.items.push({ type: 'workout', at: um.at || undefined, about: um.about, fields: { name: tm.name, min: tm.min }, label: tm.name, detail: tm.min + ' min', on: true }); haptic(); render(); }
     else if (a === 'lvname') { var u = v.unknown.splice(i, 1)[0]; v.items.push({ type: 'food', at: u.at || undefined, about: u.about, fields: { name: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), meal: v.meal }, label: u.phrase.charAt(0).toUpperCase() + u.phrase.slice(1), detail: 'name only, no calories', on: true }); render(); }
@@ -6930,7 +7082,7 @@
         try {
           const fields = x.type === 'food' && flow === 'food' && foodMeal && !x.at && !v.named ? {...x.fields,meal:foodMeal} : x.fields;
           // A workout said without a time has just ended, so it starts its length ago.
-          const when = {at: x.at || (/^(?:cardio|workout|dailyTag)$/.test(x.type) && fields.min > 0 && at.slice(0, 10) === today() ? llStart(at, fields.min) : at)}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
+          const when = {at: x.at || (/^(?:cardio|workout|dailyTag)$/.test(x.type) && fields.min > 0 && at.slice(0, 10) >= today() ? llStart(at, fields.min) : at)}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
           // A saved supplement brings what one unit holds, as a tap on it does; not when the dose was said in another unit.
           if (item && item.ings && item.unit === fields.unit) fields.ings = JSON.parse(JSON.stringify(item.ings));
           if (x.type === 'bp') { const es = BP.add(S, fields, when); done.push(...es); count++; bpSaid = es; }
@@ -7113,7 +7265,7 @@
     for (const e of LS.ofType(S,'caffeine').slice().reverse()) {
       if (e.name && e.mg > 0 && !e.food) list.push({type:'caffeine',name:e.name,amount:e.mg});
     }
-    const activities=new Map(['Treadmill','StairMaster',...CARDIO.map(c=>c[0])].map(name=>[name,20]));
+    const activities=new Map(['Treadmill',...CARDIO.map(c=>c[0])].map(name=>[name,20]));
     for (const e of LS.ofType(S,'cardio')) if (e.activity && e.min) activities.set(e.activity,e.min);
     for (const [name,amount] of activities) list.push({type:'cardio',name,amount});
     for (const t of LS.allTags(S)) list.push({type:'tag',name:t.name,amount:0});
@@ -7439,7 +7591,7 @@
         if (added && flow === 'food' && added.type === 'food') { rememberFood([added]); haptic(); render(); return true; }
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
-      else if (a === 'ldel') { if (BP.whole(S, [id]).filter(function (x) { return LS.remove(S, x); }).length) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
+      else if (a === 'ldel') { if (logEdit === id) logEdit = null; deleteWithUndo(id); return true; }
       else if (a === 'lhrclear') {
         var hrWas = S.hrz && S.hrz[id]; if (!hrWas) return true;
         delete S.hrz[id]; cache = {}; save(); keepInputs();
@@ -7646,7 +7798,7 @@
   }
   function bundleForm() {
     var b = bundle, rows = bundleRows(b.from), days = bundleDays(b.to), n = rows.filter(function (e) { return b.pick[e.id] && !bundleLate(e); }).length;
-    var h = '<div class="fhdr"><button class="iconbtn" data-act="lbunno" aria-label="Back to Log">' + ic('back') + '</button><h2>Repeat from another day</h2></div>';
+    var h = '<div class="fhdr"><button class="iconbtn" data-act="lbunno" aria-label="Back to Log">' + ic('back') + '</button><h2>Copy from another day</h2></div>';
     h += '<div class="glass card"><p class="small muted">Copies go to ' + esc(nice(b.to)) + '. Nothing is saved until you tap Add.</p><div class="kicker">From</div><div class="chips">' + days.map(function (d) {
       return '<button class="chip' + (d === b.from ? ' on' : '') + '" aria-pressed="' + (d === b.from) + '" data-act="lbunday" data-id="' + d + '">' + esc(d === SC.addDays(today(), -1) ? 'Yesterday' : nice(d, true)) + '</button>';
     }).join('') + '</div>';
@@ -7770,6 +7922,18 @@
   }
   function neverKeys() { return Object.keys(S.neverSuggest || {}).filter(function (k) { return neverCan(k) && S.neverSuggest[k] && typeof S.neverSuggest[k].at === 'string'; }).sort(function (a, b) { return S.neverSuggest[b].at.localeCompare(S.neverSuggest[a].at) || a.localeCompare(b); }); }
   function neverTips() { var o = {}; neverKeys().forEach(function (k) { if (k.indexOf('tip:') === 0) o[k.slice(4)] = 1; }); return o; }
+  function roadStepNow() {
+    var night = null, now = new Date(); try { night = { wind: QZ.windDown(S, today()).at, bed: bedNow().target }; } catch (e) { night = null; }
+    return roadNext(now.getHours() * 60 + now.getMinutes(), night);
+  }
+  // A food they have mostly in the morning: last night's pizza is no breakfast.
+  function morningFood() {
+    var since = SC.addDays(today(), -30);
+    return LS.quick(S, 'food', 6).filter(function (x) {
+      var k = String(x.name).toLowerCase(), at = LS.ofType(S, 'food').filter(function (e) { return e.day >= since && String(e.name || '').toLowerCase() === k; }).map(function (e) { return clockOf(e.at); });
+      return at.length ? at.filter(function (m) { return m >= 240 && m < 690; }).length * 2 > at.length : x.fav;
+    })[0];
+  }
   function nextAction(onToday) {
     var o, ok = function (x) { return !nextSkipped(x); };
     var d = HB.today(S), hr = new Date().getHours();
@@ -7784,7 +7948,7 @@
       var b = bedNow(), nm = hr * 60 + new Date().getMinutes(), nmx = nm < 720 ? nm + 1440 : nm, sst = suppState(today());
       var due = bedSupps().filter(function (x) { var at = BD.doseAt(b.target, x); return !sst[x.id + '|bedtime'] && nmx >= at - 20 && nmx <= b.target + 60 && ok({ act: 'nasupp', id: x.id }); })[0];
       if (due) if (ok(o = { text: due.name, sub: 'Due ' + clockMin(BD.doseAt(b.target, due)) + ' · bed by ' + clockMin(b.target), act: 'nasupp', id: due.id, btn: 'Taken' })) return o;
-      var w = QZ.windDown(S, today()), breathed = LS.forDay(S, d).some(function (e) { return e.type === 'breath' && BD.clockMin(e.at) >= w.at - 30; });
+      var w = QZ.windDown(S, today()), breathed = LS.forDay(S, d).some(function (e) { return e.type === 'breath' && clockOf(e.at) >= w.at - 30; });
       if (onToday && eveShown()) { if (nmx >= w.at - 10) return null; } // the evening card has it from here
       else if (w.on && !breathed && nmx >= w.at - 10 && nmx <= b.target + 30) if (ok(o = { text: 'Start winding down', sub: 'Bed by ' + clockMin(b.target) + ' for your best sleep', act: 'nabreathe', id: '', btn: 'Breathe' })) return o;
     } catch (e) { }
@@ -7795,20 +7959,22 @@
     // 0.75.1: training keeps to its own part of the day (RM.fitsNow), so evenings stay for winding down.
     if (onToday) {
       if ((o = calmNext(false, 'breathe')) && ok(o)) return o;
+      o = roadStepNow(); if (o && ok(o)) return o;
       if ((o = balNext()) && ok(o)) return o;
-      let night = null; try { night = { wind: QZ.windDown(S, today()).at, bed: bedNow().target }; } catch (e) { night = null; }
-      o = roadNext(hr * 60 + new Date().getMinutes(), night); if (o && ok(o)) return o;
       if ((o = calmNext(false, 'outside')) && ok(o)) return o;
     }
-    var mode = dayMode(), late = nearBed(), tnx = mode === 'push' && !late ? trainingDue() : null;
+    // The widget and the morning summary name the same session as Today, never a smaller thing beside it.
+    else if (!S.sample && !unwell(today()) && (o = roadStepNow()) && ok(o)) return o;
+    var mode = dayMode(), late = nearBed(), tnx = mode === 'push' && !late && !unwell(today()) ? trainingDue() : null;
     if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
     var pg = OP.plan(S, d), kc = calNow(S.days[d], d);
-    if (mode !== 'mvd' && !late && hr >= 15 && hr < 21 && kc != null && pg.cal > 0 && kc < pg.cal * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: 'A brisk one raises your Movement score', act: 'bquick', id: 'move', btn: 'Start' })) return o;
+    // Not while unwell, nor when the roadmap leaves the day free or has it done. The widget shows this line too.
+    if (mode !== 'mvd' && !late && !unwell(today()) && !roadFree() && hr >= 15 && hr < 21 && kc != null && pg.cal > 0 && kc < pg.cal * 0.5) if (ok(o = { text: 'Walk for 15 minutes', sub: 'A brisk one raises your Movement score', act: 'bquick', id: 'move', btn: 'Start' })) return o;
     if (QZ.gear(S, d) === 'mvd') {
       var fl = QZ.floor(S, d).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
     }
-    var s = LS.summary(S, d), fd = FY.settings(S), fav = fd.mode === 'times' && fd.routines.length ? null : LS.quick(S, 'food', 1)[0]; // food at set times has its own card
+    var s = LS.summary(S, d), fd = FY.settings(S), fav = fd.mode === 'times' && fd.routines.length ? null : morningFood(); // food at set times has its own card
     if (fav && s.foods === 0 && hr >= 6 && hr < 11) if (ok(o = { text: 'Log ' + fav.name, sub: 'One tap, at the time you tap', act: 'nafood', id: fav.id, btn: 'Log it' })) return o;
     if (!s.checkedIn && (S.quizDone || {}).morning !== d) if (ok(o = { text: 'How do you feel?', sub: 'Quick check-in: energy and stress', act: 'nacheck', id: '', btn: 'Check in' })) return o;
     return null;
@@ -8048,16 +8214,18 @@
     const said = { timeline: 'Everything you eat in time order. Nothing to fill in.', meals: 'Breakfast, lunch, dinner and snacks, each with its own add button.',
       times: fd.routines.length ? 'Your set times come first, one tap each.' : 'A food you have at set times, such as a shake at 7, 9 and 11, becomes one tap each.' }[fd.mode];
     return quietFold('food:times', 'Meal times', { timeline: 'List', meals: 'Meals', times: 'Set times' }[fd.mode], '<div class="seg">'+
-      [['timeline','List'],['meals','Meals'],['times','Set Times']].map(o => '<button data-act="lzmode" data-id="'+o[0]+'"'+(fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"')+'>'+o[1]+'</button>').join('')+'</div>'+
-      '<p>'+said+(fd.mode !== 'times' && fd.routines.length ? ' Your set times are saved. Set Times brings them back.' : '')+'</p>'+(fd.mode !== 'times' ? '' :
+      [['timeline','List'],['meals','Meals'],['times','Set times']].map(o => '<button data-act="lzmode" data-id="'+o[0]+'"'+(fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"')+'>'+o[1]+'</button>').join('')+'</div>'+
+      '<p>'+said+(fd.mode !== 'times' && fd.routines.length ? ' Your set times are saved for when you choose them again.' : '')+'</p>'+(fd.mode !== 'times' ? '' :
       quietRow('xset','food',fd.routines.length ? 'Change times and reminders' : 'Set up your times','')+(d === today() && fd.routines.length ? quietRow('lzpnew','','Plan a later meal','')+quietRow('lzleave','','Stop using set times','') : '')));
   }
   /* ----- 0.89 food by your own day (foodday.js): routines at set times, meals, or a plain timeline ----- */
   var fdOpen = null, foodSlot = null;
   function fdNow() { return LS.localStamp(new Date()); }
+  // The time is there when the same food stands on the day more than once.
   function fdEntryRow(e) {
+    const w = foodWhole(e), twice = LS.forDay(S, e.day).some(o => o.type === 'food' && o.id !== e.id && foodWhole(o) === w);
     const k = Number.isFinite(e.kcal) ? kcalWords(e) : '–';
-    return '<button class="qr" data-act="ledit" data-id="'+esc(e.id)+'" aria-label="'+esc([e.name, clock(e.at.slice(11)), foodAmount(e), k].filter(Boolean).join(', '))+'"><b>'+esc(foodWhole(e))+'</b><i>'+(e.backfilled ? 'Review · ' : '')+k+'</i></button>';
+    return '<button class="qr" data-act="llfix" data-id="'+esc(e.id)+'" aria-label="'+esc([e.name, clock(e.at.slice(11)), foodAmount(e), k].filter(Boolean).join(', '))+'"><b>'+esc(foodWhole(e))+'</b><i>'+(twice ? esc(clock(e.at.slice(11)))+' · ' : '')+(e.backfilled ? 'Review · ' : '')+k+'</i></button>';
   }
   function fdMeal(d, m, foods) {
     const entries = foods.filter(e => (MEALS.includes(e.meal) ? e.meal : LS.mealFor(+e.at.slice(11,13))) === m);
@@ -8305,14 +8473,17 @@
       rows += suppActive().filter(match).slice(0, 3).map(x => { const sl = live && suppSlots(x).filter(k => !doses[x.id + '|' + k])[0]; return sl ? llLi('llsuppgo', x.id + '|' + sl, suppShort(x.name), LS.doseWords(x.dose, x.unit) || todOf(sl)[1], 'plus') : llLi('llkind', 'supp', suppShort(x.name), live ? 'Taken today' : x.med ? 'On your list of meds' : 'On your list of supplements'); }).join('');
       rows += LS.items(S, 'food').filter(match).slice(0, 5).map(f => live ? llLi('llfood', f.id, foodShort(f), foodLineOf(f), 'plus') : llLi('lpickfood', f.id, foodShort(f), foodLineOf(f))).join('');
       // A tag opens picked and writes nothing yet.
-      rows += LS.allTags(S).filter(match).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
+      const begins = new RegExp('(?:^|[^a-z0-9])' + q.replace(/[^a-z0-9 ]/g, '.')); // "gum" is no "argument"
+      rows += LS.allTags(S).filter(t => q.length > 3 ? match(t) : begins.test(t.name.toLowerCase())).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
     }
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
     const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
+    const mend = plain ? '' : mendRows(q, d || today()); if (mend) return mend;
     if (said || rows) return said + rows;
     let none = '<p class="muted">No matching events</p>';
     if (!plain && cycleOn() && /\bperiod\b/.test(q)) return llLi('llkind', 'cycle', 'Cycle', '', 'chev', '<em class="ll-ki">' + ic('cycle') + '</em>');
     if (!plain && /^(?:i[’']?m |i am |we[’']?re )?(?:travel+ing|travel+ed|on a trip|going away|going on a trip)\b/.test(q)) return llLi('ltag', 'Travel', 'Travel', 'Tag');
+    if (!plain && /^(?:i |we )?(?:had |having )?(?:sex|intimacy|masturbat(?:ed|ion)|orgasm)(?: (?:last night|today|tonight|yesterday|this morning))?$/.test(q)) return llLi('llkind', 'sex', 'Sexual health', '', 'chev', '<em class="ll-ki">' + ic('pair') + '</em>');
     if (!plain && /\bslept\b/.test(q)) return llLi('llpage', 'night-tag', 'Tag last night', '', 'chev', '<em class="ll-ki">' + ic('moon') + '</em>');
     if (term.length >= 4 && !plain) {
       const r = hear(term);
@@ -8333,6 +8504,15 @@
     const st = suppState(today()), sl = suppSlots(x).filter(k => !st[x.id + '|' + k])[0]; return sl ? { x: x, sl: sl } : null;
   }
   function skipRow(r, q) { const o = llDay() === today() && skipOf(q); return o ? llLi('llsuppskip', o.x.id + '|' + o.sl, 'Skip ' + suppShort(o.x.name), 'Today', 'ban', '<em class="ll-ki">' + ic('pill') + '</em>') : ''; }
+  // "Undo", "delete last huel", "change my coffee": what was logged that day by that name, newest first. Delete has Undo, as everywhere.
+  function mendRows(q, d) {
+    const m = /^(undo|delete|remove|erase|take back|cancel|change|edit|fix|correct)\b ?(.*)$/.exec(q.replace(/[.!]+$/, '')); if (!m) return '';
+    const fix = /^(?:change|edit|fix|correct)$/.test(m[1]), w = m[2].replace(/\b(?:that|it|this|the|my|last|latest|one|ones|entry|entries|thing|what|i|just|logged|time|of|for|todays|from|today)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!m[2] && (fix || m[1] === 'cancel')) return '';
+    const l = llEntries(d).filter(e => !SX.isSexual(e) && (!w || [entryShown(e).name, e.name || '', e.type === 'caffeine' ? 'coffee caffeine' : e.type === 'food' ? 'food' : ''].join(' ').toLowerCase().includes(w) || (LumenBP.side(e) ? 'bp blood pressure'.includes(w) : false)))
+      .filter((e, i, a) => !LumenBP.side(e) || !a.slice(0, i).some(o => LumenBP.side(o) && o.at === e.at)).sort((a, b) => (b.mod || 0) - (a.mod || 0) || (a.at < b.at ? 1 : -1)).slice(0, w ? 3 : 1);
+    return l.map(e => { const n = LumenBP.side(e) ? 'Blood pressure' : entryShown(e).name; return llLi(fix ? 'llfix' : 'llgone', e.id, (fix ? 'Change ' : 'Delete ') + n, clock(e.at.slice(11)), fix ? 'pen' : 'trash'); }).join('') || (/^(?:undo|delete|remove|erase|take back|edit)$/.test(m[1]) ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '');
+  }
   // "Earplugs every night" sets it to repeat. "No earplugs tonight" skips a tag that does.
   function repeatRow(q) {
     const row = (act, n, sub, say) => '<div class="kicker">Recurring tag</div><div class="line typedrow"><span class="k"><b>' + esc(n) + '</b><i>' + sub + '</i></span><button class="btn sm" data-act="' + act + '" data-id="' + esc(n) + '">' + say + '</button></div>';
@@ -8471,7 +8651,7 @@
       ['size', 'tape', 'Body size', 'waist hips chest neck arm thigh calf measurement inches', { sheet: 'size' }],
       ['symptom', 'alert', 'Symptom', 'headache pain sick nausea ill', { sheet: 'symptom' }],
       ['checkin', 'face', 'Check in', 'check-in mood energy stress feel', { sheet: 'checkin' }],
-      ['tag', 'tag', 'Tag', 'tags daily tag late meal travel', { sheet: 'tag' }],
+      ['tag', 'tag', 'Tag', 'tags daily tag late meal ate late travel', { sheet: 'tag' }],
       ['bath', 'loo', 'Bathroom', 'urine stool bowel bm', { sheet: 'bath' }],
       ['note', 'pen', 'Journal', 'note gratitude diary write', { sheet: 'note' }],
       ['care', 'care', 'Care', 'teeth oral eyes skin labs exam brush floss', { go: ['fopen', 'care'] }],
@@ -8630,17 +8810,24 @@
     food: function (s) {
       var l = LS.quick(S, 'food', 5, { today: today() }), got = llGot(s), kc = 0; Object.keys(got).forEach(function (k) { got[k].forEach(function (e) { kc += +e.kcal || 0; }); });
       return ['Food', llFind('event-search', 'Find food', s.q, llMic('lzvoice') + '<button class="iconbtn sm" data-act="lzscan" aria-label="Scan a barcode">' + ICON.scan + '</button>') + '<div id="event-options">' + llFoodFound(s.q) + '</div>' + llWhen() +
-        l.map(llFoodRow).join('') + (s.got && s.got.length && Object.keys(got).length ? '<button class="btn ll-done" data-act="llshut">Done' + (kc ? ' · ' + num(kc) + ' kcal' : '') + '</button>' : '') + '<div class="ll-links"><button class="linkbtn" data-act="lpane" data-id="food">Food page</button><button class="linkbtn" data-act="llpage" data-id="fopen|food">Saved and recipes</button></div>'];
+        '<div id="ll-usual"' + (String(s.q || '').trim().length > 1 ? ' hidden' : '') + '>' + l.map(llFoodRow).join('') + '</div>' + (s.got && s.got.length && Object.keys(got).length ? '<button class="btn ll-done" data-act="llshut">Done' + (kc ? ' · ' + num(kc) + ' kcal' : '') + '</button>' : '') + '<div class="ll-links"><button class="linkbtn" data-act="lpane" data-id="food">Food page</button><button class="linkbtn" data-act="llpage" data-id="fopen|food">Saved and recipes</button></div>'];
     },
     supp: function (s) {
-      var st = suppState(s.day), h = '';
+      var st = suppState(s.day), h = '', open = 0;
       TOD.forEach(function (t) {
-        var l = suppActive().filter(function (x) { return suppSlots(x).indexOf(t[0]) >= 0; }), left = l.filter(function (x) { return !st[x.id + '|' + t[0]]; }).length; if (!l.length) return;
-        h += '<div class="ll-sub"><span class="kicker">' + t[1] + '</span>' + (left > 1 ? '<button class="linkbtn" data-act="llsuppall" data-id="' + t[0] + '">All ' + left + '</button>' : '') + '</div>' + l.map(function (x) {
+        var l = suppActive().filter(function (x) { return suppSlots(x).indexOf(t[0]) >= 0; }), left = l.filter(function (x) { return !st[x.id + '|' + t[0]]; }).length; open += left; if (s.skip) l = l.filter(function (x) { return !st[x.id + '|' + t[0]]; }); if (!l.length) return;
+        h += '<div class="ll-sub"><span class="kicker">' + t[1] + '</span>' + (left > 1 && !s.skip ? '<button class="linkbtn" data-act="llsuppall" data-id="' + t[0] + '">All ' + left + '</button>' : '') + '</div>' + l.map(function (x) {
           var e = st[x.id + '|' + t[0]];
           return '<button class="ll-li" data-act="llsupp" data-id="' + esc(x.id + '|' + t[0]) + '" aria-pressed="' + !!e + '"><em class="ll-ck' + (e ? ' on' : '') + '">' + (e ? ic(e.skipped ? 'minus' : 'check') : '') + '</em><span><b>' + esc(suppShort(x.name)) + '</b></span><i>' + esc(e ? e.skipped ? 'Skipped' : clock(e.at.slice(11)) : LS.doseWords(x.dose, x.unit)) + '</i></button>'; }).join('');
       });
-      return ['Supplements', (h && s.day === today() ? llWhen() : '') + (h || '<p class="muted">Nothing on your list yet.</p>') + llLinks([[h ? 'Edit list or skip a dose' : 'Set up your list', 'fopen|supp']])];
+      if (s.skip) return ['Skip which?', h + '<div class="ll-links"><button class="linkbtn" data-act="llskip">Cancel</button></div>'];
+      return ['Supplements', (h && s.day === today() ? llWhen() : '') + (h || '<p class="muted">Nothing on your list yet.</p>') + '<div class="ll-links">' + (open ? '<button class="linkbtn" data-act="llskip">Skip a dose</button>' : '') + '<button class="linkbtn" data-act="llpage" data-id="fopen|supp">' + (h ? 'Edit list' : 'Set up your list') + '</button></div>'];
+    },
+    dose: function (s) { // the one dose due at this time of day
+      var l = llSuppLeft(s.day, s.arg), o = l.length === 1 && l[0]; if (!o) return null;
+      var t = todOf(s.arg)[2], now = s.day === today(), li = function (a, w, i) { return llLi('lldose', a, w, '', i); };
+      return [suppShort(o.x.name), (now ? li('now', 'Took it now', 'check') : '') + (!now ? li('then', 'Took it', 'check') : t && t < LS.localStamp(new Date()).slice(11, 16) ? li('then', 'Took it at ' + clock(t), 'clock') : '') + li('skip', now ? 'Skip today' : 'Skip that day', 'ban') +
+        '<div class="ll-links"><button class="linkbtn" data-act="llopen" data-id="supp">All supplements</button></div>'];
     },
     drink: function () {
       var us = S.units === 'us', usual = LS.ofType(S, 'water').length ? usualWater() : 0, ml = (us ? [237, 355, 473, 710] : [250, 350, 500, 750]).filter(function (v) { return Math.abs(v - usual) > 12; });
@@ -8777,10 +8964,11 @@
       var es = llFixed(s), e = es[0], h = ''; if (!e) return null;
       var p = llPair(e), f = entryShown(e, true), q = LLQ[e.type];
       if (e.type === 'food' && es.length === 1 && e.name !== f.name) h = '<p class="small muted ll-full">' + esc(e.name) + '</p>';
-      if (es.length > 1) h = es.map(function (x) { return '<div class="ll-pair"><button class="ll-li" data-act="llfix" data-id="' + esc(x.id) + '"><span><b>' + esc(x.name) + '</b></span><i>' + esc(x.skipped ? 'Skipped' : LS.doseWords(x.dose, x.unit)) + '</i>' + ic('chev') + '</button><button class="iconbtn sm" data-act="lldel" data-id="' + esc(x.id) + '" aria-label="Delete ' + esc(x.name) + '">' + ic('trash') + '</button></div>'; }).join('');
+      if (es.length > 1) h = es.map(function (x) { return '<div class="ll-pair"><button class="ll-li" data-act="llfix" data-id="' + esc(x.id) + '"><span><b>' + esc(x.type === 'supplement' ? suppShort(x.name) : x.name) + '</b></span><i>' + esc(x.skipped ? 'Skipped' : LS.doseWords(x.dose, x.unit)) + '</i>' + ic('chev') + '</button><button class="iconbtn sm" data-act="lldel" data-id="' + esc(x.id) + '" aria-label="Delete ' + esc(x.name) + '">' + ic('trash') + '</button></div>'; }).join('');
       else if (p) h = llBpBoxes(p.s.value, p.d.value);
       else if (e.type === 'food') h += '<div class="chips ll-three" role="group" aria-label="How much">' + [[.5, '½', 'Half'], [1, '1×', 'As logged'], [1.5, '1½', 'One and a half'], [2, '2×', 'Double']].map(function (x) { return '<button class="chip' + ((s.x || 1) === x[0] ? ' on' : '') + '" data-act="llx" data-id="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + ((s.x || 1) === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="ll-mid ll-kcal">' + esc(f.detail) + '</p>';
       else if (q) h = llBig('ll-q', q[1] ? toShow({ unit: q[1] }, e[q[0]]) : e[q[0]], q[2] || (S.units === 'us' ? q[4] : q[3]), q[1] ? LS.shownUnit(q[1], S.units) : e.type === 'metric' ? e.unit || '' : q[5], f.name);
+      else if (e.type === 'stool') h = '<div class="chips ll-seven" role="group" aria-label="Type">' + BR.BRISTOL.map(function (x) { return '<button class="chip' + (e.bristol === x.n ? ' on' : '') + '" data-act="llbris" data-id="' + x.n + '" aria-label="Type ' + x.n + ', ' + esc(x.word) + '" aria-pressed="' + (e.bristol === x.n) + '">' + x.n + '</button>'; }).join('') + '</div><p class="ll-mid">' + esc(f.detail) + '</p>';
       else if (f.detail) h = '<p class="muted">' + esc(f.detail) + '</p>';
       // back: counts the Undos, so the boxes are drawn again and lose what was typed.
       h += '<div class="grid2 ll-at" data-back="' + (s.back || 0) + '"><label class="field"><span>Day</span><input id="ll-day" type="date" max="' + today() + '" value="' + e.at.slice(0, 10) + '"></label><label class="field"><span>Time</span><input id="ll-at" type="time" value="' + e.at.slice(11, 16) + '"></label></div>';
@@ -8865,6 +9053,13 @@
   }
   // On an earlier day a dose goes at its own time of day.
   function llDoseAt(sl) { var d = ll.sheet ? ll.sheet.day : llDay(); return d < today() ? LS.stampFor(S, d, todOf(sl)[2] || '12:00') : ll.sheet ? llAt() : nowAt(d); }
+  // The time word on a due dose: one dose opens its own few choices, several open the list.
+  function llSuppLeft(d, sl) { var o = llPlan(d).filter(function (x) { return x.key === 'supp:' + sl; })[0]; return o && o.left || []; }
+  function llSuppMore(sl) { llSuppLeft(llDay(), sl).length === 1 ? llOpen('dose', sl) : llOpen('supp'); }
+  function llSkipDose(x, sl, at) {
+    var e = LS.add(S, 'supplement', suppEntry(x, sl, { skipped: true }), { at: at }); save(); haptic(); render();
+    toastUndo(suppShort(x.name) + ' skipped', function () { LS.remove(S, e.id); save(); render(); toast('Put back'); });
+  }
   function llAddNumber(v, more, words) {
     var s = ll.sheet, p = s.arg.split('|'), e = LS.add(S, 'metric', words ? { name: p[0], value: v, unit: p[1], entered: words } : { name: p[0], value: v, unit: p[1] }, { at: llAt() });
     if (more) { s.prev.q = ''; ll.sheet = s.prev; } else llShut();
@@ -8911,12 +9106,18 @@
       var e = LS.logSaved(S, 'food', id, { at: llAt() }); RT.saw(S, e, !!(s.pick || s.ago)); (s.got = s.got || []).push([id, e.id]); save(); justLogged([e]); haptic(); llDraw();
       toastUndo(foodWhole(e) + loggedWhen(e), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
     },
-    llsupp: function (id) { var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0], e = suppState(ll.sheet.day)[id]; if (e) return llOff([e], e.name); LS.add(S, 'supplement', suppEntry(x, p[1]), { at: llDoseAt(p[1]) }); save(); haptic(); llDraw(); },
+    llsupp: function (id) { var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0], e = suppState(ll.sheet.day)[id]; if (e) return llOff([e], suppShort(e.name)); if (ll.sheet.skip) { ll.sheet.skip = false; return llSkipDose(x, p[1], llDoseAt(p[1])); } LS.add(S, 'supplement', suppEntry(x, p[1]), { at: llDoseAt(p[1]) }); save(); haptic(); llDraw(); },
     llsuppgo: function (id) { var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0]; if (x) { llFromSearch(); llTake([{ x: x, sl: p[1] }], nowAt(today())); } },
     llsuppskip: function (id) {
       var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0]; if (!x) return; llFromSearch(); llShut();
-      var e = LS.add(S, 'supplement', suppEntry(x, p[1], { skipped: true }), { at: nowAt(today()) }); save(); haptic(); render(); toastUndo(suppShort(x.name) + ' skipped', function () { LS.remove(S, e.id); save(); render(); toast('Put back'); });
+      llSkipDose(x, p[1], nowAt(today()));
     },
+    lldose: function (how) {
+      var s = ll.sheet, sl = s.arg, o = llSuppLeft(s.day, sl)[0], at = how === 'then' || s.day < today() ? LS.stampFor(S, s.day, todOf(sl)[2] || '12:00') : nowAt(s.day); if (!o) return render();
+      if (how !== 'skip') return llTake([o], at);
+      llShut(); llSkipDose(o.x, sl, at);
+    },
+    llskip: function () { ll.sheet.skip = !ll.sheet.skip; llDraw(); },
     llastag: function (id) { var n = LS.tagName(id.trim()), d = today(), had = LS.dayTag(S, d, n.toLowerCase()); llFromSearch(); llShut(); LS.setDayTag(S, n, 'yes', d, nowAt(d)); save(); haptic(); render(); toastUndo(n + ' tagged', function () { LS.setDayTag(S, n, had ? had.status : 'clear', d, nowAt(d)); save(); render(); toast('Taken back'); }); },
     llsuppall: function (id) { var st = suppState(ll.sheet.day); llTake(suppActive().filter(function (x) { return suppSlots(x).indexOf(id) >= 0 && !st[x.id + '|' + id]; }).map(function (x) { return { x: x, sl: id }; }), llDoseAt(id), true); },
     llsym: function (id) { ll.sheet.name = id; llDraw(); }, llsev: function (id) { ll.sheet.sev = ll.sheet.sev === +id ? 0 : +id; llDraw(); },
@@ -8959,7 +9160,7 @@
       if (o.one === 'supp') return llTake(o.left, llDoseAt(id.slice(5)));
       o.go ? llGo(o.go) : llOpen(o.sheet, o.arg);
     },
-    llmore: function (id) { /^food:/.test(id) ? llOpen('slot', id) : /^supp:/.test(id) ? llOpen('supp') : /^missed:/.test(id) ? llOpen('missed', id.slice(7)) : llOpen('due', id); },
+    llmore: function (id) { /^food:/.test(id) ? llOpen('slot', id) : /^supp:/.test(id) ? llSuppMore(id.slice(5)) : /^missed:/.test(id) ? llOpen('missed', id.slice(7)) : llOpen('due', id); },
     llnot: function (id) { var d = ll.sheet.day, k = 'due@' + id; FY.setSkip(S, d, k, true); llShut(); save(); haptic(); render(); toastUndo('Off today’s list', function () { FY.setSkip(S, d, k, false); save(); render(); toast('Back on the list'); }); },
     llslot: function (id) { var i = id.indexOf('|'); llShut(); fdAct(id.slice(0, i), id.slice(i + 1)); },
     llslotat: function (id) { fdAct('lzat', id); },
@@ -8971,7 +9172,9 @@
     llmany: function (id) { llOpen('many', id); },
     llfix: function (id) { var l = id.split(' '), e = LS.find(S, l[0]); if (!e || e.del) return render(); if (l.length < 2 && !llQuick(e) && !llPair(e)) return llGo(['ledit', id]); llOpen('fix', id); ll.sheet.was = JSON.parse(JSON.stringify(BP.whole(S, l).map(function (i) { return LS.find(S, i); }))); },
     llx: function (id) { var x0 = ll.sheet.x; ll.sheet.x = +id; llFixSave(null, 'x', x0); },
+    llbris: function (id) { ll.sheet.bris = +id; llFixSave(null, 'bris'); },
     lldel: function (id) { deleteWithUndo(id); var s = ll.sheet; if (s && s.k === 'fix') { s.arg = s.arg.split(' ').filter(function (x) { return x !== id; }).join(' '); if (!s.arg) ll.sheet = s.prev; render(); } },
+    llgone: function (id) { llFromSearch(); llShut(); deleteWithUndo(id); },
     llagain: function (id) { llFromSearch(); llShut(); logAgain(id); }
   };
   /* Every answer in the check-in sheet is saved as it is given: the first makes the entry, the rest change it, and clearing
@@ -9003,7 +9206,7 @@
      row are one change. */
   function llFixSave(typed, key, x0) {
     var s = ll.sheet, es = llFixed(s), e = es[0]; if (!e || !s.was) return;
-    var at = llVal('ll-day') + 'T' + llVal('ll-at'), p = llPair(e), q = LLQ[e.type], put = function (x, f) { LS.update(S, x.id, f); }, was = s.was, mine = s.arg,
+    var at = keepEvening(e.at, llVal('ll-day'), llVal('ll-at')), p = llPair(e), q = LLQ[e.type], put = function (x, f) { LS.update(S, x.id, f); }, was = s.was, mine = s.arg,
         snap = JSON.parse(JSON.stringify(BP.whole(S, s.arg.split(' ')).map(function (i) { return LS.find(S, i); }).filter(Boolean))), past = s.past = s.past || [];
     key = typed ? typed.id : key;
     if (at.length < 16) return; if (at === e.at.slice(0, 16)) at = e.at; llNeed(at.slice(0, 16) <= LS.localStamp(new Date()).slice(0, 16), 'That time hasn’t come yet');
@@ -9012,11 +9215,13 @@
     else {
       var o = { at: at };
       if (e.type === 'food' && s.x) { var b = was[0]; o.qty = Math.round((+b.qty || 1) * s.x * 100) / 100; NUTR.forEach(function (n) { if (Number.isFinite(b[n])) o[n] = Math.round(b[n] * s.x * 10) / 10; }); }
+      if (e.type === 'stool' && s.bris) { o.bristol = s.bris; s.bris = 0; }
       if (q) { var v = llNum('ll-q'), shown = q[1] ? toShow({ unit: q[1] }, e[q[0]]) : +e[q[0]]; llNeed(Number.isFinite(v), 'Type a number'); if (v !== shown) { o[q[0]] = q[1] && S.units === 'us' ? LS.fromUS(v, q[1]) : v; if (e.type === 'metric') o.entered = ''; } }
       put(e, o);
     }
     // After typing, the page stays as it is: drawing it again here would swallow the tap that left the box.
     save(); if (typed) typed.defaultValue = typed.value; else llDraw();
+    var dd = document.getElementById('ll-day'); if (typed && dd && at.slice(0, 10) !== dd.value) dd.value = at.slice(0, 10);
     var top = past[past.length - 1], t = Date.now();
     if (top && top.key === key && t - top.t < 6000) top.t = t; else past.push({ key: key, t: t, es: snap, x: x0 });
     var back = function () {
@@ -9558,7 +9763,7 @@
         if (suppEdit) { h += quietRow('fpedit', x.id, x.name, esc(sub)); return; }
         var more = !e && ds && sub.indexOf(ds) === 0 ? sub.slice(ds.length + 3) : sub; // the dose stands on the line until it is taken
         h += '<div class="sqr"><button class="sqt" role="checkbox" aria-checked="' + (e && !skipped ? 'true' : 'false') + '" aria-label="' + esc((e ? 'Take back ' : 'Take ') + x.name) + '" data-act="fsupp" data-id="' + esc(key) + '"><span class="tick sq' + (e ? skipped ? ' skip' : ' done' : '') + '">' + (e ? skipped ? '–' : ic('check') : '') + '</span></button>' +
-          sayFold(x.name, e ? skipped ? 'Skipped' : '<span class="ok">' + esc(clock(e.at.slice(11))) + '</span>' : esc(ds),
+          sayFold(suppShort(x.name), e ? skipped ? 'Skipped' : '<span class="ok">' + esc(clock(e.at.slice(11))) + '</span>' : esc(ds),
             (more ? '<p>' + esc(more) + '</p>' : '') + '<div class="chips">' + (e ? '' : '<button class="chip" data-act="fsuppskip" data-id="' + esc(key) + '" aria-label="Skip ' + esc(x.name) + ' this time">Skip</button>') + '<button class="chip" data-act="fpedit" data-id="' + esc(x.id) + '" aria-label="Change ' + esc(x.name) + '">Change</button></div>') + '</div>';
       });
       h += '</div>';
@@ -9854,7 +10059,7 @@
      history with bars (A), Temperature compared across cycles (B), Log Period by picking the days (B). Period days
      are rose drops, estimates a dashed ring (violet for the fertile window and ovulation, rose for the period).
      cy.page: home | cal | hist | temp | period | sym; cy.back: the pages to go back through. */
-  var CY_SHORT = { period: 'Period', follicular: 'Follicular', fertile: 'Fertile window', luteal: 'Luteal', late: 'Period later than usual' };
+  var CY_SHORT = { between: 'Between periods', period: 'Period', follicular: 'Follicular', fertile: 'Fertile window', luteal: 'Luteal', late: 'Period later than usual' };
   function cyGo(page, set) { cy = cy || { page: 'home', back: [] }; cy.back = cy.back || []; cy.back.push(cy.page || 'home'); cy.page = page; Object.keys(set || {}).forEach(function (k) { cy[k] = set[k]; }); }
   function cyRange(a, b) {
     var x = new Date(a + 'T12:00:00Z'), y = new Date(b + 'T12:00:00Z');
@@ -11698,7 +11903,7 @@
     try { gh = call('githubGet'); } catch (e) { gh = null; }
   }
   /* The body weight behind the ring's calorie estimates. 0.83: the newer of the last weight in the log and the weight
-     typed in ring settings, so logging a weight is enough. Before, the estimate stayed on the default 165 lb (or on a
+     typed in Goals and units, so logging a weight is enough. Before, the estimate stayed on the default 165 lb (or on a
      weight typed months ago) until "Use ... from the log" was tapped on the Goals page. A weight typed on the same day
      as a logged one wins, since someone chose it. Returns { kg, from: 'log' | 'typed' | 'default', day }. */
   function calWeight() {
@@ -11778,8 +11983,7 @@
     return ringInfo && ringInfo.keySaved ? quietFold('ring:key', 'Ring key', 'Saved', '<p>Keep that file private. It lets Lumen back into the ring after a reinstall.</p><button class="btn ghost" data-act="ringkeysave">Save it again</button>') : '';
   }
   function ringMore() {
-    return quietFold('ring:more', 'More', '', '<label class="field"><span>Your weight for calorie estimates <i>lb</i></span><input id="wlb" type="number" inputmode="decimal" min="60" max="500" value="' + esc(weightLb()) + '"></label>' +
-        '<p class="hint">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps come from your phone, through Health Connect; the ring\'s own are an estimate.</p>' +
+    return quietFold('ring:more', 'More', '', '<p class="hint">Lumen syncs when you open it. Open it at least every few days so the ring\'s memory doesn\'t fill up. Steps come from your phone, through Health Connect; the ring\'s own are an estimate.</p>' +
         '<button class="btn ghost" data-act="ringlog">Share the ring log</button><button class="btn ghost" data-act="ringlogsave">Save the ring log</button>' + detail('Ring readings', '<p class="hint first">Everything the ring sent in the last two weeks, as one file. It holds your heart rate, temperature and movement, so share it only with someone you trust to look into a night Lumen read wrong.</p><button class="btn ghost" data-act="ringreadings">Save the ring readings</button>') +
         (S.ringOld ? detail('Corrected nights', '<p class="hint first">On ' + nice(S.ringOld.at, true) + ' Lumen read your last two weeks of nights and naps again with better rules. ' + (S.ringOld.back ? 'You are seeing the numbers from before that.' : 'The numbers from before are kept.') + '</p><button class="btn ghost" data-act="ringold">' + (S.ringOld.back ? 'Use the corrected numbers' : 'Put the old numbers back') + '</button>') : '') +
         '<div class="subsec"><h2>Going back to the maker\'s app?</h2><p class="hint first">Their app can\'t reset a ring that holds Lumen\'s key, so Lumen has to reset it for you. Hand the ring back first, then forget it here. The reset is proven on Ring 4, not yet on Ring 5: if the maker\'s app still can\'t find a Ring 5 afterwards, contact Oura support.</p>' +
@@ -12043,21 +12247,35 @@
       return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
         return r.text();
-      }).then(function (t) {
+      }).then(build);
+      function build(t) {
         // 0.65: only the days the new readings can change are rebuilt: from the midnight a day before the newest
         // reading saved last time. The ring keeps 14 days on the phone, and reading all of it every sync was slow.
         // Once, after the 0.126 corrections and again after 0.133 (broken nights) and 0.147.1 (awake mornings, nights cut short, short rests), all of it is read, so the nights and naps still on the phone are corrected too. Only
         // the nights: the calories, movement and daytime heart rate of days already saved stay as they are.
-        var since = 0, b = +S.ringBuiltTo || 0;
+        // 0.163: the reading itself is done in a worker (ringjob.js), so the screen keeps answering. Everything after it, from
+        // here to the save, still happens in one go against the records as they are then.
+        var since = 0, b = +S.ringBuiltTo || 0, how = S.ringRead;
         zoneTick(rinfo);
         if (b > 0) since = PL.dayBefore(b);
-        var redo = since > 0 && S.ringRead !== RING_READ;
-        var out = RG.build(t, calWeight().kg, redo ? 0 : since), n = 0, committed = false, walks = [];
+        var redo = since > 0 && how !== RING_READ, kg = calWeight().kg;
+        return RJ.start({ here: bgOnly, text: t, kg: kg, since: redo ? 0 : since, zones: S.sample ? [] : S.zones, paces: !S.paceRead && /^E 7e /m.test(t), stages: !!SG && (S.stagesRead !== SG.HOW || S.dipsRead !== RG.DIPS) }).then(function (got) {
+          // A backup restored or a weight typed while it was reading: the answer was for other records, so read again.
+          if (!blocked && ((+S.ringBuiltTo || 0) !== b || S.ringRead !== how || calWeight().kg !== kg)) return build(t);
+          if (blocked) throw new Error('Lumen is paused. Tap Sync now to retry.');
+          return settle(got, since, redo, b);
+        });
+      }
+      function settle(got, since, redo, b) {
+        var out = got.out, n = 0, committed = false, walks = [];
         if (redo) RG.nightsOnly(out.days, RG.localDay(since));
         if ((o.events > 0 || out.events > 0) && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Tap Sync now to retry.');
         if (out.dated && Object.keys(out.days).length) {
           var original = S;
-          S = Object.assign({}, S, { days: JSON.parse(JSON.stringify(S.days)), log: S.log.map(function (e) { return Object.assign({}, e); }) });
+          // The records before this sync are kept whole until it is saved. The days it writes into are copied through; of the
+          // others only a field is added or dropped, so their own copy is enough.
+          var copy = {}; Object.keys(S.days).forEach(function (d) { copy[d] = out.days[d] || got.all && got.all[d] ? JSON.parse(JSON.stringify(S.days[d])) : Object.assign({}, S.days[d]); });
+          S = Object.assign({}, S, { days: copy, log: S.log.map(function (e) { return Object.assign({}, e); }) });
           dropSample();
           var stepsWas = movedNow();
           // 0.137: a night still going waits in S.nightOpen until it is over (openNight in ring.js).
@@ -12068,15 +12286,15 @@
           if (redo) S.ringOld = { at: today(), days: RG.keepOld(S.days, Object.keys(out.days)) };
           n = RG.merge(S.days, srcCheck(out.days, 'ring'));
           // Once: steps by the ring for the saved days still in the file. Only an empty place is filled.
-          if (!S.paceRead && /^E 7e /m.test(t)) { var paced = RG.pastPaces(t); Object.keys(paced).forEach(function (d) { var x = S.days[d]; if (x && x.stepsRing === undefined) x.stepsRing = paced[d]; }); S.paceRead = 1; }
+          if (!S.paceRead && got.paced) { var paced = got.paced; Object.keys(paced).forEach(function (d) { var x = S.days[d]; if (x && x.stepsRing === undefined) x.stepsRing = paced[d]; }); S.paceRead = 1; }
           // 0.51: daytime stress and restorative time against your own still daytime normal (daytime.js).
           if (DT) Object.keys(out.days).sort().forEach(function (d) { try { DT.apply(S.days, d); } catch (e) { } });
           stepsSeen(stepsWas);
           walks = WK.run(S, LS, today());
           S.ringSyncs = (S.ringSyncs || 0) + 1;
           S.ringRead = RING_READ;
-          // Once: stage estimates for the nights still on the phone that were saved without one. Nothing else of them changes.
-          if (SG && S.stagesRead !== SG.HOW) { try { RG.addStages(S.days, redo || !since ? out.days : RG.build(t, calWeight().kg, 0).days); S.stagesRead = SG.HOW; } catch (e) { } }
+          // Once: stage estimates and oxygen dips for the nights still on the phone that were saved without them. Nothing else of them changes.
+          if (SG && (S.stagesRead !== SG.HOW || S.dipsRead !== RG.DIPS) && got.all) { try { RG.addStages(S.days, redo || !since ? out.days : got.all); S.stagesRead = SG.HOW; S.dipsRead = RG.DIPS; } catch (e) { } }
           if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
           var mine = S;
           if (!saveNow()) { if (S === mine) S = original; LS.touch(); // else: newer records were read instead
@@ -12086,7 +12304,7 @@
         var ack = call('ringSaved', { transfer: transfer, prune: committed });
         if (!(ack && ack.ok)) throw new Error(ack && ack.error || 'The phone could not confirm this save. Tap Sync now to retry.');
         return { days: n, walks: walks };
-      });
+      }
   }
   function ringSync(quiet, replay) {
     if (!hasNative() || ringBusy) return;
@@ -12341,8 +12559,9 @@
     dayList().forEach(function (d) { seen[d] = 1; });
     if (!S.sample) LS.days(S).forEach(function (d) { seen[d] = 1; });
     return { head: COLS.map(function (c) { return c[0]; }).concat(LS.DAY_COLS),
-      rows: Object.keys(seen).sort().map(function (d) { return COLS.map(function (c) { return c[1](d); }).concat(LS.dayCols(S, d)); }) };
+      rows: Object.keys(seen).sort().map(dayRow) };
   }
+  function dayRow(d) { var box = cache, k = 'copyrow:' + d; return box[k] || (box[k] = COLS.map(function (c) { return c[1](d); }).concat(LS.dayCols(S, d))); }
   /* The one file (0.150): everything Lumen holds, in the backup format, so Restore reads it and so does every older Lumen.
      `daily` is the day table, for reading outside Lumen; Restore works those numbers out again and doesn't need it.
      The folder, GitHub and Save backup all write this. The text only changes when the data or the day does, so the
@@ -12368,10 +12587,28 @@
   function scheduleExport() {
     if (bgOnly || !canAutoExport()) return;
     clearTimeout(exportTimer);
-    exportTimer = setTimeout(function () { writeFolder(true); }, 8000);
+    warming = null;
+    exportTimer = setTimeout(function () { var me = warming = {}; warmDays(function () { writeFolder(true); }, function () { return warming === me; }); }, 8000);
+  }
+  /* 0.163: the day table in the copy holds every day's scores. With years of days that is a second or two of work, and it
+     used to land in one piece eight seconds after any change, in the middle of whatever came next. Now the scores are
+     worked out a few at a time while the phone has nothing else to do, and the file is put together from them. A change
+     in between starts it over (scheduleExport), and leaving Lumen writes at once, as before. */
+  // live: false once nobody waits for it any more.
+  function warmDays(then, live) {
+    if (!window.requestIdleCallback || document.hidden) return then();
+    var list = dayList(), i = 0;
+    (function next() {
+      requestIdleCallback(function (idle) {
+        if (live && !live()) return; // started over, or already written
+        try { for (var t = performance.now(); i < list.length && performance.now() - t < 12 && (idle.didTimeout || idle.timeRemaining() > 2); i++) dayRow(list[i]); } catch (e) { i = list.length; }
+        if (i < list.length) return next();
+        then();
+      }, { timeout: 500 });
+    })();
   }
   function writeFolder(auto) {
-    clearTimeout(exportTimer); exportTimer = null;
+    clearTimeout(exportTimer); exportTimer = null; warming = null;
     if (!hasNative() || blocked || (auto && (!canAutoExport() || retryWrite))) return Promise.resolve(null);
     if (exportBusy) { exportAgain = true; return Promise.resolve(null); } // write again once this one is done
     var all = exportFiles(), changed = all.filter(function (f) { return written[f.name] !== f.text; });
@@ -12387,7 +12624,7 @@
   }
   // The sealed copy is written along with the folder. One that failed is said, never passed over.
   function vaultNote(o) { if (o.vaultError) { S.vaultError = o.vaultError; S.vaultBad = S.vaultBad || today(); } else { delete S.vaultError; delete S.vaultBad; } }
-  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if ((needsWrite() || !blocked && S && S.workout && !S.workout.endAt) && !saveNow()) return; if (exportTimer) writeFolder(true); });
+  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if ((needsWrite() || !blocked && S && S.workout && !S.workout.endAt) && !saveNow()) return; if (exportTimer || warming) writeFolder(true); });
   window.addEventListener('pagehide', function () { writeLogDraft(); if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;
   function finishAuto() {
@@ -12411,6 +12648,14 @@
     if (Date.now()-ghTried<3600e3) return;
     if (needsWrite() && !saveNow()) return;
     ghBusy=true; ghTried=Date.now();
+    warmDays(function () {
+      ghBusy=false; ghTried=0;
+      if (blocked || !S.ghAuto || S.ghLast===today()) return;
+      if (ringBusy || hcReading || needsWrite()) { autoGitHub(); return; }
+      ghBusy=true; ghTried=Date.now(); pushGitHub();
+    });
+  }
+  function pushGitHub() {
     const snapshot=revision, date=today();
     callAsync('githubPush',{files:exportFiles(),message:'Lumen export '+date}).then(function(o){
       ghBusy=false;
@@ -12432,12 +12677,12 @@
     var h = '<div class="glass card" id="vault"><h2>Encrypted backup</h2>';
     if (!hasNative()) return h + '<p class="muted small">Available in the app on the phone.</p></div>';
     var on = false; try { on = !!(call('vaultStatus') || {}).set; } catch (e) { on = false; }
-    h += '<p class="muted small">Everything in one file, sealed with a passphrase you choose.</p>' + why('It also holds the ring\'s key and your USDA and FatSecret keys, which the plain backup leaves out. On a new or wiped phone it brings everything back, and Lumen keeps reading the same ring with no reset. Only the ring\'s raw readings older than two weeks stay behind; no score uses them.') +
+    h += '<p class="muted small">Everything in one file, sealed with a passphrase you choose.</p>' + detail('What is in it', '<p class="small muted">It also holds the ring\'s key and your USDA and FatSecret keys, which the plain backup leaves out. On a new or wiped phone it brings everything back, and Lumen keeps reading the same ring with no reset. Only the ring\'s raw readings older than two weeks stay behind; no score uses them.</p>') +
       '<div class="rnote warn">' + ic('alert') + '<p>Without the passphrase nobody can open it, you included. Write it down somewhere safe.</p></div>';
     if (!on && S.vaultOn) h += '<p class="hint">It was on before, but this phone doesn\'t have the passphrase. Set it again to go on making sealed copies.</p>';
     if (on && S.vaultError) h += '<p class="hint bad">The last sealed copy failed: ' + esc(S.vaultError) + '</p>';
     if (on) {
-      h += '<p class="small"><span class="pill ok">On</span> ' + (gh && gh.folder ? 'A sealed copy is written to ' + esc(gh.folder) + ' each time the folder is saved.' : 'Choose a folder under Export to keep a sealed copy up to date by itself.') + '</p>';
+      h += '<p class="small"><span class="pill ok">On</span> ' + (gh && gh.folder ? 'A sealed copy is written to ' + esc(gh.folder) + ' each time the folder is saved.' : 'Choose a folder below to keep a sealed copy up to date by itself.') + '</p>';
       h += '<button class="btn ghost" data-act="xvsave">' + ic('key') + 'Save an encrypted backup now</button>';
       h += '<details class="more"><summary>Change the passphrase</summary>' + vaultPassFields() + '<button class="btn ghost" data-act="xvset">Use the new passphrase</button></details>';
       h += '<button class="btn ghost" data-act="xvclear">Turn off encrypted backup</button>';
@@ -12487,11 +12732,10 @@
     });
   }
   function exportCard() {
-    var h = '<div class="glass card" id="export"><h2>Export</h2><p class="muted small">Everything in one file, ' + LS.FULL + '. Restore can read it.</p>';
+    var h = '<div class="glass card" id="export"><h2>Copy in your folder</h2><p class="muted small">Everything in one file, ' + LS.FULL + (gh && gh.folder ? ', in ' + esc(gh.folder) : '') + '. Restore can read it.</p>';
     if (!hasNative()) return h + '<button class="btn ghost" data-act="dlcsv">Download CSV</button></div>';
-    if (gh && gh.folder) h += '<p class="small">Saves to ' + esc(gh.folder) + '.</p>';
     if (S.copiesPaused && S.copiesPaused.f) h += '<p class="hint">Automatic saving is paused since the restore. Save once to turn it back on.</p>';
-    h += '<button class="btn ghost" data-act="exfolder">' + (gh && gh.folder ? 'Save the export now' : 'Choose a folder on this phone') + '</button>';
+    h += '<button class="btn ghost" data-act="exfolder">' + (gh && gh.folder ? 'Save now' : 'Choose a folder on this phone') + '</button>';
     if (gh && gh.folder) {
       h += '<button class="btn ghost" data-act="exfolderpick">Choose another folder</button>';
       h += toggle('exauto', S.exportAuto, 'Keep the folder up to date', 'Rewrites the file after each change.');
@@ -12677,7 +12921,7 @@
     S = next; revision++; cache = {}; rmC = bedC = null;
     saveDue = retryWrite = false; clearTimeout(saveT); saveT = null;
     const warning = document.getElementById('unsaved'); if (warning) warning.hidden = true;
-    clearTimeout(exportTimer); exportTimer = null; exportAgain = false;
+    clearTimeout(exportTimer); exportTimer = warming = null; exportAgain = false;
     clearTimeout(waitTimer); waiting = false;
     undoRestore = quiz = hcPending = cur = logEdit = logType = null;
     written = {}; foodCache = {}; logDay = today();
@@ -12706,15 +12950,18 @@
     if (ringBusy || hcReading || hcBusy || ghBusy || exportBusy) { toast('Wait for sync to finish before restoring'); return false; }
     if (!saveNow()) return false;
     const old=S;
-    clearTimeout(exportTimer); exportTimer=null;
+    clearTimeout(exportTimer); exportTimer=warming=null;
     S=next; cache={}; pauseCopies(S); keepExport();
     // What this phone's Health Connect holds is this phone's fact, not the backup's.
     if (S.hcw || old.hcw) { const W=HW.state(old); S.hcw={...S.hcw,done:{...W.done},days:{...W.days},ask:W.ask,look:W.look}; hcFull=true; }
     if (!saveNow(true)) { S=old; cache={}; return false; }
     clearReviewDrafts(); clearLogDraft(); noteDraft(''); undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
-    go('today'); return true;
+    go('today');
+    // The days since the backup are still on this phone: the ring's two weeks and Health Connect fill them in now, not at the next opening.
+    refreshNative(); if (ringInfo && ringInfo.paired && !ringInfo.handback && !ringStreaming()) { autoAt=Date.now(); ringSync(true); } hcAuto(true);
+    return true;
   }
-  const SEALED='That backup is encrypted. Open it with its passphrase, under Encrypted backup.';
+  const SEALED='That backup is encrypted. Open it with its passphrase, in Settings, Export and backup, Encrypted backup.';
   function restoreText(t, recovery) {
     if (!!recovery !== blocked) return;
     try {
@@ -13020,7 +13267,7 @@
       revFold('line','A note',a.line?'Written':'','<div class="field"><textarea id="q-line" rows="2" aria-label="What stood out" placeholder="'+(past?'What stood out that day':'What stood out today')+'">'+esc(a.line||'')+'</textarea></div>')];
 
     // What only feeds trends stays available, folded, so nothing that could be logged before is lost.
-    const extrasList=['Travel','Drill weekend','Nap','Screens late','Late meal','Late workout','Alcohol']
+    const extrasList=['Travel','Drill weekend','Nap','Screens late','Ate late','Late workout','Alcohol']
       .filter(k=>!rules.has(k.toLowerCase()) && !usual.some(x=>x.toLowerCase()===k.toLowerCase()) && !(k==='Alcohol' && s.alcohol!=null));
     const factors=Array.from(rules.values()).filter(r=>!inHelped(r.name)).map(r=>answer(r.name)).join('')+usual.filter(k=>!asked.includes(k)).map(answer).join('')+extrasList.map(answer).join('');
     let extra=details.length?'<p class="small">'+esc(details.join(' · '))+'</p>':'';
@@ -13060,7 +13307,7 @@
     else {
       const issue=LS.summary(S,d).issue;
       title='What kind of day do you want?'; say=issue?'Progression paused · '+issue+' logged.':'';
-      body=list([['push','Push','Energized: a quarter more movement, training first.'],['focus','Normal','The full plan: growth on every front.'],['mvd','Minimum viable day','Just the daily floor. Still forward.']],a.gear)+
+      body=list([['push','Push','A quarter more movement, training first.'],['focus','Normal','The full plan.'],['mvd','Minimum viable day','Your daily floor and about 60% of the movement target.']],a.gear)+
         '<div class="glass card fold1 ck-words">'+feelingWords(a)+'</div>';
     }
     const has=k==='good' || (k==='soreAt'?a.soreAt?.length:a[k]);
@@ -13110,7 +13357,7 @@
       else if (q.step === 4) { h += 'Anything else to track?'; body = '<p class="small muted">Off unless you turn it on. What is off stays hidden everywhere in Lumen; change it any time in Settings → Goals and units.</p>' +
         toggle('qtog', !!a.cycle, 'Menstrual cycle', 'Period days, symptoms and ovulation tests, with your cycle day and an estimate of the next period.').replace('data-act="qtog"', 'data-act="qtog" data-id="cycle"') +
         toggle('qtog', !!a.glp, 'GLP-1 medication', 'A page for doses and how you feel. Lumen never suggests a dose.').replace('data-act="qtog"', 'data-act="qtog" data-id="glp"'); }
-      else { h += 'Reminders'; body = '<p class="small muted">Choose which reminders to receive. Change these in Settings → Goals and units.</p>' + toggle('qtog', !!a.remindMorning, 'Morning check-in', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening review', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
+      else { h += 'Reminders'; body = '<p class="small muted">Change these in Settings → Reminders and nudges.</p>' + toggle('qtog', !!a.remindMorning, 'Morning check-in', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening review', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
     }
     h += '</h1></div><div class="glass card">' + body + '</div>';
     var last = q.step === n - 1;
@@ -13202,6 +13449,7 @@
         QZ.saveMorning(S,{...a,gear},d,nowAt(d));
         if (!saveNow(true)) { S=original; cache={}; return; }
       } catch(e) { S=original; cache={}; throw e; }
+      if (S.nightOpen && S.nightOpen.day===d) { S.nightUp=d; nightTake(); saveNow(); } // the check-in says they are up
       quiz=null; clearMorning(); go('today');
       toast(morningEdit(a)?'Morning updated':a.gear==='mvd'?'Minimum viable day. The floor is all that counts.':'Morning saved');
       return;
@@ -13547,11 +13795,11 @@
     return foodKeys;
   }
   /* 0.89 Your day: how the Food page lays out this phone's day (Ev's pick: a plain list of times). */
-  var fdPick = null, FDSAY = { meals: 'Meals: breakfast, lunch, dinner and snacks, with your usual meal one tap away.', times: 'Set Times: a food you have at set times, such as a shake at 7, 9 and 11. Each time is one tap, with an optional reminder.', timeline: 'List: everything you eat in time order, with no meals or times to fill.' };
+  var fdPick = null, FDSAY = { meals: 'Meals: breakfast, lunch, dinner and snacks, with your usual meal one tap away.', times: 'Set times: a food you have at set times, such as a shake at 7, 9 and 11. Each time is one tap, with an optional reminder.', timeline: 'List: everything you eat in time order, with no meals or times to fill.' };
   function yourDayCard() {
     var fd = FY.settings(S), foods = LS.items(S, 'food').slice().sort(function (a, b) { return Number(!!b.fav) - Number(!!a.fav) || a.name.localeCompare(b.name); });
     var h = '<div class="between setkick2">' + kick('Your day') + why('How the Food page lays out your day on this phone. ' + FDSAY[fd.mode]) + '</div><div class="glass card fd-set"><div class="seg">' +
-      [['timeline', 'List'], ['meals', 'Meals'], ['times', 'Set Times']].map(function (o) { return '<button data-act="xfdmode" data-id="' + o[0] + '"' + (fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
+      [['timeline', 'List'], ['meals', 'Meals'], ['times', 'Set times']].map(function (o) { return '<button data-act="xfdmode" data-id="' + o[0] + '"' + (fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
       '</div>';
     if (fd.mode !== 'times') return h;
     fd.routines.forEach(function (r) {
@@ -13721,11 +13969,13 @@
     if (st.granted.length) more += '<p class="small muted">Each workout is logged once. One you already logged near the same time is skipped, and one you delete stays gone.</p>';
     if (st.granted.length && !st.history && st.sdk >= 35) more += '<p class="small muted">Without "past data" access, Health Connect only shares the last 30 days.</p>';
     more += '<button class="btn ghost" data-act="xhcopen">Change permissions</button>';
-    return h + quietFold('hc:more', 'More options', '', more) + '</div>';
+    return h + quietFold('hc:more', 'Permissions', '', more) + '</div>';
   }
   L.hcProgress = function (m) { hcMsg = m; var el = document.getElementById('hcmsg'); if (el) el.textContent = m; };
   // The quiet check on open: new workouts and steps from the last week log themselves.
   var hcAutoAt = 0, hcReading = false;
+  // Nights do come in from another app: one in the last two weeks. Steps alone promise no night.
+  function hcNights() { return hcWasOn() && spanDays(today(), 15).some(function (d) { var r = S.days[d]; return r && r.total > 0; }); }
   function hcWasOn() { return !!(S.hcBackfill || S.hcLast); }
   function hcAuto(force, quiet) {
     if (blocked) return false;
@@ -13810,6 +14060,10 @@
       if (a === 'xscorecmp') { haptic(); if (!S.sample) { S.scoredSeen = [SCORED, SCORED_LONG, SCORED_SLEEP].sort().pop(); save(); } toSettings('scorecmp'); return true; }
       if (a === 'xset') { var sm = document.getElementById('setmore'); if (sm && tab === 'data' && !setSub) setMore = !!sm.open; openSet(id); return true; }
       if (/^xal/.test(a) && alertsAct(a, id)) return true;
+      if (a === 'xsleeptimes') {
+        const w=val('st-wake'), b=val('st-bed'), ok=/^\d\d:\d\d$/; if (!ok.test(w) || !ok.test(b)) { toast('Pick both times'); return true; }
+        Object.assign(QZ.profile(S),{wake:w,bed:b}); cache={}; save(); syncPhone(); haptic(); render(); toast('Sleep times saved'); return true;
+      }
       if (/^xv/.test(a) && vaultAct(a)) return true;
       if (a === 'xscan') { startScan(); return true; }
       if (a === 'xscanno') { scanAway(''); return true; }
@@ -13819,7 +14073,7 @@
       if (a === 'xfclear') { fsearch = null; render(); return true; }
       if (a === 'xvoice') { voiceStart(); return true; }
       if (a === 'xhear') { hearTyped(id); return true; }
-      if (a === 'xguessmove') { var wk = tookTime(id); if (wk) { var wa = nowAt(llDay()); if (wa.slice(0, 10) === today()) wa = llStart(wa, wk.min); panel = ''; jumpQ = ''; fsearch = null; llShut(); flowReset(); logMany([['workout', { name: wk.name, min: wk.min }]], wa); } return true; }
+      if (a === 'xguessmove') { var wk = tookTime(id); if (wk) { var wa = nowAt(llDay()); if (wa.slice(0, 10) >= today()) wa = llStart(wa, wk.min); panel = ''; jumpQ = ''; fsearch = null; llShut(); flowReset(); logMany([['workout', { name: wk.name, min: wk.min }]], wa); } return true; }
       if (a === 'xguess') { logGuess(id); return true; }
       if (a === 'xhearlog') { logTyped(id); return true; }
       if (a === 'xwind') { var P0 = QZ.profile(S), W0 = P0.wind = P0.wind || {}; W0.on = W0.on === false; save(); render(); toast(W0.on ? 'Wind-down nudge on' : 'Wind-down nudge off'); if (W0.on) askNotify(); return true; }
@@ -14044,7 +14298,7 @@
     var kg = null; LS.ofType(S, 'weight').forEach(function (e) { if (e.day <= today() && e.kg > 0) kg = e.kg; });
     var due = CR.markers(S.log, today()).rows.filter(function (r) { return r.status === 'due' && !/ BP$/.test(r.m.name); }).length;
     return cache.whole = WH.page({ today: today(), days: S.days, log: log, sex: sex, age: age, heightCm: +S.heightCm || null, labsDue: due,
-      watch: S.sample ? [] : WA.look({ log: S.log, today: today(), days: S.days, sex: S.sex, altFt: homeFt(), symptom: symptomOf, glp: glpOn(), rows: roadLabs().rows }),
+      watch: S.sample ? [] : WA.look({ log: S.log, today: today(), days: S.days, sex: S.sex, altFt: knownFt(), symptom: symptomOf, glp: glpOn(), rows: roadLabs().rows }),
       train: trainOf, bed: bedMins, pulse: function (d) { return restHR(S.days[d]); },
       // A test they did: typed in, or Lumen's own timed mile. An estimate from ordinary walks is not a test.
       fit: function (d) { var t = vo2For(d); if (t && t.measured) return t; var f = fitOf(d); return f && f.src === 'mile' ? { v: f.v, sea: f.sea, day: f.day } : null; },
@@ -14067,13 +14321,22 @@
   /* One next step for all of health. The roadmap's own step is quoted word for word, so the two never disagree. */
   function wholeNext() {
     var P = wholeNow(), st = road().plan.steps.filter(function (s) { return !s.paused; })[0], now = watchList().filter(function (p) { return p.id !== 'statin'; })[0];
-    var n = WH.next(P, { now: now, rest: bodyOff(today()), step: st && st.k }), k = n.k, a = k ? P[k] : null, go = function (id, btn) { return { act: 'mwhgo', id: id, btn: btn }; };
+    var lead = !S.sample && S.longPlan?.now ? roadLead() : null, front = !!lead && /^(slide|check|extra)$/.test(lead.mode);
+    // A heart rate that climbs for months tops the roadmap, ahead of anything that can wait for a visit.
+    if (now && now.level !== 'now' && lead && lead.mode === 'slide') now = null;
+    var n = WH.next(P, { now: now, rest: unwell(today()), step: st && st.k, front: front, lead: !!lead && !!lead.btn }), k = n.k, a = k ? P[k] : null, go = function (id, btn) { return { act: 'mwhgo', id: id, btn: btn }; };
     if (n.why === 'watch') return { k: k, title: now.title, text: now.text, act: now.id === '911' ? 'sf-call' : 'sf-note', id: now.id, btn: now.id === '911' ? 'Call 911' : 'Add to my appointment notes' };
     if (n.why === 'late') { var q = WA.due(S.log, today(), CR.title).filter(function (v) { return v.late; })[0]; return Object.assign({ k: k, title: 'Book your ' + lcFirst(q.name), text: 'It was due ' + nice(q.day, true) + '.' }, go('check', 'Open checkups')); }
-    if (n.why === 'rest') return { k: '', title: 'Rest today', text: bodyNow().why };
+    if (n.why === 'rest') return { k: '', title: 'Rest today', text: bodyNow().why || illSigns() };
     if (n.why === 'keep') return { k: '', title: 'Keep going', text: 'Nothing needs work right now. Keep your week as it is.' };
     if (n.why === 'road') { var rn = roadLead(); return { k: k, title: rn.step, text: rn.why, act: 'mopen', id: 'roadmap', btn: 'See the roadmap' }; }
     var w = whDo(k, a); return { k: k, title: w.title, text: w.text, act: w.act, id: w.id, btn: w.btn };
+  }
+  // Why a timed walk or run has to wait, the same rule the roadmap's checks follow (longpick.js). '' when it doesn't.
+  function testHeld() {
+    if (S.sample) return ''; if (roadSafe() === false) return 'Ask your doctor before a timed walk or run.';
+    var P = WA.pressure(LS.ofType(S, 'metric').filter(function (e) { return e.day <= today(); }), SC.addDays(today(), -29));
+    return P.days.length < 3 && (roadSlide() || P.days.length && (P.s >= 130 || P.d >= 80)) ? 'A timed walk or run waits until you have 3 days of blood pressure.' : '';
   }
   // What to do about one area: how to get its first rating, or what would raise it.
   function whDo(k, a) {
@@ -14081,7 +14344,7 @@
     if (a.cap) return go(a.cap.title, a.cap.text, { sleep: 'Tonight’s plan', bp: 'Log a reading', blood: 'Open labs', mood: 'Check in', gut: 'Log a bathroom visit', weight: '' }[k]);
     if (a.state === null) return {
       sleep: { title: 'Wear your ring tonight', text: 'Sleep gets its first rating after 14 nights.' },
-      fit: S.sample || S.hrAge && S.sex ? { title: 'Add a fitness test', text: 'A timed mile walk, a 1.5 mile run or a lab test all count.', act: 'mroadfit', id: '', btn: 'Add a test' } : { title: 'Add your age and sex', text: 'Fitness is compared with people like you.', act: 'mwhopen', id: 'fit', btn: 'Add them' },
+      fit: testHeld() ? { title: 'Check your push-ups', text: testHeld(), act: 'mroadfit', id: 'push', btn: 'Add a count' } : S.sample || S.hrAge && S.sex ? { title: 'Add a fitness test', text: 'A timed mile walk, a 1.5 mile run or a lab test all count.', act: 'mroadfit', id: '', btn: 'Add a test' } : { title: 'Add your age and sex', text: 'Fitness is compared with people like you.', act: 'mwhopen', id: 'fit', btn: 'Add them' },
       move: { title: 'Wear your ring in the daytime', text: 'Movement gets its first rating after 14 days with steps.' },
       str: go('Log your next strength workout', 'Two short full-body days a week is the goal.', 'Log a workout'),
       bp: go('Take your blood pressure', 'Sit quietly for five minutes first, then take two readings. Do it on 3 days.', 'Log a reading'),
@@ -14122,12 +14385,12 @@
     LV.use({ esc: esc, ic: ic });
     var P = wholeNow(), n = wholeNext(), t = WH.tally(P), sun = isSunday() && !S.sample, m = sun ? roadModel() : null, names = function (L) { return L.map(function (k) { return '<b>' + esc(whArea(k)[1]) + '</b>' + (P[k].was ? ' (' + esc(P[k].say) + ', was ' + esc(P[k].was) + ')' : ''); }).join(', '); };
     var sel = whSel || n.k || WH.KEYS.filter(function (k) { return P[k].state === 0; })[0] || 'sleep', a = P[sel], A = whArea(sel), mv = whMove(a);
-    var h = metricHead('Whole health') + samplePill();
+    var h = headWhy(metricHead('Whole health'), 'An area with too few readings stays unrated. This is a guide, not medical advice.') + samplePill();
     if (sun) h += '<div class="glass card lr-look wh-week"><span class="kicker">Your week</span>' + (t.better.length ? '<p>Better than last month: ' + names(t.better) + '.</p>' : '') + (t.worse.length ? '<p>Worse than last month: ' + names(t.worse) + '.</p>' : '') + (t.better.length || t.worse.length ? '' : '<p>No area has clearly changed this month.</p>') + '</div>';
     var one = n.k === sel; // the area picked is the one the next step is about: one card says both
     h += whWheel(P, sel) + '<div class="glass card wh-pick' + (one ? ' wh-one' : '') + '"><span class="kicker">' + esc(A[1]) + '</span><h2 class="' + whClass(a.state) + '">' + whWord(a.state, sel) + '</h2><p>' +
       esc(a.state === null ? 'Needs ' + A[4] + '. So far: ' + a.so + '.' : [a.say, whAge(a)].filter(Boolean).join(' · ')) + '</p>' + (mv ? '<p class="wh-mv">' + mv + '</p>' : '') + (one ? '<div class="wh-step"><span class="kicker">Your one next step</span><b>' + esc(n.title) + '</b>' + why(esc(n.text)) + '</div>' + (n.btn ? '<button class="btn" data-act="' + n.act + '" data-id="' + esc(n.id) + '">' + esc(n.btn) + '</button>' : '') : '') + (one && n.act === 'mwhopen' && n.id === sel ? '' : '<button class="btn ghost" data-act="mwhopen" data-id="' + sel + '">See why</button>') + '</div>';
-    return h + (one ? '' : whStep(n)) + (m ? LV.look(m) + '<div class="glass sk-list">' + weekLink('mopen', 'roadmap', 'Longevity roadmap', 'This week’s steps', badge('flag', 'aqua')) + '</div>' : '') + why('An area with too few readings stays unrated. This is a guide, not medical advice.');
+    return h + (one ? '' : whStep(n)) + (m ? LV.look(m) + '<div class="glass sk-list">' + weekLink('mopen', 'roadmap', 'Longevity roadmap', 'This week’s steps', badge('flag', 'aqua')) + '</div>' : '');
   }
   function viewWholeArea(k) {
     if (WH.KEYS.indexOf(k) < 0) k = 'sleep';
@@ -14139,6 +14402,8 @@
     if (k === 'fit' && !S.sample && !(S.hrAge && S.sex)) h += '<div class="glass card">' + ageSexAsk() + '</div>';
     // What to do is one line with its reason under it. It stands open while there is no rating yet, and when it sends someone to a doctor.
     var road = d.id === 'roadmap', btn = d.btn && !road && !(d.act === 'mwhopen' && d.id === k) ? '<button class="btn ghost" data-act="' + d.act + '" data-id="' + esc(d.id) + '">' + esc(d.btn) + '</button>' : '';
+    // A step that is the form above it is not said again.
+    if (k === 'fit' && d.act === 'mwhopen' && d.id === k) return h;
     return h + quietCard([quietFold('raise:' + k, d.title, a.state === null ? 'First rating' : a.state === 2 ? 'Keeps it' : 'Raises it', '<p>' + esc(d.text) + '</p>' + btn, a.state === null || /doctor|therapist/i.test(d.title + ' ' + d.text)), road ? quietRow('mopen', 'roadmap', 'Roadmap') : '']);
   }
   // Read on a Sunday, the notification for that Sunday has nothing left to say.
@@ -14178,7 +14443,7 @@
     var out = [], c = calToday();
     for (var i = 0; i < REMIND_DAYS; i++) {
       var d = SC.addDays(c, i), p = d.split('-'), at = new Date(+p[0], +p[1] - 1, +p[2], 10, 0).getTime();
-      if (isSunday(d) && at > now && S.wholeSeen !== d) out.push({ at: at, key: 'sun:' + d, act: 'whole', title: 'Your week in health', text: 'See what got better, and your one next step.' });
+      if (isSunday(d) && at > now && S.wholeSeen !== d) out.push({ at: at, key: 'sun:' + d, act: 'whole', title: 'Your week in health', text: 'See what changed, and your one next step.' });
     }
     return out;
   }
@@ -14281,11 +14546,12 @@
   }
   function balSpots() { var a = soreSpots(today()); return Array.isArray(a) ? a : balSore && balSore.day === today() ? balSore.at : []; }
   function balTests() { return BL.tests(LS.ofType(S, 'metric')); }
-  // While they are still warm, up to three times a week. Not on a rest, sick or small day.
+  // Within 90 minutes of the gym, while still warm, up to three times a week and never two days in a row. After the day's own
+  // step, and not on a rest, sick or small day. A walk doesn't bring it up.
   function balNext() {
-    if (S.sample || S.workout || nearBed() || gymRest() || dayMode() === 'mvd' || balDone(today()) || balWeek() >= BL.WEEK) return null;
-    var g = gymAfter(); if (!g || g.at && Date.now() - g.at > 4 * 36e5) return null;
-    return { text: '5 minutes of balance', sub: g.at && Date.now() - g.at <= 90 * 6e4 ? 'You’re warm from ' + (g.other ? 'moving' : 'the gym') + ', so it’s the best time' : 'You’ve already moved today, so your body is ready for it', act: 'mopen', id: 'balance', btn: 'Open' };
+    if (S.sample || S.workout || nearBed() || gymRest() || dayMode() === 'mvd' || balDone(today()) || balDone(SC.addDays(today(), -1)) || balWeek() >= BL.WEEK) return null;
+    var g = gymAfter(); if (!g || !g.at || g.other || Date.now() - g.at > 90 * 6e4) return null;
+    return { text: '5 minutes of balance', sub: 'You’re warm from the gym, so it’s the best time', act: 'mopen', id: 'balance', btn: 'Open' };
   }
   function balOn() { return !!(bal && met && met.page === 'balance' && tab === 'today' && !support && !panel && !overlay()); }
   function balRow(m) { return '<div><b>' + esc(m.name) + (m.was ? '<small>Instead of ' + esc(lcFirst(m.was)) + '</small>' : '') + '</b><span>' + (m.secs ? m.secs + ' s each side' : m.n + ' ' + m.unit) + '</span></div>'; }
@@ -14386,7 +14652,7 @@
   var watchTold = null;
   function watchList() {
     if (S.sample) return [];
-    var s = statinNow(), L = cache.watch || (cache.watch = WA.look({ log: S.log, today: today(), days: S.days, sex: S.sex, altFt: homeFt(), symptom: symptomOf, glp: glpOn(), rows: roadLabs().rows }));
+    var s = statinNow(), L = cache.watch || (cache.watch = WA.look({ log: S.log, today: today(), days: S.days, sex: S.sex, altFt: knownFt(), symptom: symptomOf, glp: glpOn(), rows: roadLabs().rows }));
     if (s) L = L.concat({ id: 'statin', level: s.today ? 'now' : 'visit', key: s.ack, title: s.title, text: s.text, note: s.note });
     return L.filter(function (p) { return !watchAcked(p); }).sort(function (a, b) { return (a.level === 'now' ? 0 : 1) - (b.level === 'now' ? 0 : 1); });
   }
@@ -14676,7 +14942,7 @@
     else if (a === 'exauto') {
       var autoWas = S.exportAuto;
       copiesBack('f'); S.exportAuto = !autoWas; S.exportError = '';
-      if (!S.exportAuto) { clearTimeout(exportTimer); exportTimer = null; exportAgain = false; }
+      if (!S.exportAuto) { clearTimeout(exportTimer); exportTimer = warming = null; exportAgain = false; }
       save(); if (S.exportAuto) writeFolder(true); render();
     }
     else if (a === 'ghauto') { var ghWas = S.ghAuto; copiesBack('g'); S.ghAuto = !ghWas; save(); render(); if (S.ghAuto) autoGitHub(); }
@@ -14716,6 +14982,7 @@
     }
     if (e.target.id === 'event-search') {
       if (ll.sheet) ll.sheet.q = e.target.value;
+      if (document.getElementById('ll-usual')) document.getElementById('ll-usual').hidden = e.target.value.trim().length > 1; // what is typed stands alone
       document.getElementById('event-options').innerHTML = ll.sheet ? llFoodFound(e.target.value) : eventOptions(logDay, e.target.value);
       return;
     }
@@ -14738,7 +15005,7 @@
       if (m && nm && un) { nm.value = m[0]; un.value = measureUnit(m); var vv = document.getElementById('lf-value'); if (vv) vv.focus(); }
     }
     if (e.target.id === 'wlb') {
-      var v = parseFloat(e.target.value);
+      var v = parseFloat(e.target.value); if (S.units !== 'us') v = Math.round(v / 0.4536 * 10) / 10;
       if (v >= 60 && v <= 500) { S.goals.weightLb = v; S.weightDate=today(); save(); toast('Weight saved. It applies from the next sync.'); }
     }
   });

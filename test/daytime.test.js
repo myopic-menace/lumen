@@ -103,4 +103,14 @@ t('bins: HRV is the same when a second kind of beats lies over the first', () =>
   assert.strictEqual(at(one), 30); assert.strictEqual(at(two), 30);
 });
 
+t('bins: a scatter of beats, or a few that jump off both sides, is no heart rate', () => {
+  const toUnix = ts => Date.UTC(2026, 11, 10, 17) / 1000 + ts / 10, ev = (min, ibi, k) => { const l = []; for (let i = 0; i < k; i++) l.push({ tag: 0x80, ts: min * 600 + 300 + i * 60, ibi }); return l; };
+  const at = l => DT.bins(l, toUnix, [], 0)['2026-12-10'].map(b => [b[0] - 600, b[1]]), calm = [640, 650, 640, 650, 640, 650];
+  const around = ev(0, calm, 20).concat(ev(10, calm, 20));
+  assert.deepStrictEqual(at(around.concat(ev(5, [934, 568, 582, 1472, 1442, 1173], 2))), [[0, 93], [10, 93]]);   // scatter
+  assert.deepStrictEqual(at(around.concat(ev(5, [1310, 1320, 1310, 1320, 1310, 1320], 2))), [[0, 93], [10, 93]]); // 12 slow beats between 93 and 93
+  assert.deepStrictEqual(at(around.concat(ev(5, [1000, 1010, 1000, 1010, 1000, 1010], 30))).length, 3);            // a real quiet spell, 180 beats
+  assert.deepStrictEqual(at(ev(0, calm, 20).concat(ev(5, [500, 510, 500, 510, 500, 510], 2))).length, 2);          // the start of a walk
+});
+
 console.log('daytime: ' + n + ' tests passed');

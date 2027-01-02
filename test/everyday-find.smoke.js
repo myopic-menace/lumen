@@ -16,7 +16,7 @@ function find(q) { a.els.jlist = { innerHTML: '' }; a.els.view.handlers.input({ 
 a = app(LS.migrate({ days: days('heart') }), at('12:00')); a.tab('today'); a.click('au-jump');
 const first = q => (/<b>(.*?)<\/b>/.exec(find(q)) || [])[1];
 assert.equal(first('how did I sleep'), 'Sleep score'); assert.equal(first('last workout'), 'Workout recap');
-for (const [q, want] of [['bed time', 'Tonight'], ['notifications', 'Reminders and nudges'], ['calories burned', 'Active calories'], ['export data', 'Export and backup'], ['appointment', 'Checkups'], ['what\'s my hrv', 'HRV'], ['spo2', 'Blood oxygen'], ['how many steps', 'Steps']])
+for (const [q, want] of [['bed time', 'Tonight'], ['notifications', 'Reminders and nudges'], ['calories burned', 'Active calories'], ['export data', 'Export and backup'], ['appointment', 'Checkups'], ['what\'s my hrv', 'HRV'], ['spo2', 'Blood oxygen'], ['how many steps', 'Steps'], ['insomnia', 'Sleep coach'], ['sleep coach', 'Sleep coach'], ['body clock', 'Body clock']])
   assert.ok(find(q).includes('<b>' + want + '</b>'), q + ' finds ' + want);
 assert.doesNotMatch(find('what did I eat'), /Log what you typed/); assert.match(find('xyzzy'), /Nothing called/); assert.match(find('the'), /<b>/);
 assert.match(find('hrv'), /<b>HRV<\/b>/); assert.deepEqual(a.errors, []);
@@ -59,9 +59,9 @@ a = app(ill, at('12:00')); a.tab('today'); assert.match(a.text(), /Movement \d+ 
 // Resting is never sold with points on Health either, and brings no reminder to move.
 a.tab('trends'); a.click('vtopic', 'move'); assert.match(a.text(), /Rest today/); assert.doesNotMatch(a.text(), /Rest today (Up to )?\+\d/); assert.deepEqual(a.errors, []);
 // Nor is anyone called behind on a sick day or a trip: what is left is said instead. On a usual day it still is.
-const aims = f => { const s = LS.migrate({ days: days('heart') }); s.profile = { setupAt: '2026-01-01T08:00' }; f(s); const b = app(s, at('20:00')); b.tab('trends'); b.click('vtopic', 'fit'); assert.deepEqual(b.errors, []); return b.text(); };
-const aim = aims(() => {}), sickAim = aims(s => LS.add(s, 'symptom', { name: 'Sick', severity: 2 }, { at: T + 'T07:30' })), tripAim = aims(s => { s.away = { from: T, to: '', tags: ['Away'], mute: [] }; });
-assert.match(aim, /Strength days 0 of \d Behind/); for (const x of [sickAim, tripAim]) { assert.match(x, /Strength days 0 of \d/); assert.doesNotMatch(x, /Behind/); }
+const aims = (f, sun) => { const s = LS.migrate({ days: days('heart') }); s.profile = { setupAt: '2026-01-01T08:00' }; f(s); const b = app(s, sun ? { clock: { now: Date.parse('2027-01-03T20:00:00') } } : at('20:00')); b.tab('trends'); b.click('vtopic', 'fit'); assert.deepEqual(b.errors, []); return b.text(); };
+const aim = aims(() => {}, true), thu = aims(() => {}), sickAim = aims(s => LS.add(s, 'symptom', { name: 'Sick', severity: 2 }, { at: T + 'T07:30' })), tripAim = aims(s => { s.away = { from: T, to: '', tags: ['Away'], mute: [] }; });
+assert.match(aim, /Strength days 0 of \d Behind/); assert.match(thu, /Strength days 0 of 2/); assert.doesNotMatch(thu, /Strength days 0 of 2 Behind/); for (const x of [sickAim, tripAim]) { assert.match(x, /Strength days 0 of \d/); assert.doesNotMatch(x, /Behind/); }
 console.log('everyday-find: rough night and unwell ok');
 
 // 9. An empty number offers the sheet that logs it, the short one the plus opens. Minutes say so, and a chart never names one step twice.

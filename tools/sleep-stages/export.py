@@ -8,5 +8,5 @@ for f in sys.argv[2:]:
         w=sd[k+'.weight'].numpy();b=sd[k+'.bias'].numpy();s=np.abs(w).reshape(len(w),-1).max(1)/127+1e-12
         raw+=np.round(w/s[:,None,None]).astype('i1').tobytes();L.append({'out':w.shape[0],'in':w.shape[1],'k':w.shape[2],'d':d,'s':[float('%.5g'%x) for x in s],'b':[float('%.5g'%x) for x in b]})
     nets.append({'layers':L,'w':base64.b64encode(raw).decode()})
-o={'scale':[round(float(x),3) for x in data.SC],'lean':[.2,0,0,0],'nets':nets}
+o={'scale':[round(float(x),3) for x in data.SC],'lean':[.5,0,0,0],'nets':nets}
 open(sys.argv[1],'w').write("/* Weights of the sleep stage network (stages.js), made by tools/sleep-stages. Taught on two open sets of sleep lab nights:\n   Bitbrain Open Access Sleep (CC0) and the Haaglanden Medisch Centrum sleep staging database (CC BY 4.0). */\n(function (root) {\n  'use strict';\n  var N = "+json.dumps(o)+";\n  if (typeof module !== 'undefined' && module.exports) module.exports = N; else root.LumenStagesNet = N;\n})(this);\n")

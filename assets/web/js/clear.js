@@ -7,7 +7,8 @@
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function dayOf(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function hmOf(ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-  function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  // score.js steps a plain date with arithmetic, to the same answer; on its own, through Date.
+  function addDays(day, n) { if (root.LumenScore) return root.LumenScore.addDays(day, n); var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function known(v) { return v !== null && v !== undefined && isFinite(v); }
 
   /* ---------- Today ---------- */
@@ -48,6 +49,7 @@
   }
 
   /* The line under Today: when the ring last synced and when today's active calories last changed, and whether that is old.
+     Past midnight Lumen is still on the evening before, so a sync a minute ago carries a later date than today's.
      x: { now, today, sample, paired, busy, pending, error (true, or why in a few words), lastSync (ms), battery, cal, calAt ('YYYY-MM-DDTHH:MM'),
      newest (newest ring day), clock(hh:mm) -> text, nice(day) -> text }. Returns { parts: [text], stale }. */
   function syncLine(x) {
@@ -58,7 +60,7 @@
       else if (x.pending) parts.push('Ring readings received, save pending');
       else if (x.lastSync > 0) {
         var d = dayOf(x.lastSync), t = clock(hmOf(x.lastSync));
-        if (d === x.today) parts.push((x.error ? 'Ring last synced at ' : 'Ring synced at ') + t);
+        if (d >= x.today) parts.push((x.error ? 'Ring last synced at ' : 'Ring synced at ') + t);
         else { stale = true; parts.push(d === addDays(x.today, -1) ? 'Ring last synced yesterday at ' + t : 'Ring last synced ' + nice(d)); }
         if (x.error) { stale = true; parts.push(typeof x.error === 'string' ? x.error : 'the last try did not finish'); }
       } else { stale = true; parts.push(x.error ? (typeof x.error === 'string' ? x.error : 'Ring sync did not finish') : 'Ring not synced yet'); }
@@ -68,7 +70,7 @@
       else { stale = true; parts.push('Newest night on this phone: ' + nice(x.newest)); }
     } else parts.push('No ring data yet');
     if (!known(x.cal)) parts.push('no active calories yet today');
-    else if (x.calAt && String(x.calAt).slice(0, 10) === x.today) parts.push('calories updated at ' + clock(String(x.calAt).slice(11, 16)));
+    else if (x.calAt && String(x.calAt).slice(0, 10) >= x.today) parts.push('calories updated at ' + clock(String(x.calAt).slice(11, 16)));
     return { parts: parts, stale: stale };
   }
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.162.0}"
-CODE="${CODE:-222}"
+VERSION="${VERSION:-0.164.0}"
+CODE="${CODE:-224}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -99,6 +99,7 @@ node test/fitwalk.test.js | tail -1
 node test/foods.test.js | tail -1
 TZ=America/Denver node test/sources.test.js | tail -1
 node test/cycle.test.js | tail -1
+TZ=America/Denver node test/lives.test.js | tail -1
 TZ=America/Denver node test/readiness.test.js | tail -1
 node test/altitude.test.js | tail -1
 node test/sleepcoach.test.js | tail -1
@@ -117,7 +118,7 @@ TZ=America/Denver node test/longlife.smoke.js | tail -1
 node test/longgoal.test.js | tail -1
 node test/longturn.test.js | tail -1
 node test/longpick.test.js | tail -1
-node test/longfront.smoke.js | tail -1
+TZ=America/Denver node test/longfront.smoke.js | tail -1
 node test/roadone.test.js | tail -1
 node test/longday.test.js | tail -1
 TZ=America/Denver node test/longroad.smoke.js | tail -1
@@ -143,6 +144,8 @@ TZ=America/Denver node test/ringwhy.test.js | tail -1
 TZ=America/Denver node test/ringwhy.smoke.js | tail -1
 node test/longstress.test.js | tail -1
 TZ=America/Denver node test/strapring.smoke.js | tail -1
+TZ=America/Denver node test/speed.smoke.js | tail -1
+tools/more-tests.sh
 
 echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest

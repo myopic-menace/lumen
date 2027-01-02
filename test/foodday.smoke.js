@@ -67,7 +67,7 @@ check('Today has one card, with the meal that is due as one tap', (A.html().matc
   check('the Huel Shake checklist: two ticks, five rows, 11:00 due', /<span class="kicker">Huel<\/span>/.test(h) && count(/class="fd-ck on"/g, h) === 2 && count(/class="fd-row /g, h) === 5 && /class="fd-row due"/.test(h) && /data-act="lztick" data-id="r1@11:00"/.test(h));
   check('each row is its time', /<b>7:00 AM<\/b><\/button>/.test(h) && /<b>1:50 PM<\/b><\/button>/.test(h));
   check('Search and Scan lead the page, then favorites (not the shake itself), then the checklist', h.indexOf('data-act="lzfind"') >= 0 && h.indexOf('data-act="lzfind"') < h.indexOf('data-act="lzscan"') && h.indexOf('data-act="lzscan"') < h.indexOf('class="glass card ql fd-rt"') && /data-act="lfood" data-id="fcof"/.test(h) && !/data-act="lfood" data-id="fhuel"/.test(h));
-  check('a shake with a tick is not listed a second time', /data-act="ledit" data-id="a3"/.test(h) && !/data-act="ledit" data-id="a1"/.test(h));
+  check('a shake with a tick is not listed a second time', /data-act="llfix" data-id="a3"/.test(h) && !/data-act="llfix" data-id="a1"/.test(h));
   check('Arrange your day shows Set Times chosen', /<b>Meal times<\/b><i>Set times/.test(h) && /data-act="lzmode" data-id="times" class="on"/.test(h));
   A.click('lzhad', 'r1@11:00');
   var s = A.saved(), e = s.log.filter(function (x) { return x.slot === 'r1@11:00' && !x.del; })[0];

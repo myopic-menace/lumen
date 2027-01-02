@@ -98,7 +98,8 @@ t('a time in the words is the time of the entry', () => {
 });
 
 t('a day without an hour gives a time marked as a guess', () => {
-  [['coffee this morning', '2026-12-09T08:00'], ['2 beers last night', '2026-12-08T20:00'], ['2 beers yesterday', '2026-12-08T20:00'], ['coffee yesterday', '2026-12-08T12:00'], ['a beer on saturday night', '2026-12-05T20:00']]
+  [['coffee this morning', '2026-12-09T08:00'], ['2 beers last night', '2026-12-08T20:00'], ['2 beers yesterday', '2026-12-08T20:00'], ['coffee yesterday', '2026-12-08T12:00'], ['a beer on saturday night', '2026-12-05T20:00'],
+    ['coffee 3 days ago', '2026-12-06T12:00'], ['weighed 184 a week ago', '2026-12-02T12:00'], ['2 beers on november 20th at night', '2026-11-20T20:00'], ['coffee on dec 20', '2025-12-20T12:00']]
     .forEach(([s, at]) => { const x = one(s); assert.strictEqual(x.at, at, s); assert.strictEqual(x.about, true, s); });
 });
 

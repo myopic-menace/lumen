@@ -67,7 +67,7 @@
       if (short && t.k === 'hard') rank = 0;
       // Nobody is asked for intervals before the strength that protects joints and balance has begun.
       if (t.k === 'hard' && !(n.str >= 15) && !(who.strong >= 0.5)) rank *= 0.5;
-      if (x.lean && x.lean[t.k]) { rank *= x.lean[t.k]; o.lab = true; }
+      if (x.lean && x.lean[t.k]) { rank *= x.lean[t.k]; o.lab = (x.by || {})[t.k] || 'blood work'; }
       if (x.rest && x.rest[t.k] && !o.kept) { o.rest = true; o.wait = true; }
       rank *= 1 + 0.15 * (t.gain || 0) / best;
       if (o.kept) rank *= x.hold ? 100 : STAY; else if (x.hold) o.wait = true;
@@ -117,7 +117,10 @@
       return out;
     };
     var cut = weeks.length; while (cut > 0 && !(ok(weeks[cut - 1]) && weeks[cut - 1].src !== now.src)) cut--;
-    var late = weeks.slice(cut).filter(ok), o = find(now.src, weeks.length); if (o || !cut || weeks.length - cut > 6) return o;
+    var late = weeks.slice(cut).filter(ok), o = find(now.src, weeks.length);
+    // The two newest weeks back near where it began: it has come down, so it is no longer climbing.
+    if (o && all.length > 1 && Math.max(now.bpm, all[all.length - 2].bpm) < o.from + 3) return null;
+    if (o || !cut || weeks.length - cut > 6) return o;
     o = find(weeks[cut - 1].src, cut); return o && median(late) >= o.from + 4 ? o : null;
   }
 

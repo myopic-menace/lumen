@@ -48,13 +48,13 @@
     ['(?:resistance )?bands?(?: workout| training)?|resistance (?:workout|training)', 'Resistance bands'], ['(?:calisthenics|body ?weight)(?: workout| exercises?| training| circuit)?', 'Calisthenics'], ['kettlebells?(?: workout)?', 'Kettlebells'], ['cross ?fit', 'CrossFit'], ['circuits?(?: training| workout)?', 'Circuit training'],
     ['(?:core|abs?)(?: workout| exercises?)|core|abs', 'Core workout'], ['(?:arm|leg|chest|back|push|pull|shoulder|upper body|lower body|full body) (?:day|workout)', 'Strength training'], ['barre', 'Barre'],
     ['rock ?climb(?:ing|ed)?|climb(?:ing|ed) (?:gym|wall)|boulder(?:ing|ed)?', 'Climbing'], ['wrestl(?:ing|ed)', 'Wrestling'], ['martial arts|karate|judo|taekwondo|kick ?boxing|muay thai|bjj|jiu ?-?jitsu', 'Martial arts'],
-    ['physical therapy|pt exercises|physio', 'Physical therapy'], ['play(?:ing|ed)?(?: outside)? (?:with )?(?:the |my |our )?(?:kids?|dog|nieces?|nephews?)(?: outside)?|play(?:ed|ing)(?: outside)?', 'Active play'], ['(?:went to |at )?(?:the )?gym(?: workout| session)?', 'Workout'],
+    ['(?:physical therapy|pt|rehab) exercises|physical therapy|physio', 'Physical therapy'], ['play(?:ing|ed)?(?: outside)? (?:with )?(?:the |my |our )?(?:kids?|dog|nieces?|nephews?)(?: outside)?|play(?:ed|ing)(?: outside)?', 'Active play'], ['(?:went to |at )?(?:the )?gym(?: workout| session)?', 'Workout'],
     ['jump(?:ing|ed)? ?rope', 'Jump rope'], ['volley ?ball', 'Volleyball'], ['frisbee|disc golf', 'Disc golf'], ['(?:ice |roller )?skat(?:ing|ed)', 'Skating'], ['surf(?:ing|ed)', 'Surfing'], ['(?:kayak|paddle ?board|cano)(?:e|ing|ed|eing)?', 'Paddling'], ['tai ?chi', 'Tai chi'], ['bowl(?:ing|ed)', 'Bowling'], ['sledd(?:ing|ed)', 'Sledding'],
-    ['(?:hot )?yoga', 'Yoga'], ['pilates', 'Pilates'], ['tennis', 'Tennis'], ['pickle ?ball', 'Pickleball'], ['basketball', 'Basketball'], ['soccer', 'Soccer'], ['golf(?:ing)?', 'Golf'], ['danc(?:e|ed|ing)', 'Dancing'], ['ski(?:ing|ed)?', 'Skiing'], ['snow ?board(?:ing|ed)?', 'Snowboarding'], ['snow ?shoe(?:ing|d)?', 'Snowshoeing'], ['climb(?:ing|ed)', 'Climbing'], ['box(?:ing|ed)', 'Boxing'], ['work(?:ed)? ?out', 'Workout'], ['hiit', 'HIIT']];
+    ['(?:hot )?yoga', 'Yoga'], ['pilates', 'Pilates'], ['tennis', 'Tennis'], ['pickle ?ball', 'Pickleball'], ['basketball', 'Basketball'], ['soccer', 'Soccer'], ['golf(?:ing)?', 'Golf'], ['danc(?:e|ed|ing)', 'Dancing'], ['ski(?:ing|ed)?', 'Skiing'], ['snow ?board(?:ing|ed)?', 'Snowboarding'], ['snow ?shoe(?:ing|d)?', 'Snowshoeing'], ['climb(?:ing|ed)', 'Climbing'], ['box(?:ing|ed)', 'Boxing'], ['work(?:ed)? ?out', 'Workout'], ['(?:hiit|intervals?|sprints?)(?: training| workout)?', 'HIIT']];
   var LIFTS = [['(?:barbell )?bench(?: ?press(?:ed)?)?|benched', 'Bench press'], ['(?:back )?squats?|squatted', 'Squat'], ['dead ?lifts?|dead ?lifted', 'Deadlift'], ['ohp|overhead press', 'Overhead press'], ['shoulder press', 'Shoulder press'],
     ['leg press', 'Leg press'], ['chest press', 'Chest press'], ['lat pull ?downs?|pull ?downs?', 'Lat pulldown'], ['seated rows?', 'Seated row'], ['(?:barbell |bent over )?rows?', 'Row'], ['(?:bicep |dumbbell )?curls?', 'Biceps curl'], ['leg curls?', 'Leg curl'], ['leg extensions?', 'Leg extension'],
     ['kettlebell swings?|kb swings?', 'Kettlebell swing', 1], ['goblet squats?', 'Goblet squat'], ['(?:body ?weight|air) squats?', 'Bodyweight squat', 1], ['(?:romanian dead ?lifts?|rdls?)', 'Romanian deadlift'], ['(?:dumbbell|db) (?:bench )?press(?:es)?', 'Dumbbell bench press'], ['(?:dumbbell|db) rows?', 'One-arm dumbbell row'],
-    ['farmers?(?: (?:carry|carries|walks?))', 'Farmer’s carry'], ['face pulls?', 'Face pull'], ['hammer curls?', 'Hammer curl'], ['step ?-?ups?', 'Step-up', 1], ['glute bridges?', 'Glute bridge', 1], ['(?:mountain climbers?)', 'Mountain climber', 1], ['jumping jacks?', 'Jumping jack', 1], ['leg raises?', 'Leg raise', 1], ['inverted rows?', 'Inverted row', 1], ['russian twists?', 'Russian twist', 1], ['box jumps?', 'Box jump', 1],
+    ['farmers?(?: (?:carry|carries|walks?))', 'Farmer’s carry'], ['face pulls?', 'Face pull'], ['hammer curls?', 'Hammer curl'], ['step ?-?ups?', 'Step-up', 1], ['glute bridges?', 'Glute bridge', 1], ['(?:mountain climbers?)', 'Mountain climber', 1], ['jumping jacks?', 'Jumping jack', 1], ['leg raises?', 'Leg raise', 1], ['inverted rows?', 'Inverted row', 1], ['(?:chest |pec )?fl(?:y|ies|yes)|pec deck|cable cross ?overs?', 'Chest fly'], ['(?:reverse|rear delt) (?:fl(?:y|ies|yes)|raises?)', 'Reverse fly'], ['shrugs?', 'Shrug'], ['skull ?crushers?', 'Skull crusher'], ['front raises?', 'Front raise'], ['(?:bulgarian )?split squats?', 'Split squat'], ['russian twists?', 'Russian twist', 1], ['box jumps?', 'Box jump', 1],
     ['tricep(?:s)? (?:extensions?|push ?downs?)', 'Triceps extension'], ['hip thrusts?', 'Hip thrust'], ['calf raises?', 'Calf raise'], ['lateral raises?', 'Lateral raise'], ['lunges?', 'Lunge', 1], ['push ?-?ups?', 'Push-up', 1], ['pull ?-?ups?', 'Pull-up', 1], ['chin ?-?ups?', 'Chin-up', 1], ['sit ?-?ups?', 'Sit-up', 1], ['crunches', 'Crunch', 1], ['dips?', 'Dip', 1], ['burpees?', 'Burpee', 1]
   ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), name: r[1], body: !!r[2] }; });
 
@@ -86,6 +86,23 @@
     }
     return null;
   }
+  // "Incline db press", "cable curls": a lift on the list, done another way, keeps the words that say so.
+  var WAYS = { db: 'dumbbell', 'smith machine': 'smith', 'one arm': 'single-arm', 'single arm': 'single-arm', 'single leg': 'single-leg' };
+  function liftOf(t) {
+    var L = LIFTS.filter(function (x) { return x.re.test(t); })[0]; if (L) return L;
+    var m = /^((?:(?:incline|decline|flat|close grip|wide grip|seated|standing|front|hack|sumo|preacher|concentration|cable|machine|smith(?: machine)?|barbell|dumbbell|db|kettlebell|single arm|one arm|single leg|assisted|weighted|paused?|trap bar|hex bar) )+)(.+)$/.exec(t.replace(/-/g, ' ')); if (!m) return null;
+    var base = m[2] === 'press' || m[2] === 'presses' ? 'bench press' : m[2], B = LIFTS.filter(function (x) { return x.re.test(base); })[0]; if (!B) return null;
+    var w = m[1].trim().replace(/smith machine|one arm|single arm|single leg|\bdb\b/g, function (x) { return WAYS[x]; }), n = cap(w) + ' ' + B.name.toLowerCase();
+    return { re: new RegExp('^' + n.replace(/[-’]/g, '.') + '$', 'i'), name: n, body: B.body && !/weighted|dumbbell|barbell|kettlebell/.test(w) };
+  }
+  // "Bench 135 for 10 155 for 8": each set at its own load.
+  function ladder(p, S, us) {
+    var m = /^(.*?[a-z]) ((?:\d{2,3}(?:\.\d+)? ?(?:lbs?|kgs?)? ?(?:for|x|×) ?\d{1,2}(?: reps?)?(?:,? (?:then |and )?|$)){2,})$/.exec(p.trim()); if (!m) return null;
+    var list = (m[2].match(/\d{2,3}(?:\.\d+)? ?(?:lbs?|kgs?)? ?(?:for|x|×) ?\d{1,2}/g) || []).map(function (x) { var k = /^([\d.]+) ?(lbs?|kgs?)? ?(?:for|x|×) ?(\d+)$/.exec(x); return { load: +k[1], unit: k[2] || '', reps: +k[3] }; });
+    var one = strength(m[1] + ' ' + list[0].load + ' ' + list[0].unit + ' for ' + list[0].reps, S, us); if (!one || !one.length || !list.every(function (x) { return x.reps > 0 && x.load > 0; })) return one && [];
+    one[0].fields.sets = list.map(function (x) { return { reps: x.reps, kg: Math.round((/^k/.test(x.unit) || !x.unit && !us ? x.load : x.load / 2.20462) * 1000) / 1000 }; });
+    one[0].detail = list.map(function (x) { return x.reps + ' at ' + x.load; }).join(', ') + ' ' + (/^k/.test(list[0].unit) || !list[0].unit && !us ? 'kg' : 'lb'); return one;
+  }
   function strength(p, S, us) {
     var t = p.replace(/^(?:i )?(?:did|do|done|had) /, '').replace(/\b(\d{1,3})s\b/, '$1').replace(/\b(\d+) sets? (?:of|x) (\d+)(?: reps?)?\b/, '$1x$2').replace(/\b(\d+) ?[x×*] ?(\d+)(?: reps?)?\b/, '$1x$2'), sets = /\b(\d{1,3}(?:\.\d+)?)x(\d{1,3})\b/.exec(t), n = 1, reps = null, load = null, unit = '';
     var row = /\bsetsof([\d_]+)/.exec(t); if (row) { t = t.replace(row[0], ' '); row = row[1].split('_').map(Number); reps = row[0]; n = row.length; }
@@ -98,7 +115,7 @@
     // A number that comes after is the load ("squat 225"), unless it is plural and small ("squats 30").
     if (!sets && load > 0 && reps === null && !unit && (/^squats?$/.test(t) && /^(?:(?:did|do|done|had) )?\d/.test(p) || t === 'squats' && load <= 40)) t = 'bodyweight squats';
     var past = (S && S.log || []).filter(function (e) { return e.type === 'strength' && !e.del && String(e.exercise).toLowerCase() === t; }).pop();
-    var L = LIFTS.filter(function (x) { return x.re.test(t); })[0]; if (!past && !L) return null;
+    var L = liftOf(t); if (!past && !L) return null;
     var name = past ? past.exercise : L.name, body = L && L.body && !unit && !(sets && load);
     if (!past) { var own = (S && S.log || []).filter(function (e) { return e.type === 'strength' && !e.del && L.re.test(String(e.exercise).toLowerCase()); }).pop(); if (own) name = own.exercise; past = own; }
     // "20 push-ups": the lone number is the reps.
@@ -134,6 +151,7 @@
       var lw = (S && S.log || []).filter(function (e) { return e.type === 'weight' && !e.del && e.kg > 0; }).sort(function (a, b) { return a.at < b.at ? 1 : -1; })[0], k1 = us ? +p / 2.20462 : +p;
       if (lw && Math.abs(k1 - lw.kg) <= lw.kg * .05) return [{ type: 'weight', fields: { kg: Math.round(k1 * 1000) / 1000 }, label: 'Weight', detail: p + (us ? ' lb' : ' kg') }];
     }
+    if (/^(?:9[6-9]\.\d|10[0-4]\.\d)$/.test(p)) return number('temp ' + p, S); // no weight near it: a temperature
     if (/^(?:flew|flying|trip|road ?trip)(?: (?:to|home|back|from)(?: .+)?)?$/.test(p)) return [{ type: 'dailyTag', fields: { name: 'Travel', status: 'yes' }, label: 'Travel', detail: 'tag' }];
     if (/^(?:(?:ate|had) )?(?:a )?late (?:dinner|supper|meal)$/.test(p)) return [{ type: 'dailyTag', fields: { name: 'Ate late', status: 'yes' }, label: 'Ate late', detail: 'tag' }];
     if (/^(?:(?:got|some|in|the|was|sat) )*(?:sun(?:light|shine)?|outside|outdoors|time outside)\b/.test(p) && mins(p) >= 1 && mins(p) <= 900 && !p.replace(/\d+(?:\.\d+)?|\b(?:got|some|in|the|was|sat|sun(?:light|shine)?|outside|outdoors|time|for|half|an?|minutes?|mins?|hours?|hrs?)\b|-/g, '').trim()) return [{ type: 'dailyTag', fields: { name: 'Time outside', status: 'yes', timed: true, min: mins(p) }, label: 'Time outside', detail: mins(p) + ' min' }];
@@ -152,7 +170,7 @@
       x = { type: 'mood', fields: {}, label: 'Check-in', detail: m[1] + ' ' + v + ' of 5' }; x.fields[k] = v; return [x];
     }
     // "Good day", "rough day so far": how the day is going.
-    if ((m = /^(?:(?:having|had|its|it was|today (?:is|was)) )?(?:been )?(?:a |an )?(?:(?:really|very|pretty|so) )?(awful|terrible|horrible|rough|bad|hard|okay|ok|decent|good|great|amazing|fantastic) day(?: so far)?$/.exec(p))) {
+    if ((m = /^(?:(?:having|had|its|it was|today (?:is|was)) )?(?:been )?(?:a |an )?(?:(?:really|very|pretty|so) )?(awful|terrible|horrible|rough|bad|hard|okay|ok|decent|good|great|amazing|fantastic) day(?: so far| overall)?$/.exec(p))) {
       var g = { awful: 1, terrible: 1, horrible: 1, rough: 2, bad: 2, hard: 2, okay: 3, ok: 3, decent: 3, good: 4, great: 5, amazing: 5, fantastic: 5 }[m[1]];
       return [{ type: 'mood', fields: { score: g }, label: 'Check-in', detail: 'mood ' + g + ' of 5' }];
     }
@@ -167,6 +185,7 @@
     // "Stomach ache 3/10" is how strong it is; "headache after coffee" is the headache, with the rest left off.
     s = s.replace(/ (10|[1-9])(?: ?(?:\/|out of) ?10)?$/, function (a, v) { sev = +v <= 3 ? 1 : +v <= 6 ? 2 : 3; return ''; }).replace(/ (?:(?:after|since|before|from|during|while)(?: .+)?|all (?:day|night|morning|afternoon|evening)|for (?:\d+|an?|a few|a couple(?: of)?|half an) (?:minutes?|mins?|hours?|hrs?|days?))$/, '');
     if ((x = SYMPTOMS.filter(function (r) { return r.re.test(s); })[0])) return [{ type: 'symptom', fields: { name: x.name, area: 'general', severity: sev || undefined }, label: x.name, detail: 'symptom' + (sev ? ', ' + ['', 'mild', 'moderate', 'strong'][sev] : '') }];
+    if ((m = /^(?:my )?((?:left |right |lower |upper )?(?:shoulder|hip|foot|ankle|wrist|elbow|leg|arm|hand|finger|thumb|heel|toe|ear|rib|side|shin|calf|hamstring|quad|groin|muscle)) ?(?:pain|aches?|hurts?)$/.exec(s))) return [{ type: 'symptom', fields: { name: cap(m[1]) + ' pain', area: 'general', severity: sev || undefined }, label: cap(m[1]) + ' pain', detail: 'symptom' + (sev ? ', ' + ['', 'mild', 'moderate', 'strong'][sev] : '') }];
     if ((x = EYES.filter(function (r) { return r[0].test(s); })[0])) return [{ type: 'symptom', fields: { name: x[1], area: 'eye', side: 'both', severity: sev || undefined }, label: x[1], detail: 'symptom, eyes' }];
     if (/^(?:used |put in |took )?(?:my )?eye ?drops?$/.test(p)) return [{ type: 'eye', fields: { care: 'drops', side: 'both' }, label: 'Eye drops', detail: 'both eyes' }];
     if (/^(?:did |used )?(?:a )?warm compress(?:es)?$/.test(p)) return [{ type: 'eye', fields: { care: 'compress', side: 'both' }, label: 'Warm compress', detail: 'both eyes' }];
@@ -195,7 +214,7 @@
       return min >= 1 && min <= 900 ? [{ type: 'workout', fields: { name: x[1], min: min }, label: x[1], detail: min + ' min' }] : [{ type: 'workout', fields: { name: x[1] }, label: x[1], detail: 'how long?', needs: 'min', ask: 'Add the minutes' }];
     }
     if ((x = hold(p))) return x;
-    return strength(p, S, us);
+    return ladder(p, S, us) || strength(p, S, us);
   }
   /* Put right before the clock times are read: "at 135" after a lift is the weight, not 1:35, and "waist 34 hips 40" or "mood 4
      stress 2" are two things. */
@@ -208,7 +227,7 @@
     var r = list.match(/\d+/g).map(Number), l = load.replace(/at |,/g, '').trim(), body = LIFTS.some(function (x) { return x.body && x.re.test(name); });
     if (at && !(+at > 12 && (unit || !body))) return m;
     if (at) l = at + ' ' + (unit || ''); else if (!l && !body && r[0] >= 45 && r.length > 2) l = String(r.shift());
-    if (!l && !body && r.some(function (n) { return n > 50; }) || r.length < 2 || r.length > 20 || r.some(function (n) { return !n; })) return m;
+    if (!body && r.some(function (n) { return n > 50; }) || r.length < 2 || r.length > 20 || r.some(function (n) { return !n; })) return m;
     return name + ' setsof' + r.join('_') + (l ? ' load' + l.trim() : '');
   }
   // "Bench press 135 for 10, 10, 8": the weight first, then the sets one after another.
@@ -301,14 +320,15 @@
   // The same for a vitamin or supplement that isn't on the list. A number with no unit is left alone: 400 of what?
   var EXTRA = [['multi ?-?vitamins?|daily vitamins?', 'Multivitamin'], ['vitamin d ?3?|d3', 'Vitamin D'], ['vitamin c', 'Vitamin C'], ['vitamin e', 'Vitamin E'], ['vitamin k ?2?', 'Vitamin K'], ['(?:vitamin )?b ?-?12', 'Vitamin B12'], ['(?:vitamin )?b ?-?complex', 'B complex'],
     ['(?:magnesium|mag)(?: glycinate| citrate| threonate)?', 'Magnesium'], ['zinc', 'Zinc'], ['iron(?: pills?)?', 'Iron'], ['calcium', 'Calcium'], ['potassium', 'Potassium'], ['creatine(?: monohydrate)?', 'Creatine'], ['fish oil', 'Fish oil'], ['omega ?-?3s?', 'Omega-3'], ['probiotics?', 'Probiotic'],
+    ['liquid ?iv|lmnt|nuun|drip ?drop', 'Electrolytes'], ['(?:allergy|allergies) (?:pills?|med|meds|medicine)|antihistamine', 'Allergy pill'], ['antacids?', 'Antacid'], ['antibiotics?', 'Antibiotic'], ['(?:cough|throat) (?:drops?|lozenges?)|lozenges?', 'Cough drop', 'piece'], ['cough syrup|(?:cold|cough|flu) (?:med|meds|medicine)', 'Cold medicine'], ['pain ?killers?|pain (?:med|meds|pills?|relievers?)', 'Pain reliever'],
     ['ashwagandha', 'Ashwagandha'], ['l-? ?theanine', 'L-theanine'], ['collagen(?: peptides)?', 'Collagen'], ['coq ?10', 'CoQ10'], ['biotin', 'Biotin'], ['folate|folic acid', 'Folate'], ['electrolytes', 'Electrolytes'], ['psyllium(?: husk)?|metamucil', 'Psyllium']
-  ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), name: r[1] }; });
+  ].map(function (r) { return { re: new RegExp('^(?:' + r[0] + ')$'), name: r[1], unit: r[2] }; });
   function extra(p) {
     var t = String(p || '').toLowerCase().trim().replace(/^(?:(?:i |ive )?(?:just )?(?:took|take|taken|had) )?(?:my |some |the )?/, ''), f, x, d = /(?:^|\s)(\d+(?:\.\d+)?) ?(mg|mcg|g|iu|grams?)(?= |$)/.exec(t), n = null, m, N = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
     if (d) t = (t.slice(0, d.index) + ' ' + t.slice(d.index + d[0].length)).trim();
     m = /^(\d{1,2}|an?|one|two|three|four) (?:(pills?|capsules?|tablets?|softgels?|gumm(?:y|ies)|scoops?) )?(?:of )?(.+)$/.exec(t); if (m) { n = N[m[1]] || +m[1]; t = m[3]; }
-    t = t.replace(/^of /, '').replace(/ (?:pills?|capsules?|tablets?|softgels?|gumm(?:y|ies)|powder|supplements?)$/, '').trim(); x = EXTRA.filter(function (r) { return r.re.test(t); })[0]; if (!x) return null;
-    f = { name: x.name }; if (d) { f.dose = +d[1] * (n || 1); f.unit = { iu: 'IU', gram: 'g', grams: 'g' }[d[2]] || d[2]; } else if (n) { f.dose = n; f.unit = (m[2] || 'capsule').replace(/ies$/, 'y').replace(/s$/, ''); }
+    t = t.replace(/^of /, '').trim(); var t0 = t; t = t.replace(/ (?:pills?|capsules?|tablets?|softgels?|gumm(?:y|ies)|powder|supplements?)$/, '').trim(); x = EXTRA.filter(function (r) { return r.re.test(t0) || r.re.test(t); })[0]; if (!x) return null;
+    f = { name: x.name }; if (d) { f.dose = +d[1] * (n || 1); f.unit = { iu: 'IU', gram: 'g', grams: 'g' }[d[2]] || d[2]; } else if (n) { f.dose = n; f.unit = (m[2] || x.unit || 'capsule').replace(/ies$/, 'y').replace(/s$/, ''); }
     return { type: 'supplement', once: true, fields: f, label: f.name, detail: f.dose ? f.dose + ' ' + f.unit + (!d && f.dose > 1 && !/y$/.test(f.unit) ? 's' : '') : 'no amount' };
   }
   function pill(p) { return pill1(p) || extra(p); }
@@ -327,6 +347,66 @@
     return { slot: m[1] || m[4] || '', kind: m[2] === 'pills' || m[3] && med(m[3]) !== med(m[2]) ? 'all' : med(m[2]) ? 'med' : 'supp' };
   }
 
+  /* Everyday ways of putting it, turned into the words the rest already reads. One line for each kind of thing, and only when the
+     whole phrase (or the named part) says it. us: a bare number of water is ounces. */
+  var T1 = '(1[0-2]|0?[1-9])(?::([0-5]\\d))?', KC = '\\d{2,4} ?-?(?:k?cals?|calories?)';
+  function plain(text, us) {
+    var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
+    var HOUR = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+    s = s.replace(/\b(weigh(?:t|ed)?|energy|stress|mood|pulse|temp(?:erature)?)( is| was| at)? (?:about|around|roughly) (?=\d)/gi, '$1 ');
+    // "Around 8ish", "half past nine", "quarter to 7": clock times.
+    s = s.replace(/\b(?:at |around |about )?(\d{1,2}(?::\d\d)?) ?ish\b/gi, 'at $1').replace(/^(.*[a-z]) (?:around|about) (\d{1,2})$/i, function (x, a, h) { return +h <= 12 && !/\b(?:ran|run|walk(?:ed)?|biked?|swam|swim|drank|had|ate|for|of|is|was)$/i.test(a) ? a + ' at ' + h : x; }).replace(/\b(?:at )?(half|quarter) (past|to|after|till) (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])\b/gi, function (x, a, b, h) { h = HOUR[h.toLowerCase()] || +h; var back = /^t/i.test(b); return 'at ' + (back ? h === 1 ? 12 : h - 1 : h) + (/^h/i.test(a) ? ':30' : back ? ':45' : ':15'); });
+    // Sets and reps the other way round, and a total in sets.
+    s = s.replace(/\b(\d{1,2}) reps?,? (?:x |for )?(\d{1,2}) sets?\b/gi, '$2x$1').replace(/\b(\d{1,2}) ?x ?(\d{1,2}) ?x ?(\d{3})\b/gi, '$1x$2 $3').replace(/\b(\d{2,3}) ?x ?(\d{1,2}) ?x ?(\d{1,2})\b/gi, function (x, a, b, c) { return +a > 40 ? a + ' ' + c + 'x' + b : x; })
+      .replace(/^(?:did )?(\d{2,3}) ([a-z][a-z -]+?) in sets of (\d{1,2})$/i, function (x, n, l, k) { return n % k || !liftOf(l.toLowerCase()) ? x : n / k + ' sets of ' + k + ' ' + l; }).replace(/^(\d{1,2}) sets of ([a-z][a-z -]+?) (?:at|with) (\d{2,3}) for (\d{1,2})$/i, '$2 $3 $1x$4');
+    // Metres and yards, said of a row, a swim or a run.
+    if (/^(?:i )?(?:row|swim|swam|ran|run|erg)/i.test(s)) s = s.replace(/\b(\d{3,5}) ?(m|meters?|metres?|yards?|yds?)\b/i, function (x, n, u) { return Math.round(n * (/^y/i.test(u) ? .9144 : 1)) / 1000 + ' km'; });
+    t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim();
+    if ((m = /^(?:bp |blood pressure )?(\d{2,3})(?: ?\/ ?| over | )(\d{2,3}),? (\d{2,3})$/.exec(t)) && +m[1] > +m[2] + 10 && +m[1] >= 80 && +m[2] >= 40 && +m[3] >= 35 && +m[3] <= 150 && (/^b/.test(t) || /\/|over/.test(t))) return 'bp ' + m[1] + '/' + m[2] + ' pulse ' + m[3];
+    if ((m = /^(\d{2,3}(?:\.\d+)?) ?(lbs?|pounds?|kgs?)?,? (?:and |at )?(\d{1,2}(?:\.\d+)?) ?% ?(?:body ?)?fat$/.exec(t))) return 'weight ' + m[1] + ' ' + (m[2] || '') + ' body fat ' + m[3];
+    var WHOLE = [
+      [/^(?:i )?(?:just )?(?:re ?fill?ed|filled|finished|drank|emptied) (?:my |the |a )?(\d{2,3}) ?(?:oz|ounces?) bottle$/, '$1 oz water'],
+      [/^(?:a |one |took a )?caffeine (?:pill|tablet)$/, '200 mg caffeine'],
+      [/^(\d+(?:\.\d+)? ?(?:k|km)) (?:in )?(\d{1,3}:\d\d)$/, 'ran $1 $2'],
+      [/^((?:lifted|lifting|gym|worked out)(?: for)? \d+ ?(?:min|mins|minutes|hours?)),? (?:push|pull|leg|legs|upper|lower|chest|back|arm|full body)(?: day)?$/, '$1'],
+      [/^(\d{2,4}) ?(ml|oz|ounces?)$/, '$1 $2 water'],
+      [/^(?:i )?(?:just )?(?:re ?fill?ed|filled(?: up)?|finished|drank|emptied) (?:my|the|a|another) (?:water )?bottle$/, 'bottle of water'],
+      [/^(?:doppio|double (?:shot )?(?:of )?espresso|espresso double)$/, '2 espressos'],
+      [/^(?:(?:i )?(?:did|had|took|went to)(?: an?| the)? )?(?:peloton|spin(?:ning)?|cycling) (?:class|ride|workout|session)$|^(?:did )?(?:the |my )?peloton$/, 'bike ride'],
+      [/^(?:(?:did|trained|hit|worked(?: on)?) )?(?:(?:upper|lower|full) ?body|(?:chest|back|legs?|shoulders?|arms|biceps|triceps|push|pull)(?=(?: and | & |, )(?:chest|back|legs?|shoulders?|arms|biceps|triceps|core|abs)))(?:(?: and | & |, )(?:chest|back|legs?|shoulders?|arms|biceps|triceps|core|abs))*(?: day| workout)?((?: for)? \d+ ?(?:min|mins|minutes|hours?|hrs?))?$/, 'strength training$1'],
+      [/^(?:did )?(?:legs|arms|shoulders|glutes|biceps|triceps)(?: day| workout)?$/, 'strength training'],
+      [/^(?:i )?(?:just )?(took .+) (?:late|early)$/, '$1'],
+      [/^(?:played )?(?:(?:9|18|nine|eighteen) holes(?: of golf)?|golf,? (?:9|18|nine|eighteen)(?: holes)?)$/, 'golf'],
+      [/^(?:so |totally |completely |really )?(?:wiped(?: out)?|worn out|burn(?:ed|t) out|beat|spent|dead tired|no energy)$/, 'exhausted'],
+      [/^(?:so |really |very |super )?stressed(?: out)?(?: (?:at|about|from|by|over) .+)?$/, 'stressed'],
+      [/^(?:a )?(mild |slight |bad |terrible |awful |severe )?(?:sinus|tension|stress|caffeine) headache$/, '$1headache'],
+      [/^(?:my )?(meds?|medications?|medicines?|pills|supplements|supps|vitamins)$/, 'took my $1'],
+      [/^(?:my )?(morning|midday|noon|afternoon|evening|night|nighttime|bedtime) (meds?|medications?|medicines?|pills|supplements|supps|vitamins)$/, 'took my $1 $2'],
+      [/^(?:double dose(?: of)?|2 doses of|two doses of) ([a-z].+)$/, '2 $1']
+    ];
+    for (var i = 0; i < WHOLE.length; i++) if (WHOLE[i][0].test(t)) return t.replace(WHOLE[i][0], function () { var a = arguments; return WHOLE[i][1].replace(/\$(\d)/g, function (x, n) { return a[n] || ''; }); });
+    if ((m = /^([a-z][a-z -]+?) x ?([2-4])$/.exec(t))) return m[2] + ' ' + m[1];
+    if (us && (m = /^water (\d{1,2})$/.exec(t)) && +m[1] >= 6) return m[1] + ' oz water';
+    // "Lunch 700 at 1": a meal and a bare number is its calories.
+    if ((m = /^(breakfast|brunch|lunch|dinner|supper|snack) (\d{3,4}) ((?:at|around) .+|yesterday|last night|this morning)$/.exec(t)) && +m[2] >= 100 && +m[2] <= 3000) return m[1] + ' ' + m[2] + ' calories ' + m[3];
+    // "Nap 1 to 1:30": how long, and when it began.
+    if ((m = new RegExp('^(?:(?:i )?(?:took |had )?(?:a )?)?nap(?:ped)?(?: from| at)? ' + T1 + ' ?([ap]m)? ?(?:-|to|until|til|till) ?' + T1 + ' ?([ap]m)?$').exec(t))) {
+      var a = m[1] % 12 * 60 + +(m[2] || 0), b = m[4] % 12 * 60 + +(m[5] || 0), d = (b - a + 720) % 720, ap = m[3] || (m[6] ? (a < b ? m[6] : m[6] === 'pm' ? 'am' : 'pm') : '');
+      if (d >= 5 && d <= 300) return 'nap ' + d + ' min at ' + m[1] + (m[2] ? ':' + m[2] : '') + ap;
+    }
+    // "15 min sauna at 180": how hot it was is no time of day and no amount.
+    if (/\bsauna\b/.test(t)) s = t = t.replace(/ (?:at|@) 1[3-9]\d(?: ?(?:degrees?|f))?\b/, '').replace(/^(.*\bsauna) (\d{1,2})$/, function (x, a, n) { return +n >= 5 ? a + ' ' + n + ' min' : x; });
+    // "Dinner at 7 900 cal": the time and the calories the other way round.
+    if ((m = new RegExp('^(.*?[a-z]{3}.*?) (at ' + T1 + '(?: ?[ap]m)?|last night|yesterday|this morning),? (?:about |around )?(' + KC + ')$').exec(t))) return m[1] + ' ' + m[5] + ' ' + m[2];
+    // "Woke up with a headache took 2 advil": what came first, then what was done about it.
+    s = s.replace(/^((?:i )?(?:have|had|woke up with|got) (?:a |an )?(?:[a-z]+ )?(?:headache|migraine|heartburn|stomach ache|back pain)),? (?:so )?(?:and )?(?:i )?(took .+)$/i, '$1, $2').replace(/^(?:i )?woke up with (?=(?:a |an )?[a-z ]*(?:ache|pain|throat|nose|cramps|heartburn|migraine|hangover)\b)/i, 'had ')
+      .replace(/^(?:please )?(?:put (?:down|in)|write down|mark down|enter|record) (?=\d|an? |some )/i, '').replace(/\b(?:ran )?(?:a |the |my )?half[- ]marathon\b/i, 'ran 13.1 miles').replace(/^(?:ran )?(?:a |the |my )?marathon\b/i, 'ran 26.2 miles')
+      .replace(/\b(cold plunge|ice bath|sauna) for (\d{1,2})$/i, '$1 $2 min');
+    // "20 squats 20 pushups 20 situps": one after another.
+    if (/^\d{1,3} [a-z]/.test(t) && (m = t.match(/\d{1,3} [a-z][a-z -]*[a-z](?= \d|$)/g)) && m.length > 1 && m.join(' ') === t && m.every(function (x) { return liftOf(x.replace(/^\d+ /, '')); })) return m.join(', ');
+    return s.replace(/\bpeloton(?: ride| class)?(?= |$)(?! (?:instructor|class))/i, 'bike').replace(/^(bike) (\d{2})$/i, '$1 $2 min').replace(/\bdouble espresso\b/i, '2 espressos');
+  }
+
   /* One of the tags, with its minutes when they were said: "nap 30 min", "meditated 10 minutes". tags is every name there is. */
   var DID = { napped: 'nap', naps: 'nap', meditated: 'meditation', meditating: 'meditation', meditate: 'meditation', stretched: 'stretching', stretch: 'stretching' };
   function tag(p, tags) {
@@ -338,9 +418,9 @@
     return [{ type: 'dailyTag', fields: min ? { name: name, status: 'yes', timed: true, min: min } : { name: name, status: 'yes' }, label: name, detail: min ? min + ' min' : 'tag' }];
   }
 
-  function lift(q) { q = String(q || '').toLowerCase().trim(); var l = LIFTS.filter(function (x) { return x.re.test(q); })[0]; return l ? l.name : ''; }
+  function lift(q) { q = String(q || '').toLowerCase().trim(); var l = liftOf(q); return l ? l.name : ''; }
 
-  var api = { lift: lift, tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, panel: panel, pill: pill, doses: doses };
+  var api = { plain: plain, lift: lift, tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, panel: panel, pill: pill, doses: doses };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSaid = api;
 })(this);

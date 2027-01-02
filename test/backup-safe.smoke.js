@@ -9,13 +9,13 @@ const state = o => LS.migrate(Object.assign({ days: { '2030-03-03': { src: 'ring
 // A phone that answers: folder chosen, and what it was asked, in order.
 function phone(s, o) {
   const P = { said: [], vault: false, reply: {} };
-  const A = P.A = app(s, { native: true, clock: { now: NOW }, answer: (m, a) => {
+  const A = P.A = app(s, { native: true, clock: { now: NOW }, ring: o && o.ring, answer: (m, a) => {
     P.said.push(m); if (a.cb) P.reply[m] = a.cb;
     if (o && o.broken && m === 'getState') return A && A.state !== '{' ? undefined : { state: '{' };
     if (m === 'githubGet') return { net: true, owner: 'a', repo: 'b', branch: 'main', dir: '', hasToken: true, folder: 'Documents' };
     if (m === 'vaultStatus') return { set: P.vault };
     if (m === 'preserveState' || m === 'keepExport') return { ok: true };
-    if (/^(exportFolder|vaultOpen|githubPush)$/.test(m)) return { pending: true };
+    if (/^(exportFolder|vaultOpen|githubPush|ringSync)$/.test(m)) return { pending: true };
   } });
   P.toast = () => A.els.toast.textContent;
   P.exportPage = () => { A.tab('data'); A.click('xset', 'export'); return A.text(); };
@@ -46,6 +46,12 @@ const file = s => JSON.stringify({ lumenBackup: 1, at: '2030-03-01', state: s })
   await P.restore(file(state({ exportAuto: false, copiesPaused: { f: true, g: false } })));
   P.exportPage(); P.A.click('exauto');
   ok('the switch itself works while paused', P.A.st().exportAuto === true && !P.A.st().copiesPaused);
+
+  P = phone(state(), { ring: { paired: true, lastSync: NOW - 60e3 } });
+  await P.restore(file(state()));
+  ok('the ring is read again right after, so the days since the backup come back', P.said.includes('ringSync'), P.said);
+  P = phone(state(), { ring: { paired: false } }); await P.restore(file(state()));
+  ok('no ring, no reading', !P.said.includes('ringSync'));
 
   P = phone(state());
   await P.restore('LUMENVAULT1\n{}\nAAAA\n');

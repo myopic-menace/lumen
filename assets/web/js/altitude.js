@@ -15,6 +15,10 @@
     var mid = Math.round((awake - 1.5) * 10) / 10;
     return { mid: mid, lo: Math.round(mid - 2), hi: Math.min(99, Math.round(mid + 2)), flag: Math.round(mid - 4), altitude: !!(k > 0.5) };
   }
+  /* Under what a ring's nights are low enough to speak up about. est: the percent is worked out from the light readings,
+     which can be a few points off. Altitude not known (ft null or undefined): what would still be low at 8,000 ft, about
+     as high as most people live, because low for sea level is an ordinary night in Denver. */
+  function spo2Low(ft, est) { return spo2Range(typeof ft === 'number' ? ft : 8000).flag - (est ? 2 : 0); }
   // A night's reading against that range: 'low' (under flag), 'below' (under lo), 'ok'.
   function spo2Read(v, ft) { var r = spo2Range(ft); return v < r.flag ? 'low' : v < r.lo ? 'below' : 'ok'; }
 
@@ -43,7 +47,7 @@
   // (Wehrlin and Hallén, 2006). As a share, 0 to 0.3.
   function vo2Drop(ft) { var k = km(ft); return k > 0.3 ? Math.min(0.3, Math.round(0.063 * (k - 0.3) * 1000) / 1000) : 0; }
 
-  var api = { spo2Range: spo2Range, spo2Read: spo2Read, vo2Estimate: vo2Estimate, VO2_PLUS: PLUS, vo2Drop: vo2Drop };
+  var api = { spo2Range: spo2Range, spo2Read: spo2Read, spo2Low: spo2Low, vo2Estimate: vo2Estimate, VO2_PLUS: PLUS, vo2Drop: vo2Drop };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenAltitude = api;
 })(this);

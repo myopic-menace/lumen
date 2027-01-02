@@ -19,7 +19,7 @@
   // [key, name, short name for the wheel, what it is rated on, what a first rating needs]
   var AREAS = [
     ['sleep', 'Sleep', 'Sleep', 'How long you sleep, how steady your bedtime is and how restful the nights are, over 4 weeks', '14 nights with the ring'],
-    ['fit', 'Heart and fitness', 'Fitness', 'A fitness test from the last year against people your age and sex, and your lowest pulse asleep over 4 weeks', 'a fitness test, and your age and sex'],
+    ['fit', 'Heart and fitness', 'Fitness', 'A fitness test from the last year against people your age and sex, and your resting heart rate over 4 weeks', 'a fitness test, and your age and sex'],
     ['move', 'Daily movement', 'Moving', 'Your steps and your active minutes over 4 weeks', '14 days with steps'],
     ['str', 'Strength', 'Strength', 'Strength minutes and strength days a week, over 4 weeks', '2 weeks of logged workouts, with strength in them'],
     ['bp', 'Blood pressure', 'Pressure', 'The average of your last week of home readings, from the last 30 days', '3 days of readings from this month, top and bottom number'],
@@ -65,7 +65,7 @@
         pts: worst([pt(h, [[4, 0], [6, LOW], [7, GOOD], [7.5, 100], [9, 100], [10, 60]]), s === null ? null : pt(s, [[20, 100], [40, GOOD], [80, LOW], [120, 0]]), e === null ? null : pt(e, [[65, 0], [78, LOW], [85, GOOD], [92, 100]])]) };
     },
     fit: function (x, end) {
-      var t = x.fit(end), P = span(end, SPAN).map(function (d) { return x.pulse(d); }).filter(is), rest = P.length >= 14 ? mean(P) : null, rows = rest === null ? [] : [['Lowest pulse asleep', String(Math.round(rest))]];
+      var t = x.fit(end), P = span(end, SPAN).map(function (d) { return x.pulse(d); }).filter(is), rest = P.length >= 14 ? mean(P) : null, rows = rest === null ? [] : [['Resting heart rate', String(Math.round(rest))]];
       var p = t ? x.pct(t.sea || t.v) : null;
       if (!t) return { so: 'no test from the last year', rows: [['Fitness test', 'None yet']].concat(rows) };
       if (p === null) return { so: 'your age and sex are missing', rows: [['Fitness test', t.v.toFixed(1)]].concat(rows) };
@@ -199,12 +199,13 @@
     if (o.now) return { k: CAP[o.now.id] || (o.now.id.indexOf('bp') === 0 ? 'bp' : ''), why: 'watch' };
     if (work('check')) return { k: 'check', why: 'late' };
     if (o.rest) return { k: '', why: 'rest' };
+    if (o.front) return { k: '', why: 'road' }; // what tops the roadmap is said here too, word for word
     var body = ['sleep', 'fit', 'move', 'str'].filter(work);
     if (body.length && o.step) return { k: OWN[o.step] || body[0], why: 'road' };
     var w = REST.filter(work)[0]; if (w) return { k: w, why: 'work' };
     if (body.length) return { k: body[0], why: 'work' };
     var ask = ASK.filter(function (k) { return P[k].state === null; })[0];
-    if (t.known < 6 && ask) return { k: ask, why: 'ask' };
+    if (t.known < 6 && ask && !(o.lead && o.step)) return { k: ask, why: 'ask' };
     if (o.step) return { k: OWN[o.step] || '', why: 'road' };
     if (ask) return { k: ask, why: 'ask' };
     return { k: '', why: 'keep' };

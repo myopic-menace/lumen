@@ -44,6 +44,18 @@ Since Jan 2027, on every screen outside Log and the roadmap:
 - A switch (`toggle`) is its name and the switch. Pressing the name shows what it does. Where the explanation has to be read
   first, use `toggleSaid` (the sleep coach's safety questions).
 - What is rarely needed on a page waits under three dots in its header (`dotMenu`).
+- A page that needs one explanation has its "i" in the header (`headWhy`), never loose between cards.
+- One thing has one name everywhere: the menu line, the page it opens, its sheet and its toast. A number page is titled with
+  its subject's short name (Heart, Labs, Weight). Something for the day is "Day mode", a pinned number is "pinned".
+- Age, sex, altitude and smoking are under Settings, Goals and units, About you. The weight for ring calories is on that page
+  too, and how long a usual stays is under Settings, Food.
+- Everything setup asks can be changed on its own: sleep times under Goals and units, the morning check-in and evening
+  review under Reminders and nudges, the floor under Daily floor. The first screen offers Restore a backup.
+- Every fold ends in the same small arrow, never in the words Show or Hide. How scores work has one card per score, with
+  each part's share at the end of its line. A number has the name from its own page wherever it appears.
+- A number taken now and then opens on the shortest range with a chart, or else the one that holds its only reading.
+- Search: two or three letters match only the start of a word, and a settings page typed by its name comes first.
+- At large text a word is never cut in two; look-check.mjs reports it as CUT WORD.
 - Nothing that warns is folded: a missing permission, a ring that isn't paired, words that send someone to a doctor.
 - "Usual" and "about the same" are said by leaving the change out.
 - A score's sheet shows one thing to try, for the part that costs the most. The others are under What 100 takes.
@@ -130,6 +142,14 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
 - Typed in the plus, a saved food or a dose not taken yet is one tap on today, with Undo. An earlier day asks the time first.
 - Food on an earlier day offers the usual times of day (`llusual`); the clock beside them opens day and time.
 - Words Lumen does not know can be a tag in one tap (`llastag`). Only words that could be food are asked how big it was (`NO_FOOD`).
+- The time word on a due dose opens that one dose (`dose`): took it now, took it at its usual time, skip. Several doses at one time
+  open the list, where Skip a dose asks which.
+- A row on the Food page opens the same small sheet as a row on Log (`llfix`). The time shows when a food is there twice.
+- `LumenSaid.plain` turns everyday ways of putting it ("legs", "double espresso", "nap 1-1:30") into words the rest reads. Add a
+  new one there. A medicine typed without an amount takes the one it had last time and says so.
+- Foods said one after another without a pause ("eggs bacon toast coffee") are taken apart only when each is a whole name on its own
+  (`apart` in voice.js). A number that could not be read is never dropped in silence: the row says Check.
+- "Undo", "delete last huel" and "change my coffee" list what was logged that day (`mendRows`).
 - "Skipped magnesium" marks the dose as skipped. A lift with no sets ("bench") offers the last ones again.
 - "Water" with no amount is the amount logged most. A bare number within 5% of the last weight is a weight.
 - The symbols at the bottom are the kinds used most, always in the same order (`llFast`). Blood pressure and weight keep theirs,
@@ -185,7 +205,8 @@ compared.
 
 - On target: the week's target is met (for an average, within 2% of it).
 - On the way: a weekly total is at least 90% of what the days already over asked for. An average within 10% reads "Close".
-- Behind: short of that.
+- Behind: short of that. Cardio and strength can go on any day, so a day without them is not behind. They are once the days left,
+  today too, would each have to hold more than a quarter of the week's minutes, or strength on two days in a row.
 - No data yet: nothing recorded this week. It is never counted as a miss.
 
 Rest days ask for nothing. Under it, the last four weeks are set against the four before, and "More checks" keeps the slower
@@ -237,6 +258,10 @@ source and whether it held up.
   breathing. Drinks the evening before are mentioned and change nothing. A fast heart with a low HRV far off normal, or for two nights, only says to take it easy (`illness().easy`).
   A short night limits it (`C.short`, naps counted): 3 h stops it at 30, 4 h at 45, 5 h at 55, 6 h at 85, no limit from
   6.5 h. Before there is a normal, sleep is part of the early estimate. The words start at 80, 60, 47 and 40 (`READY`).
+- **Lives that change.** After a week of sleeping by day, two kinds of night lie over 4 hours apart and their middle is a time nobody slept, so the
+  bedtime plan goes by one kind (`rhythm` in score.js), and the Sleep score says the times moved a lot. The night the clocks change is placed by the
+  clock. Days the ring sent nothing for (`ringGone`) are missing, not idle: Movement says so, is not held against the usual, and the roadmap names it.
+  A cycle day has no phase until two full cycles are known. test/lives.test.js
 - **Movement (7 days):** aerobic minutes 40, strength 25, steps 20, hard minutes 15. Anything that works the muscles counts as strength
   (`muscle.js`): hard work in full, lighter work half, on top of its aerobic minutes. Active calories earn nothing. A walk at
   1.34 m/s or more, by distance or the ring's motion, counts as moderate whatever the heart rate (`autowalk.js` `brisk`). Minutes with heart rate count as measured; the rest of the
