@@ -400,6 +400,7 @@
   ["Chocolate milk",1,"cup",190,7.5,30.3,4.8,1.8,23.9,165,0,250,"glass=1.2 carton=1",""],
   ["Five Guys burger",1,"burger",840,39,39,55,null,null,null,1,null,"little=.64","hamburger"],
   ["Sweetgreen salad",1,"bowl",600,28,45,35,null,null,null,1,null,"","sweetgreen bowl harvest bowl"],
+  ["Hash brown patty",1,"patty",140,1.3,15.1,8.6,1.5,0.3,307,1,53,"",""],
   ["Garlic powder",1,"tsp",10,0.5,2.3,0,0.3,0.1,2,0,3,"","onion powder"],
   ["Garlic",1,"clove",4,0.2,1,0,0.1,0,1,0,3,"",""],
   ["Onion",1,"medium",44,1.2,10.3,0.1,1.9,4.7,4,0,110,"slice=.13 cup=1.45 tbsp=.09",""],
