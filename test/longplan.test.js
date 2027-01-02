@@ -6,6 +6,11 @@ let n = 0; const t = (name, f) => { try { f(); } catch (e) { e.message = name + 
 const R = random(7), one = () => person(R, LG.needed), OK = { age: 40, sex: 'm', okHard: true };
 
 /* ---------- the score ---------- */
+t('on Sunday, today’s steps lift the week but never pull it down, and a day only partly counted is left out', () => {
+  const days = {}; for (let i = 15; i <= 21; i++) days['2027-03-' + i] = { steps: 7000 };
+  const w = (sun, more) => { days['2027-03-21'].steps = sun; return F.week(Object.assign({ days, today: '2027-03-21' }, more), '2027-03-15').steps; };
+  assert.deepEqual([w(200), w(14000), w(200, { today: '2027-03-22' }), w(200, { today: '2027-03-22', short: d => d === '2027-03-21' })], [7000, 8000, 6029, 7000]);
+});
 t('its weekly arithmetic lands on the same score as the day-by-day one', () => {
   const PAT = [-1.35, .55, -.6, 1.2, .1, -.7, .8], pm = PAT.reduce((a, b) => a + b) / 7, ps = Math.sqrt(PAT.reduce((a, b) => a + (b - pm) ** 2, 0) / 6), Z = PAT.map(x => (x - pm) / ps), END = '2026-12-20', off = [];
   while (off.length < 150) {

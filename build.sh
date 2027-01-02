@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.163.0}"
-CODE="${CODE:-223}"
+VERSION="${VERSION:-0.164.0}"
+CODE="${CODE:-224}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -57,6 +57,9 @@ TZ=America/Denver node test/native.smoke.js | tail -1
 TZ=America/Denver node test/ring-onboarding.smoke.js | tail -1
 node test/logfold.smoke.js | tail -1
 node test/summary.smoke.js | tail -1
+TZ=America/Denver node test/stopped.smoke.js | tail -1
+TZ=America/Denver node test/behind.smoke.js | tail -1
+TZ=America/Denver node test/shade.smoke.js | tail -1
 node test/resume.smoke.js | tail -1
 TZ=America/Denver node test/sweep.smoke.js | tail -1
 TZ=America/Denver node test/calm.smoke.js | tail -1
@@ -96,6 +99,7 @@ node test/fitwalk.test.js | tail -1
 node test/foods.test.js | tail -1
 TZ=America/Denver node test/sources.test.js | tail -1
 node test/cycle.test.js | tail -1
+TZ=America/Denver node test/lives.test.js | tail -1
 TZ=America/Denver node test/readiness.test.js | tail -1
 node test/altitude.test.js | tail -1
 node test/sleepcoach.test.js | tail -1
@@ -140,6 +144,7 @@ TZ=America/Denver node test/ringwhy.test.js | tail -1
 TZ=America/Denver node test/ringwhy.smoke.js | tail -1
 node test/longstress.test.js | tail -1
 TZ=America/Denver node test/strapring.smoke.js | tail -1
+TZ=America/Denver node test/speed.smoke.js | tail -1
 tools/more-tests.sh
 
 echo "▸ Ring protocol tests (Java)"
@@ -158,7 +163,7 @@ mkdir -p $B/rsim
 javac -nowarn -d $B/rsim $(find test/ringsim -name '*.java') src/com/ev/lumen/RingLink.java src/com/ev/lumen/RingProto.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 # In parts, side by side: each waits in real time for its pretend ring.
 pids=()
-for part in 1-6 7-9 10-13 14-16 17 18 19 20-21 22; do java -cp $B/rsim com.ev.lumen.RingLinkSim $part > $B/rsim/$part.log 2>&1 & pids+=($!); done
+for part in 1-6 7-9 10-13 14-16 17 18 19 20-21 22 23; do java -cp $B/rsim com.ev.lumen.RingLinkSim $part > $B/rsim/$part.log 2>&1 & pids+=($!); done
 for pid in "${pids[@]}"; do wait "$pid" || { cat $B/rsim/*.log; exit 1; }; done
 grep -h "tests passed" $B/rsim/*.log
 
@@ -180,7 +185,7 @@ echo "▸ Simulated chest strap (Java: the real Live against a pretend strap and
 mkdir -p $B/ssim
 javac -nowarn -cp $JC -d $B/ssim $(find test/ringsim test/strapsim -name '*.java') src/com/ev/lumen/{RingLink,RingProto,Strap,StrapProto,Live}.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 pids=()
-for part in 1 2 3; do java -cp $B/ssim:$JC com.ev.lumen.StrapSim $part > $B/ssim/$part.log 2>/dev/null & pids+=($!); done
+for part in 1 2 3 4; do java -cp $B/ssim:$JC com.ev.lumen.StrapSim $part > $B/ssim/$part.log 2>/dev/null & pids+=($!); done
 for pid in "${pids[@]}"; do wait "$pid" || { cat $B/ssim/*.log; exit 1; }; done
 grep -h "tests passed" $B/ssim/*.log
 

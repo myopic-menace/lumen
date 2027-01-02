@@ -78,6 +78,8 @@ public final class Sim {
         public volatile int bpm = 0, mode3 = 1, tick = 0;
         /* The kind of workout it was told, and the only kind it gives a number for (0: any). */
         public volatile int kind = -1, only = 0;
+        public volatile int not = -1; // the one kind it refuses
+        public volatile long slow = 0; // how much longer each batch of its history takes
         /* A chest strap instead of a ring: its heart rate (0: off the skin), sent four times a second once asked for. */
         public volatile boolean strap = false;
         void stream(final BluetoothGatt g, final BluetoothGattCharacteristic c) {
@@ -191,7 +193,7 @@ public final class Sim {
                 }
                 else if (!in) out.add(f(0x2f, 0x2f, 1));
                 else if (ext == 0x41) { if (hates) Sim.lose(this); else if (large) largeBatch(q, out); }
-                else if (ext == 0x29) { kind = (q[4] & 0xff) | ((q[5] & 0xff) << 8); out.add(f(0x2f, 0x2a, q[3], noWorkout ? 1 : 0)); }
+                else if (ext == 0x29) { kind = (q[4] & 0xff) | ((q[5] & 0xff) << 8); out.add(f(0x2f, 0x2a, q[3], noWorkout || kind == not ? 1 : 0)); }
                 else if (ext == 0x24) { if (!frozen) tick++; out.add(f(0x2f, 0x25, q[3], mode3 == 2 ? 0 : 2, 2, 2, tick & 0xff, 0, 5, 16, 0, 29, only == 0 || only == kind ? bpm : 0, 0, 0, 0)); }
                 else if (ext == 0x20 && q[3] == 3) out.add(f(0x2f, 0x21, 3, mode3, 0, 0, 0));
                 else if (ext == 0x22) { if (q[3] == 3) mode3 = q[4]; out.add(f(0x2f, 0x23, q[3], 0)); }

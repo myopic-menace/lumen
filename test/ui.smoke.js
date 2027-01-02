@@ -58,7 +58,7 @@ click({ 'data-act': 'mpick', 'data-id': st && Object.keys(st.days).sort().slice(
 check('picking a night shows that day', /class="glass card pick"/.test(html()) && /Open day/.test(html()));
 check('back from a metric page returns to Today', ctx.window.Lumen.back() === true && /class="sk-tiles"/.test(html()));
 click({ 'data-act': 'mopen', 'data-id': 'all' });
-check('All metrics groups sleep, heart, body and activity', /All metrics/.test(html()) && /Resting heart rate/.test(html()) && /Sleep efficiency/.test(html()) && /Steps/.test(html()));
+check('The nights numbers group sleep, heart, body and activity', /Last night’s numbers|Newest numbers/.test(html()) && /Resting heart rate/.test(html()) && /Sleep efficiency/.test(html()) && /Steps/.test(html()));
 click({ 'data-act': 'mopen', 'data-id': 'tonight' });
 check('Tonight shows the ideal bedtime and a plan', /Ideal bedtime/.test(html()) && /Lights out/.test(html()) && /Last caffeine/.test(html()));
 click({ 'data-act': 'mback' });
@@ -107,7 +107,7 @@ check('90-day range shows', /data-range="90"[^>]*aria-pressed="true"|class="[^"]
 // 0.9: the monthly look-back
 click({ 'data-act': 'vback' }); click({ 'data-range': 'month' });
 var monA = (html().match(/(\w+) look-back<\/h1>/) || [])[1];
-check('Month shows a look-back against the month before', !!monA && /against/.test(html()) && /Best night: /.test(html()) && /class="row monrow"/.test(html()) && /not medical advice/.test(html()));
+check('Month shows a look-back against the month before', !!monA && /against/i.test(html()) && /Best night: /.test(html()) && /class="row monrow"/.test(html()) && /not medical advice/.test(html()));
 click({ 'data-act': 'xmon', 'data-id': '-1' });
 var monB = (html().match(/(\w+) look-back<\/h1>/) || [])[1];
 check('the arrows step back a month', !!monB && monB !== monA && /data-act="xmon" data-id="1"/.test(html()));
@@ -437,7 +437,9 @@ setImmediate(function () { setImmediate(function () {
   click({ 'data-act': 'settings' });
   check('settings is grouped and has no Data tab', /<h1[^>]*>Settings</.test(html()) && /Goals and units/.test(html()) && /Recurring tags/.test(html()));
   click({ 'data-act': 'xset', 'data-id': 'you' });
-  check('the usuals window sits under More options', /<b>More options<\/b>.*?<\/summary><div class="qb"><div class="field"><span>Usuals drop off after/.test(html()) && /US units/.test(html()));
+  check('age, sex and altitude sit under About you', /<b>About you<\/b>/.test(html()) && /US units/.test(html()) && !/Usuals drop off after/.test(html()));
+  click({ 'data-act': 'setback' }); click({ 'data-act': 'xset', 'data-id': 'food' });
+  check('the usuals window sits with the food settings', /<b>Usuals drop off after<\/b>/.test(html()));
   click({ 'data-act': 'xquickdays', 'data-id': '60' });
   check('the one-tap window can be changed', JSON.parse(store['lumen.state']).quickDays === 60);
   click({ 'data-act': 'setback' });

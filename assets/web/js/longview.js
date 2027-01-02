@@ -55,7 +55,7 @@
   }
   function sizeName(k, v) { return k === 'regular' ? 'within ' + Math.round(v) + ' minutes' : k === 'longer' ? hm(v) + ' a night' : k === 'steps' ? num(v) + ' a day' : Math.round(v) + ' minutes a week'; }
   // Why this week's size is what it is, in one plain line, from what last week really was.
-  var REASON = { small: 'It was a week of small days', sore: 'You were sore', sleep: 'Sleep was short', busy: 'The week got busy', ill: 'You were unwell for part of it' };
+  var REASON = { small: 'It was a week of small days', sore: 'You were sore', sleep: 'Sleep was short', busy: 'The week got busy', off: 'The ring was off for most of the last one', ill: 'You were unwell for part of it' };
   function did(k, v) { return k === 'regular' ? 'within ' + Math.round(v) + ' minutes' : k === 'longer' ? hm(v) : k === 'steps' ? num(v) + ' steps a day' : Math.round(v) + ' minutes'; }
   function goal(k, v) { return k === 'regular' || k === 'longer' ? did(k, v) : k === 'steps' ? num(v) : String(Math.round(v)); }
   function size(s) {
@@ -126,7 +126,7 @@
     var L = m.look; if (!L) return '';
     var got = function (g) { return L.steps.filter(function (s) { return s.got === g; }).length; }, all = got('all'), near = got('close'), n = L.steps.length, off = L.sick || L.away, nw = L.added.map(function (k) { return lc(NAMES[k]); });
     var sum = L.steps.reduce(function (t, s) { return t + (s.c || 0); }, 0);
-    var head = off ? (L.sick ? 'You were unwell' : 'You were away') + ', so nothing counts as missed.' : all === n ? (n === 1 ? 'Your step was met.' : 'Every step was met.') : all + near === n ? 'Close on everything, and close counts.' : all + near ? all + near + ' of ' + n + ' steps met or close.' : L.part ? 'A first part week, so nothing counts as missed.' : sum >= 0.7 * n ? 'Most of the way there, and it all counts.' : 'A hard week to fit things in. The plan moves with you.';
+    var head = off ? (L.sick ? 'You were unwell' : 'You were away') + ', so nothing counts as missed.' : all === n ? (n === 1 ? 'Your step was met.' : 'Every step was met.') : all + near === n ? 'Close on everything, and close counts.' : all + near ? all + near + ' of ' + n + ' steps met or close.' : L.part ? 'A first part week, so nothing counts as missed.' : sum >= 0.7 * n ? 'Most of the way there, and it all counts.' : L.off ? 'The ring was off most of the week, so some of it may be missing.' : L.active ? 'You moved plenty. This is what was left.' : 'A hard week to fit things in. The plan moves with you.';
     return '<div class="glass card lr-look">' + (bare ? '' : '<span class="kicker">' + (m.sunday ? 'Sunday look-back' : 'Last week') + '</span>') + '<p>' + head + (L.change ? ' Your score went ' + (L.change > 0 ? 'up ' : 'down ') + Math.abs(L.change) + '.' : '') + '</p><ul>' + L.steps.map(function (s) {
       var c = s.c === null ? 0 : Math.max(0, Math.min(1, s.c)), nx = s.next ? NEXT[s.next.state] : 'makes room for something else';
       return '<li><b>' + NAMES[s.k] + '</b><span>' + (s.did === null || s.did === undefined ? 'No readings' : cap(did(s.k, s.did)) + (s.k === 'regular' ? ', goal ' + Math.round(s.ask) : ' of ' + goal(s.k, s.ask))) + '</span><i class="lr-bar"><u style="width:' + (c * 100).toFixed(1) + '%"></u></i><small>' + (nx ? (m.sunday ? 'From tomorrow it ' : 'This week it ') + nx + (s.next && REASON[s.next.why] ? ', because ' + lc(REASON[s.next.why]).replace('it was a week of small days', 'you had several small days') : '') + '.' : '') + '</small></li>';
@@ -144,7 +144,7 @@
       return row(x[0], '', x[1], x[2], em(x[3]));
     }).join(''));
   }
-  function bloodSay(m) { var l = m.labs.rows, d = l.filter(function (r) { return r.state === 'doctor'; }).length, w = l.filter(function (r) { return r.state === 'watch'; }).length; return d ? d + ' for your doctor' : w ? w + ' to work on' : l.length ? 'All where you want' : 'Add results'; }
+  function bloodSay(m) { var l = m.labs.rows.filter(function (r, i, a) { return !/^Diastolic/.test(r.name) || !a.some(function (x) { return /^Systolic/.test(x.name) && (x.state === r.state || /doctor|watch/.test(x.state)); }); }), d = l.filter(function (r) { return r.state === 'doctor'; }).length, w = l.filter(function (r) { return r.state === 'watch'; }).length; return d ? d + ' for your doctor' : w ? w + ' to work on' : l.length ? 'All where you want' : 'Add results'; }
   function labSay(r, m) {
     var mine = m.plan.steps.filter(function (s) { return r.helps.indexOf(s.k) >= 0; }).map(function (s) { return lc(NAMES[s.k]); }), w = r.was;
     var mv = { better: 'A real drop from ' + w + '. ', worse: 'A real rise from ' + w + '. ', up: 'Up from ' + w + '. ', down: 'Down from ' + w + '. ', same: r.was === r.value ? 'Same as last time. ' : 'Was ' + w + ', too close to call. ' }[r.moved] || '';
@@ -186,7 +186,7 @@
       (s.length || t.length ? '<h2 class="lr-sec">This week</h2>' + card(s.map(function (x) { var g = goalOf(m, x); return row('mroadstep', x.k, g ? esc(g.words) : NAMES[x.k], (g ? NAMES[x.k] + ', ' + lc(progress(x, m)) : progress(x, m)), ic('chev'), x.paused ? undefined : part(x, m)); }).concat(t).join('')) : '') +
       once(m) + '<div class="lr-folds">' + (m.look ? fold(m, 'look', m.sunday ? 'Sunday look-back' : 'Last week', '', function () { return look(m, true); }) : '') +
       (m.tryout ? fold(m, 'try', 'Experiment', { offer: 'An idea to try', back: 'A result', wait: 'Finding out', run: 'Day ' + (m.tryout.r || {}).day, end: 'A result' }[m.tryout.kind] || 'A result', function () { return tryCard(m.tryout); }) : '') +
-      fold(m, 'fit', 'Fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : '', function () { return check(m); }) + fold(m, 'blood', 'Blood work', bloodSay(m), function () { return blood(m); }) +
+      fold(m, 'fit', 'Fitness check', m.nextCheck ? (m.nextCheck <= m.today ? 'Due now' : 'Next ' + when(m.nextCheck, { month: 'short' })) : '', function () { return check(m); }) + fold(m, 'blood', m.labs.rows.length && m.labs.rows.every(function (r) { return / BP$/.test(r.name); }) ? 'Blood pressure' : 'Blood work', bloodSay(m), function () { return blood(m); }) +
       fold(m, 'later', 'What comes next', '', function () { return later(m); }) + fold(m, 'parts', 'Your score, part by part', '', function () { return '<div class="glass card">' + m.parts + '</div>'; }) + '</div>';
   }
 
@@ -254,7 +254,7 @@
       (m.sample ? '' : sleep ? '<button class="btn" data-act="mopen" data-id="tonight">See tonight’s plan</button>' : '') +
       (LD.FIELD[k] && !s.paused && !m.sample ? '<button class="btn" data-act="mroadgo" data-id="' + k + '">Start a session</button>' : '') + '</div><div class="glass card ql">' +
       other.map(function (w) { var n = w.name.split(':')[0].replace(/^(?:More|A little more|A) /, ''); return qr('mroadway', g.area + ':' + w.k, cap(n) + ' instead'); }).join('') +
-      qf('why', 'Why this one', note(WHY[k] + (w ? ' Kept up for 3 months, it should add ' + lc(w) + '.' : '') + (g ? ' The goal: ' + esc(g.words) + '.' : '') + (s.lab ? ' Your blood work leans this way too.' : '') + ' <a href="' + src[1] + '" target="_blank" rel="noopener">' + src[0] + '</a>')) +
+      qf('why', 'Why this one', note(WHY[k] + (w ? ' Kept up for 3 months, it should add ' + lc(w) + '.' : '') + (g ? ' The goal: ' + esc(g.words) + '.' : '') + (s.lab ? ' Your ' + (s.lab === true ? 'blood work' : s.lab) + (/ and /.test(s.lab) ? ' lean' : ' leans') + ' this way too.' : '') + ' <a href="' + src[1] + '" target="_blank" rel="noopener">' + src[0] + '</a>')) +
       qf('rough', 'On a rough day', note(SMALL[k] + ' It still counts.') + (!LD.FIELD[k] ? '' : note(k === 'hard' ? 'On a Push day, do the hard session at the size you have earned.' : 'On a Push day, the session grows by up to half.'))) +
       qf('more', 'More', note(HOW[k]) + note(ask(s, m) + '. ' + size(s) + (sleep ? ' Each night counts on the day you wake up.' : '')) +
         '<i class="lr-bar"><u style="width:' + (at * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>Now ' + goal(k, s.goal) + (LD.FIELD[k] ? ' minutes' : '') + '</span><span>Top: ' + sizeName(k, end) + '</span></div>' + (done ? '' : '<p class="lr-p">If most weeks go well, about <b>' + sizeName(k, mon) + '</b> by ' + when(add(m.today, 28)) + '.</p>') +

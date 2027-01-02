@@ -92,7 +92,7 @@ flush(function () {
     flush(function () {
       check('folder export sends one file with everything', nat.exported && nat.exported.length === 1 && nat.exported[0].name === 'lumen-data.json' && /2026-12-11/.test(nat.exported[0].text) && /Saved to Documents\/Lumen$/.test(toast()));
       click({ 'data-act': 'xset', 'data-id': 'export' });
-      check('folder name shown afterwards', /Saves to Documents\/Lumen/.test(html()));
+      check('folder name shown afterwards', /lumen-data\.json, in Documents\/Lumen/.test(html()));
       // GitHub: push refused while internet is off
       click({ 'data-act': 'ghpush' });
       check('no push button while off', !/Push to GitHub now/.test(html()));

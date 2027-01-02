@@ -39,12 +39,12 @@
 
   /* x: { k: easy | hard | strength | steps, gym, day: the pick from longday.js, readiness, slept (hours or null), low, care, mode,
           lifted: day of the last lifting before today, today, sore: ['legs', 'back'], hardYesterday, week, steps: { have, ask },
-          early: Readiness is only a first estimate, usual, now, end: the last minute that leaves sleep alone, worth, lab }
+          early: Readiness is only a first estimate, life: true in a smaller week (ill, away, back), whose reason stands on the step itself, usual, now, end: the last minute that leaves sleep alone, worth, lab }
      Returns [[title, sentence]], the strongest reason first. */
   function reasons(x) {
     var out = [], small = x.day && x.day.kind === 'small', o = x.day || {};
     var got = [x.readiness === null || x.readiness === undefined ? '' : 'Readiness ' + Math.round(x.readiness) + (x.early ? ' (an estimate)' : ''), x.slept ? hm(x.slept) + ' asleep' : ''].filter(Boolean).join(', ');
-    out.push(['Your body', x.care ? x.care : x.low ? x.low + ' That is why this is the small version.' : (got ? got + '. ' + bodySay(x) : 'No reading from last night, so nothing was made bigger or smaller for it.') +
+    out.push(['Your body', x.care ? x.care : x.low ? x.low + ' That is why this is the small version.' : (got ? (got + '. ' + bodySay(x)).trim() : 'No reading from last night, so nothing was made bigger or smaller for it.') +
       (o.kind === 'push' ? ' You picked Push, so it is ' + (o.extra ? o.extra + ' minutes longer than usual.' : 'more than usual.') : small && o.why === 'mvd' ? ' You picked a minimum viable day, so it is short.' : '')]);
     if (x.k === 'strength') {
       var n = x.lifted ? gap(x.lifted, x.today) : null;
@@ -53,9 +53,9 @@
     else if (x.hardYesterday && x.k === 'easy') out.push(['Your muscles', 'Yesterday was hard, so today is easy.']);
     else if ((x.sore || []).length) out.push(['Your muscles', 'You logged ' + (x.sore.length > 1 ? 'sore legs and back' : x.sore[0] === 'legs' ? 'sore legs' : 'a sore back') + '. Stop if it gets worse.']);
     if (x.k === 'steps' && x.steps) out.push(['Your day', num(x.steps.have) + ' of ' + num(x.steps.ask) + ' steps so far.']);
-    else if (x.week && x.week.ask > 0) out.push(['Your week', week(x.week) + '.' + (x.week.done >= x.week.ask ? (x.gym ? ' This one comes from your gym plan, not from the goal, so skipping it costs the week nothing.' : ' More still helps, and skipping it costs the week nothing.') : o.reach ? ' It can still come to about ' + o.reach + '.' : '')]);
+    else if (x.week && x.week.ask > 0 && !x.life) out.push(['Your week', week(x.week) + '.' + (x.week.done >= x.week.ask ? (x.gym ? ' This one comes from your gym plan, not from the goal, so skipping it costs the week nothing.' : ' More still helps, and skipping it costs the week nothing.') : o.reach ? ' It can still come to about ' + o.reach + '.' : '')]);
     var u = x.usual; if (x.now < x.end) out.push(['The time', (u && u.mid <= x.end && x.now <= u.mid ? 'On ' + (wd(x.today) % 6 === 0 ? 'weekends' : 'workdays') + ' you usually start around ' + clock(u.mid) + '. ' : '') + 'Before ' + clock(x.end) + ' it leaves your sleep alone.']);
-    if (x.worth) out.push(['What it adds', x.worth + ' to your Longevity score if you keep it up for 3 months.' + (x.lab ? ' Your blood work leans this way too.' : '')]);
+    if (x.worth) out.push(['What it adds', x.worth + ' to your Longevity score if you keep it up for 3 months.' + (x.lab ? ' Your ' + (x.lab === true ? 'blood work' : x.lab) + (/ and /.test(x.lab) ? ' lean' : ' leans') + ' this way too.' : '')]);
     return out;
   }
   // Never "nothing says to hold back" beside a Readiness that says otherwise. flag: Readiness's own first note, when it has one.
@@ -64,7 +64,7 @@
     if (/take it easier/.test(x.flag) && r >= 70) return x.flag;
     if (known && r < 70 || x.flag) return (x.flag ? x.flag.replace(/\.?$/, '. ') : 'Lower than a good day. ') + (x.k === 'strength' ? 'Not low enough to skip it, so stop each set with a few reps left.' : x.k === 'hard' ? 'Swap it for an easy session if the first round feels heavy.' : 'Easy movement still fits, so keep the pace gentle.');
     if (known && x.early) return 'Lumen doesn’t know your normal yet, so go by how you feel.';
-    return !known ? 'Readiness has no reading yet.' : 'Nothing in it says to hold back.';
+    return !known ? 'Readiness has no reading yet.' : x.life ? '' : 'Nothing in it says to hold back.';
   }
   var api = { usual: usual, cue: cue, week: week, reasons: reasons, clock: clock };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenWhyNow = api;

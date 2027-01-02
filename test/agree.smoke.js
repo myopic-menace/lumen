@@ -43,7 +43,7 @@ const mins = t => { const m = /(?:(\d+)h )?(\d+) ?m/.exec(t); return m ? +(m[1] 
   check(day + ' the Sleep page shows the average of the week', hero && mins(hero[1]) === over('sleep', day, 7), hero && hero[0]);
   open(['mopen', 'whole']); const petal = /aria-label="Sleep: ([^"]+)"/.exec(A.html());
   check(day + ' the ring on the first page and the wheel agree on sleep', ring && petal && ring[1] === petal[1].toLowerCase(), (ring && ring[1]) + ' / ' + (petal && petal[1]));
-  const wk = open(['vusual']), w = /You slept (.*?) (?:less|more) than usual (\d+h \d\dm) a night usual (\d+h \d\dm)/.exec(wk), base = (k, i) => i ? over(k, SC.addDays(day, -7), 28) : over(k, day, 7);
+  const wk = open(['vusual']), w = /You slept (.*?) (?:less|more) than usual (\d+h \d\dm) a night .*?Your usual, (\d+h \d\dm)/.exec(wk), base = (k, i) => i ? over(k, SC.addDays(day, -7), 28) : over(k, day, 7);
   if (/Your sleep is about the same as usual/.test(wk)) check(day + ' this week: names what it compares', wk.includes('7 days vs the 4 weeks before') && Math.abs(base('sleep', 0) - base('sleep', 1)) < 30, wk.slice(0, 900));
   else say('this week', wk, '7 days vs the 4 weeks before', w && mins(w[2]), w && mins(w[3]), w && mins(w[1]), i => base('sleep', i));
   const h = /HRV (\d+) ms, (\d+) ms (?:lower|higher)/.exec(wk);

@@ -7,7 +7,8 @@
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function dayOf(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function hmOf(ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-  function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  // score.js steps a plain date with arithmetic, to the same answer; on its own, through Date.
+  function addDays(day, n) { if (root.LumenScore) return root.LumenScore.addDays(day, n); var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function known(v) { return v !== null && v !== undefined && isFinite(v); }
 
   /* ---------- Today ---------- */

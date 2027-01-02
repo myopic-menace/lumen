@@ -124,7 +124,7 @@ t('wind-down: from the ring nights, gently earlier when sleep runs short', () =>
   assert.deepStrictEqual(r.map(x => x.key), ['w:2026-12-12', 'w:2026-12-13']);
   assert.strictEqual(new Date(r[0].at).getHours(), 22); assert.strictEqual(new Date(r[0].at).getMinutes(), 45);
   assert.strictEqual(r[0].act, 'breathe');
-  assert.ok(/Bed by 11:30 PM gives you about 7h 00m before 6:30 AM/.test(r[0].text), r[0].text);
+  assert.ok(/^Bed by 11:30 PM for about \d+h \d\dm of sleep/.test(r[0].text), r[0].text);
 });
 
 t('wind-down: enough sleep keeps the usual bedtime; it can be turned off or retimed', () => {

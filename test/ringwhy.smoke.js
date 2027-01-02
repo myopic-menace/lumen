@@ -131,6 +131,13 @@ function html() { return els.view.innerHTML; }
   check('a sync cut off partway carries on when Lumen is opened again', syncs() === was + 3);
   await answer(); await settle();
 
+  // 7b. Cut short by a workout: nothing went wrong, and the rest is read at the next chance.
+  at += 40 * 60000; was = syncs(); nat.fail = true; nat.failMsg = 'Your workout comes first. Lumen reads the rest of the ring after it.';
+  ctx.Lumen.resume(); await answer(); tab('today');
+  check('a read cut short by a workout is not a failure', syncs() === was + 1 && !/comes first|stale[^>]*>[^<]*ring/.test(html()));
+  nat.fail = false; ctx.Lumen.resume(); check('and it carries on afterwards', syncs() === was + 2);
+  await answer(); await settle();
+
   // 8. Lumen opened while it is already reading the ring in the background: the page waits for it and takes in what came.
   at += 40 * 60000; was = syncs(); nat.busy = true;
   ctx.Lumen.resume(); turn(3000); turn(3000); await settle();

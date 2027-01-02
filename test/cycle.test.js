@@ -25,7 +25,7 @@ t('with no periods there is nothing to say', () => {
 t('one period: the cycle day and phase, but no estimate of the next yet', () => {
   const log = []; period(log, '2026-12-01', 5);
   const st = CY.status(log, '2026-12-14');
-  assert.strictEqual(st.day, 14); assert.strictEqual(st.enough, false); assert.strictEqual(st.phase, 'fertile');
+  assert.strictEqual(st.day, 14); assert.strictEqual(st.enough, false); assert.strictEqual(st.phase, 'between', 'no phase out of a borrowed 28 days');
 });
 
 t('regular cycles give the usual length, the phase and the next window', () => {

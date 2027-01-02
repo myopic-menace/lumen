@@ -25,7 +25,7 @@
     else if (/paused Bluetooth scanning/.test(m)) o = sync('wait', 'Android paused the search', 'Too many tries in a row. Wait a minute, then sync again.');
     else if (/scan for the ring|start a connection/.test(m)) o = sync('radio', 'Bluetooth isn\'t responding', 'Turn Bluetooth off and on again, then sync.');
     else if (/start pairing|pairing wasn't completed/.test(m)) o = sync('pair', 'Your phone needs to pair again', 'Sync again, and tap Pair when your phone asks.');
-    else if (/is in factory reset/.test(m)) o = sync('key', 'Your ring was reset', 'Forget it under More options in Ring settings, then pair it again.');
+    else if (/is in factory reset/.test(m)) o = sync('key', 'Your ring was reset', 'Forget it under More in Ring settings, then pair it again.');
     else if (/belongs to another app/.test(m)) o = sync('key', 'Your ring is set up with another app', 'Factory reset it, then pair it with Lumen again.');
     else if (/did not accept Lumen's key/.test(m)) o = sync('key', 'Your ring didn\'t accept Lumen\'s key', 'Sync again. If it keeps happening, the ring may have been set up with another app.');
     else if (/ring is (already )?busy/.test(m)) o = sync('busy', 'Your ring is busy', 'Lumen is already reading it. Try again in a moment.');

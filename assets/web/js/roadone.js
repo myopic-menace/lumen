@@ -120,7 +120,7 @@
     var G = m.goals || [], o = day(m), g = G.filter(function (x) { return x.step === o.k; })[0] || G[0], s = lead(m), r = '';
     if (g) {
       var has = typeof g.now === 'number' && typeof g.from === 'number' && g.to !== g.from, f = has ? Math.max(0.03, Math.min(1, (g.now - g.from) / (g.to - g.from))) : null, k = g.step;
-      r = piece(k, esc(g.words), g.state === 'reached' ? 'Reached' : has ? 'now ' + esc(unit(g, g.now)) : '', f);
+      r = piece(k, esc(g.words), g.state === 'reached' ? 'Reached' : has && g.now !== g.from ? 'now ' + esc(unit(g, g.now)) : '', f);
     } else if (s) r = piece(s.k, LV.NAMES[s.k], LV.progress(s, m), LV.part(s, m));
     if (!m.r) return r;
     return '<div class="glass card ro-goal">' + r + '<div class="ro-wk" role="img" aria-label="' + esc(say(dots(m), m)) + '">' + row(m) + '</div></div>';

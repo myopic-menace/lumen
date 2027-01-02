@@ -67,7 +67,7 @@
       if (short && t.k === 'hard') rank = 0;
       // Nobody is asked for intervals before the strength that protects joints and balance has begun.
       if (t.k === 'hard' && !(n.str >= 15) && !(who.strong >= 0.5)) rank *= 0.5;
-      if (x.lean && x.lean[t.k]) { rank *= x.lean[t.k]; o.lab = true; }
+      if (x.lean && x.lean[t.k]) { rank *= x.lean[t.k]; o.lab = (x.by || {})[t.k] || 'blood work'; }
       if (x.rest && x.rest[t.k] && !o.kept) { o.rest = true; o.wait = true; }
       rank *= 1 + 0.15 * (t.gain || 0) / best;
       if (o.kept) rank *= x.hold ? 100 : STAY; else if (x.hold) o.wait = true;

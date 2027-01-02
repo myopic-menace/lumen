@@ -29,6 +29,15 @@ const hear = s => { const r = V.parse(s, shelf(), now2); return r.items.map(i =>
   ['bad sinus headache', [['symptom', 'Headache', 'symptom, strong', '']]], ['left shoulder hurts', [['symptom', 'Left shoulder pain', 'symptom', '']]], ['stressed out at work', [['mood', 'Check-in', 'stress 4 of 5', '']]],
   ['eye exam', []], ['eye mask', []], ['movie', []], ['got a shot', []], ['cut my finger', []], ['forgot my meds', []], ['missed dinner', []]
 ].forEach(x => assert.deepStrictEqual(hear(x[0]), x[1], x[0]));
+// Said one after another without a pause, everything is there. A dish of its own stays one.
+[['one huel one banana', 'Huel Black,Banana'], ['huel coffee', 'Huel Black,Caffeine'], ['eggs bacon toast coffee', 'Egg, large,Bacon,Toast, plain,Caffeine'], ['burger fries coke', 'Hamburger, large with toppings,French fries,Coke'], ['2 eggs 3 bacon', 'Egg, large,Bacon'], ['woke up with a headache took 2 advil', 'Headache,Advil'], ['20 squats 20 pushups 20 situps', 'Bodyweight squat,Push-up,Sit-up'],
+  ['peanut butter toast', 'Toast with peanut butter'], ['coffee ice cream', 'Coffee ice cream'], ['milk tea', 'Milk tea'], ['chicken pasta', 'Pasta with chicken Alfredo'], ['turkey bacon avocado sandwich', 'Turkey bacon avocado sandwich'], ['put down 500 calories for dinner', 'Dinner']
+].forEach(x => assert.strictEqual(hear(x[0]).map(i => i[1]).join(), x[1], x[0]));
+{ const b = V.parse('bench 135 for 10 155 for 8 175 for 5', shelf(), now2).items[0].fields.sets; assert.deepStrictEqual(b.map(x => [x.reps, Math.round(x.kg * 2.20462)]), [[10, 135], [8, 155], [5, 175]]); }
+// Exercise, numbers and clock times said the other way round.
+[['coffee around 8ish', 'Caffeine|95 mg, coffee (typical)|12-09T08:00'], ['huel half past nine', 'Huel Black|1 bottle · 400 kcal|12-09T09:30'], ['bp 120 80 60', 'Blood pressure|120 over 80|;Pulse at rest (manual)|60 bpm|'], ['181.4 lbs 18% body fat', 'Weight|181.4 lbs, body fat 18%|'], ['5k in 27:45', 'Cardio|Run, 28 min, 5 km|'], ['rowed 2000 meters in 8 min', 'Cardio|Row, 8 min, 2 km|'],
+  ['bench 185x5x3', 'Bench press|3 × 5 at 185 lb|'], ['bench 185 lbs 5 reps 3 sets', 'Bench press|3 × 5 at 185 lb|'], ['50 push ups in sets of 10', 'Push-up|5 × 10|'], ['sprints', 'HIIT|how long?|'], ['finished my 40 oz bottle', 'Water|40 oz|'], ['bench 225 185 135', '']
+].forEach(x => assert.strictEqual(hear(x[0]).map(i => i.slice(1).join('|')).join(';'), x[1], x[0]));
 assert.ok(!/Salmon/.test(JSON.stringify(hear('chicken rice broccoli')))); assert.ok(/Salmon/.test(JSON.stringify(hear('salmon and broccoli'))));
 ['shot of vodka', 'movie theater popcorn', 'crab legs', 'donut holes'].forEach(x => assert.strictEqual(hear(x)[0][0], 'food', x));
 console.log('saidmore: ok');

@@ -269,7 +269,7 @@
     if (rec.respSource === 'export') { delete rec.resp; delete rec.respSource; }
   }
   // respSource goes with resp: left behind, it would label a breathing rate that Health Connect fills in later as the ring's.
-  function stripSleep(rec) { DUR.concat(['wakes','hyp','stageEst','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp', 'respSource', 'respHow']).forEach(function (k) { delete rec[k]; }); }
+  function stripSleep(rec) { DUR.concat(['wakes','hyp','stageEst','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','nightFew','hrvSource','hrSource','hrvCount','hrCount','unclassified','sleepEstimated','efficiency', 'bedStart', 'bedEnd', 'hrv', 'hrAvg', 'hrLow', 'resp', 'respSource', 'respHow']).forEach(function (k) { delete rec[k]; }); }
 
   var TOTALS = ['steps', 'activeCal', 'totalCal'];
   function ingestJSON(days, data, name, opts) {

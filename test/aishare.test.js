@@ -47,7 +47,7 @@ var out = AI.build(ctx(S)), T = out.text;
   check(x[0] + ' is described with the shares it really has', (said.match(/\d+(?=%)/g) || []).sort().join() === on && parts.filter(function (p) { return p.off; }).every(function (p) { return said.indexOf('up to ' + p.w + ' each') > 0; }), said + ' ' + on);
 });
 Object.keys(LS.TYPES).filter(function (k) { return k !== 'habit' && k !== 'todo'; }).forEach(function (k) {
-  var label = { dailyTag: 'Tags, happened: Late meal', supplement: 'Supplements and meds: Example tablet 1 tablet; Example capsule 2 capsules' }[k] || LS.TYPES[k].label;
+  var label = { dailyTag: 'Tags, happened: Ate late', supplement: 'Supplements and meds: Example tablet 1 tablet; Example capsule 2 capsules' }[k] || LS.TYPES[k].label;
   check('a logged ' + k + ' is in the file', T.indexOf('- 12:00 ' + label) >= 0 || T.indexOf(' ' + label) >= 0, T.slice(T.indexOf('## Everything logged'), T.indexOf('## Everything logged') + 2500));
 });
 check('sections in order, the overview before the detail', ['Read this first', 'What the numbers mean', 'Overview', 'Medications and supplements', 'Plans', 'What was summarized', 'Every day', 'Heart rate', 'Everything logged'].map(function (t) { return T.indexOf('\n## ' + t); }).every(function (v, j, a) { return v > 0 && (!j || v > a[j - 1]); }));

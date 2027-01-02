@@ -291,8 +291,8 @@
     // nights back out, so the day shows no night instead of a wrong one; the ring's next sync fills it in if it can.
     if (S.days && typeof S.days === 'object') Object.keys(S.days).forEach(function (d) {
       var r = S.days[d];
-      if (r && r.src === 'ring' && r.sleepSource === 'ring' && r.stagesMissing && r.timeInBed > 0 && r.timeInBed < 3 * 3600)
-        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','tempDev','tempDevSource','sleepSource'].forEach(function (k) { delete r[k]; });
+      if (r && r.src === 'ring' && r.sleepSource === 'ring' && r.stagesMissing && !r.nightFew && r.timeInBed > 0 && r.timeInBed < 3 * 3600)
+        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','ringDips','resp','respSource','respHow','tempC','tempHow','tempDev','tempDevSource','sleepSource'].forEach(function (k) { delete r[k]; });
     });
     // 0.151.1: a saved food without a unit could be logged, and saved again, with the word "undefined" as its unit.
     S.log.concat(S.items.food).forEach(function (e) { if (e && e.unit === 'undefined') { if (e.type === 'food') e.unit = 'serving'; else delete e.unit; } });
@@ -347,14 +347,15 @@
   function touch() { rev++; }
   function index(S) {
     if (IX && IX.log === S.log && IX.n === S.log.length && IX.rev === rev) return IX;
-    var byDay = {};
+    var byDay = {}, kinds = Object.create(null);
     for (var i = 0; i < S.log.length; i++) {
       var e = S.log[i];
       if (!e || e.del) continue;
       (byDay[e.day] || (byDay[e.day] = [])).push(e);
+      (kinds[e.type] || (kinds[e.type] = [])).push(e);
     }
     Object.keys(byDay).forEach(function (d) { byDay[d].sort(byTime); });
-    IX = { log: S.log, n: S.log.length, rev: rev, byDay: byDay };
+    IX = { log: S.log, n: S.log.length, rev: rev, byDay: byDay, kinds: kinds };
     return IX;
   }
 
@@ -612,7 +613,8 @@
 
   function live(list) { return list.filter(function (e) { return !e.del; }); }
   function byTime(a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }
-  function tagName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); }
+  // The evening review said "Late meal" and the Log "Ate late" for the same thing, so its days were counted apart.
+  function tagName(v) { var n = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); return n.toLowerCase() === 'late meal' ? 'Ate late' : n; }
   /* A dose in words: "2 capsules", "1 tablet", "2,000 IU". Counted units agree with the number, whichever form was
      saved (the form offers "capsule", an imported list says "capsules"); measures like mg never change. */
   var COUNTED = { capsule: 'capsules', tablet: 'tablets', softgel: 'softgels', gummy: 'gummies', scoop: 'scoops', drop: 'drops', spray: 'sprays', puff: 'puffs', patch: 'patches', pill: 'pills', serving: 'servings', packet: 'packets', lozenge: 'lozenges' };
@@ -838,7 +840,7 @@
      The caller gets its own copy, as before. */
   function ofType(S, type) {
     var ix = index(S), T = ix.byType || (ix.byType = {}), l = T[type];
-    if (!l) { l = []; for (var i = 0; i < S.log.length; i++) { var e = S.log[i]; if (e && !e.del && e.type === type) l.push(e); } T[type] = l.sort(byTime); }
+    if (!l) l = T[type] = (ix.kinds[type] || []).slice().sort(byTime);
     return l.slice();
   }
   function days(S) {

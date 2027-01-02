@@ -41,7 +41,8 @@
   function val(f, b, x) { return typeof f === 'function' ? f(b, x) : f; }
   function rnd(m, v) { var r = m.round || (m.dec ? 0.1 : 1); return Math.round(v / r) * r; }
   function daysBetween(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
-  function addDays(d, k) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); }
+  // score.js steps a plain date with arithmetic, to the same answer; on its own, through Date.
+  function addDays(d, k) { if (root.LumenScore) return root.LumenScore.addDays(d, k); var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); }
 
   // rm: { start, base: { k: value } }; now: { k: value } (recent averages); x: { today, need, weightKg, labs: { name: { value, day } } }.
   // Align weekdays and omit a pair whenever either reading is missing.
