@@ -102,7 +102,7 @@
   // Never food, whatever number follows: supplements, medicines and lifts have pages of their own in Log.
   // Said of a day, and close to the name of a food only by its letters: an eye exam is no ribeye, a movie no popcorn.
   var PLACE = /^(?:(?:went to|saw|watched|had|got|did|wore|used|cut|broke|hurt|burned|a|an|the|my) )*(?:eye (?:mask|exam|doctor|appointment|test)s?|sleep mask|(?:flu |covid |booster |allergy |b ?12 )?(?:shots?|vaccines?|boosters?)(?! of)|finger|thumb|toe|movies?|theater|concert|show|church|class|meeting)$/;
-  var NOTFOOD = /\b(?:(?:multi ?)?vitamins?(?! ?water)|multivitamins?|magnesium|zinc|melatonin|ashwagandha|creatine|biotin|probiotics?|omega ?3|fish oil|turmeric (?:pill|capsule)|b-? ?12|folate|folic acid|potassium|calcium|electrolytes|glucosamine|coq10|l-?theanine|ibuprofen|advil|motrin|tylenol|acetaminophen|aspirin|aleve|naproxen|benadryl|zyrtec|claritin|allegra|metformin|(?:bench|leg|chest|shoulder|overhead) ?press(?:es|ed)?|bench(?:ed)?|squats?|squatted|dead ?lifts?|push ?-?ups?|pull ?-?ups?|chin ?-?ups?|sit ?-?ups?|crunches|lunges|planks?|burpees|kettlebells?|(?:bicep|hammer|leg) curls?|steps)\b|^(?:iron(?: (?:pills?|tablets?|supplements?|\d+.*))?$|d3\b|vit [a-e]\d?\b)/;
+  var NOTFOOD = /\b(?:(?:multi ?)?vitamins?(?! ?water)|multivitamins?|magnesium|zinc|melatonin|ashwagandha|creatine|biotin|probiotics?|omega ?3|fish oil|turmeric (?:pill|capsule)|b-? ?12|folate|folic acid|potassium|calcium|electrolytes|glucosamine|coq10|l-?theanine|ibuprofen|advil|motrin|tylenol|acetaminophen|aspirin|aleve|naproxen|benadryl|zyrtec|claritin|allegra|metformin|amoxicillin|azithromycin|prednisone|flonase|nasacort|omeprazole|famotidine|loratadine|cetirizine|diphenhydramine|pseudoephedrine|guaifenesin|unisom|emergen ?-?c|(?:bench|leg|chest|shoulder|overhead) ?press(?:es|ed)?|bench(?:ed)?|squats?|squatted|dead ?lifts?|push ?-?ups?|pull ?-?ups?|chin ?-?ups?|sit ?-?ups?|crunches|lunges|planks?|burpees|kettlebells?|(?:bicep|hammer|leg) curls?|steps)\b|^(?:iron(?: (?:pills?|tablets?|supplements?|\d+.*))?$|d3\b|vit [a-e]\d?\b)/;
   // No caffeine to speak of: decaf and herbal teas are logged as what they are, not as a coffee or a black tea.
   var NOCAF = /\bdecaf|\bcaffeine[- ]free\b|\b(herbal|chamomile|camomile|peppermint|spearmint|mint|rooibos|hibiscus|ginger|turmeric|lemon balm|valerian|sleepytime) (herbal )?teas?\b/;
   var CARDIO = [[/\b(ran|run|running|jog|jogged|jogging)\b/, 'Run'], [/\b(walk|walked|walking)\b/, 'Walk'], [/\b(bike|biked|biking|cycling|cycled|bike ride|spin)\b/, 'Bike'],
@@ -683,13 +683,14 @@
       }
       // Supplements you saved
       // "Magnesium 400mg", "vitamin d 5000": the amount is no part of the name, unless the name has it.
-      var spn = rest.replace(/\b(pills?|capsules?|tablets?|gummies|gummy|softgels?)\b/g, ''), spb = spn.replace(/\b\d[\d.]*\s*(?:mg|mcg|g|iu|ml)\b|\s\d{2,5}$/g, ' ').trim(), sp = matchItem(sups, spn) || spb && spb !== spn.trim() && !matchItem(foods, rest) && matchItem(sups, spb) || null;
+      var dx = /\bdosex([\d.]+) /.exec(rest), spn = (dx ? rest.replace(dx[0], '') : rest).replace(/\b(pills?|capsules?|tablets?|gummies|gummy|softgels?)\b/g, ''), spb = spn.replace(/\b\d[\d.]*\s*(?:mg|mcg|g|iu|ml)\b|\s\d{2,5}$/g, ' ').trim(), sp = matchItem(sups, spn) || spb && spb !== spn.trim() && !matchItem(foods, rest) && matchItem(sups, spb) || null;
       if (sp && (/\b(took|take|taken)\b/.test(p0) || toks(sp.name).join(' ') === toks(rest).join(' ') || matchItem(foods, rest) === null)) {
         var sfld = { name: sp.name }; if (sp.dose !== undefined) sfld.dose = sp.dose; if (sp.unit) sfld.unit = sp.unit;
         // An amount said out loud is the amount taken: "2 magnesium" is two of them, "magnesium 400 mg" is 400 mg.
         var sm = p.match(/\b(\d[\d.]*)\s*(mg|mcg|g|iu|ml)\b/), sq = sm ? leadQty(p.replace(sm[0], ' ').replace(/\s+/g, ' ').trim()).q : q;
         if (/^\d/.test(sp.name) && matchItem([sp], p) && toks(p).join(' ').indexOf(toks(sp.name).join(' ')) === 0) sq = null; // 5-HTP: the number is its name
-        if (sm && toks(sp.name).join(' ').indexOf(toks(sm[0]).join(' ')) < 0) { sfld.dose = +sm[1] * (sq || 1); sfld.unit = { iu: 'IU', ml: 'mL' }[sm[2]] || sm[2]; }
+        if (dx && sp.dose !== undefined) sfld.dose = sp.dose * +dx[1]; // "half a dose" is half of what one dose is
+        else if (sm && toks(sp.name).join(' ').indexOf(toks(sm[0]).join(' ')) < 0) { sfld.dose = +sm[1] * (sq || 1); sfld.unit = { iu: 'IU', ml: 'mL' }[sm[2]] || sm[2]; }
         else if (sq !== null && sp.dose !== undefined) sfld.dose = /^(mg|mcg|g|iu|ml)$/i.test(sp.unit || '') ? sq * sp.dose : sq;
         put({ type: 'supplement', fields: sfld, label: 'Supplement', detail: sp.name + (sp.dose !== undefined ? ', ' + LS.doseWords(sfld.dose, sfld.unit) : ''), itemId: sp.id });
         return;
