@@ -398,6 +398,19 @@
   }
   function plain(text, us) {
     text = figs(text); var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
+    // The way it is said aloud: what comes before the thing itself, and what is put right halfway through.
+    s = s.replace(/^(?:(?:okay|ok|alright|all right|so|well|um+|uh+|er|hey|hi|lumen|hey lumen|please|can you|could you|would you|i want to|i need to|i[’']?d like to|let[’']?s)[ ,]+)+(?=[a-z\d])/i, '').replace(/^(?:log|add|record|note|put down|write down|track|save|enter)(?: (?:that|in|down|for me))+ (?=[a-z\d])/i, '').replace(/^(?:i (?:think|guess|believe) |(?:i )?(?:probably|maybe) )(?=i |had |ate |\d)/i, '').replace(/^((?:log |add |record )?(?:my )?(?:weight|blood pressure|bp)) as (?=\d)/i, '$1 ')
+      .replace(/^(?:log|record|add) (?=(?:my )?(?:weight|blood pressure|bp) \d)/i, '').replace(/\b(and|,) (?:a little(?: bit)?|a bit|kind of|kinda|pretty|really|very|somewhat) (?=(?:stressed|tired|anxious|sad|happy|sleepy|sore|nauseous|dizzy|hungry)\b)/gi, '$1 ')
+      .replace(/^(.*?\b(?:an?|one|1) )?([a-z][a-z ]*?),? (?:(?:oh |no |wait |actually |sorry |i mean )+)(?:make (?:that|it) |it was |that was )?(\d|two|three|four|half)$/i, function (x, a, n, k) { return (a || '').replace(/\b(?:an?|one|1) $/i, '') + ({ two: 2, three: 3, four: 4 }[k.toLowerCase()] || k) + ' ' + n; })
+      .replace(/^((?:i )?(?:had |ate |drank )?)(?:an?|one|1|my|the) ([a-z][a-z ]*?),? (?:but |and )(?:i )?(?:only )?(?:drank|ate|had|finished)(?: only| just| about)? (half|a third|a quarter)(?: of it)?$/i, '$1$3 of a $2')
+      .replace(/^(.*?\b(?:an?|one|1|my) )([a-z]{3,})\b(.*?),? (?:and then |then |and )(?:i had |had )?(?:another(?: one)?|one more|a second one|1 more)(?=$|,| (?:at|around|about|and|then)\b)/i, function (x, a, n, r) { return a + n + r + ', one ' + n; })
+      .replace(/\bi(?:[’']m| am)? (?:went|been) to the gym (?:and )?(?:did|do|for) (legs?|arms?|chest|back|shoulders?|push|pull|upper body|lower body|abs|core)/i, 'did $1').replace(/^(?:went|been) to the gym,? (?:and )?(?:did|for) (legs?|arms?|chest|back|shoulders?|push|pull|upper body|lower body|abs|core)/i, 'did $1')
+      .replace(/^(?:i )?(?:woke up|was up|awake|been awake) (?:at|since) (?:around )?(\d{1,2})(?::\d\d)?(?: ?[ap]m)?(?: and)?,? (?:i )?(?=(?:couldn[’']?t|could not|can[’']?t) (?:get back to |fall back |go back to )?sleep)/i, '').replace(/^((?:couldn[’']?t|could not|can[’']?t)) (?:get back to|go back to|fall back to|fall back) sleep/i, '$1 sleep')
+      .replace(/^(?:i )?slept like (?:crap|garbage|shit|trash)$/i, 'slept badly').replace(/^(?:i )?slept like a (?:baby|rock|log)$/i, 'slept great')
+      .replace(/(\d{1,3}) ?(min(?:ute)?s?|miles?|km) each way/i, function (x, n, u) { return 2 * n + ' ' + u; }).replace(/^(?:i )?walked to ([a-z]+) and back(?= \d)/i, 'walked')
+      .replace(/^(?:my )?(breakfast|lunch|dinner) was (an? |some |the |two |three |\d)(.+) at (noon|\d{1,2}(?::\d\d)?(?: ?[ap]m)?)$/i, '$2$3 at $4')
+      .replace(/^(?:my )?(head|back|neck|knee|stomach|shoulder|hip|foot|ankle|wrist|elbow|leg|arm|hand|jaw|throat|tooth)(?:[’']?s| has| is| was)?(?: been)? (?:hurting|aching|killing me|bothering me|sore|acting up)/i, '$1 hurts')
+      .replace(/^(?:scratch|cancel|undo|forget|delete|never ?mind) (?:that|it|the last one)$/i, 'undo').replace(/\b(\d{2,3}) (?:for|at) (?=\d+ ?(?:x|sets?|by) ?)/i, '$1 ').replace(/^like (?=\d)/i, '');
     var HOUR = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
     s = s.replace(/\b(?:ran|run|running|jog(?:ged)?|walk(?:ed|ing)?|did|went) on (?:the |a |my )?(treadmill|elliptical|stair ?master|rower|bike|peloton)\b/gi, '$1');
     s = s.replace(/^(?:i )?(?:did|had|went|took) (?:a )?(?=number (?:1|2)$)/i, '');

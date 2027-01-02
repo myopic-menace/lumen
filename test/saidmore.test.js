@@ -100,4 +100,8 @@ assert.ok(/T20:00|T08:00/.test(hear('tylenol 8')[0][3])); assert.strictEqual(hea
 // A number in a food's own name is no count, and egg whites are counted one by one.
 [['5 guys burger', 1], ['3 bean salad', 1], ['4 cheese pizza', 2], ['3 musketeers', 1], ['5 alarm chili', 1]].forEach(x => assert.strictEqual(V.parse(x[0], shelf(), now2).items[0].fields.qty, x[1], x[0]));
 assert.ok(V.parse('3 egg whites', shelf(), now2).items[0].fields.kcal < 60); assert.strictEqual(V.parse('coffee 2 cups', shelf(), now2).items[0].fields.mg, 190);
+// Said aloud, with the words around it and a change of mind halfway.
+[['so this morning i had a huel at like 7 and then another one around 9', ['12-09T07:00', '12-09T09:00']], ['lunch was a banana and chips at noon', ['12-09T12:00', '12-09T12:00']]].forEach(x => assert.deepStrictEqual(hear(x[0]).map(i => i[3]), x[1], x[0]));
+[['i had a huel no wait make that two', 2], ['i had a huel but only drank half', .5], ['okay log that i had two huels', 2], ['double huel', 2], ['huel twice', 2]].forEach(x => assert.strictEqual(V.parse(x[0], shelf(), now2).items[0].fields.qty, x[1], x[0]));
+assert.strictEqual(hear('i did bench press 185 for 3 sets of 5 and then rows 135 3 by 10').length, 2); assert.strictEqual(hear('walked to work and back 20 minutes each way')[0][2], 'Walk, 40 min'); assert.strictEqual(hear('can you log my weight as 180')[0][0], 'weight');
 console.log('saidmore: ok');

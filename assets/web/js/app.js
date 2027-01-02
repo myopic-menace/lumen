@@ -8675,7 +8675,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   const HOUR = /\b(?:at |from )?(1[0-2]|[1-9])(?::([0-5]\d))? ?([ap]m)?\b(?! ?(?:x|mg|oz|g|ml|lb|kcal|cal))/;
   function mendRows(q0, d) {
     const fixing = /^(?:undo|delete|remove|erase|take back|cancel)\b/.test(q0), hr = fixing && HOUR.exec(q0), q = hr ? (q0.slice(0, hr.index) + q0.slice(hr.index + hr[0].length)).replace(/\s+/g, ' ').trim() : q0;
-    const m = /^(undo|delete|remove|erase|take back|cancel|change|edit|fix|correct)\b ?(.*)$/.exec(q.replace(/[.!]+$/, '')); if (!m) return '';
+    const m = /^(undo|delete|remove|erase|take back|cancel|change|edit|fix|correct)\b ?(.*)$/.exec(q.replace(/[.!]+$/, '').replace(/^(?:scratch|never ?mind|forget) (?:that|it)$/, 'undo')); if (!m) return '';
     const fix = /^(?:change|edit|fix|correct)$/.test(m[1]), w = m[2].replace(/\b(?:that|it|this|all|both|every|of|the|my|last|latest|one|ones|entry|entries|thing|what|i|just|logged|time|of|for|todays|from|today)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (!m[2] && (fix || m[1] === 'cancel')) return '';
     const l = llEntries(d).filter(e => !SX.isSexual(e) && (!w || saysName(e, w)) && atHour(e, hr))
