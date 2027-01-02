@@ -580,7 +580,7 @@
   /* One of the tags, with its minutes when they were said: "nap 30 min", "meditated 10 minutes". tags is every name there is. */
   var DID = { napped: 'nap', naps: 'nap', meditated: 'meditation', meditating: 'meditation', meditate: 'meditation', stretched: 'stretching', stretch: 'stretching' };
   function tag(p, tags) {
-    var t = String(p || '').toLowerCase().trim(), find = function (n) { n = DID.hasOwnProperty(n) ? DID[n] : n; return (tags || []).filter(function (x) { return x.toLowerCase() === n; })[0]; }, lead = /^(?:i |ive |just )*(?:(?:did|had|took|used|wore|some|an?|my|the) )*/, min = mins(t);
+    var t = String(p || '').toLowerCase().trim(), flat = function (x) { return x.toLowerCase().replace(/-/g, ' '); }, find = function (n) { n = flat(DID.hasOwnProperty(n) ? DID[n] : n); return (tags || []).filter(function (x) { return flat(x) === n; })[0]; }, lead = /^(?:i |ive |just )*(?:(?:did|had|took|used|wore|some|an?|my|the) )*/, min = mins(t);
     var name = find(t) || find(t.replace(lead, ''));
     var lone = !name && /^(.*(?:\bnap(?:ped)?|\bmeditat\w+|\bstretch\w*|\bmassage)) (\d{1,3})$/.exec(t); if (lone && +lone[2] >= 5) { t = lone[1] + ' ' + lone[2] + ' min'; min = +lone[2]; } // "nap 20"
     if (!name && min >= 1 && min <= 1440) { t = t.replace(/\b(?:for |about |around )*(?:\d+(?:\.\d+)?|half an?|an?) ?-?(?:hours?|hrs?|minutes?|mins?)\b(?: of\b)?/g, ' ').replace(/\s+/g, ' ').trim(); name = find(t) || find(t.replace(lead, '')); } else min = 0;
