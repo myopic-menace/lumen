@@ -756,11 +756,11 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('and is not added', got.length === 2 && got.map(function (x) { return x.at.slice(11); }).sort().join() === '07:30,07:50', E);
   tap(E);
   E.click('lbun'); E.click('lbunno');
-  check('cancel closes the preview and saves nothing', !/Copy from another day Copies/.test(E.text()) && todays().length === 1, E);
+  check('cancel closes the preview and saves nothing', !/data-act="lbungo"/.test(E.html()) && todays().length === 1, E);
   E.click('lbun'); E.back();
   check('the back button closes it too', /class="ll-foot"/.test(E.html()) && !/data-act="lbungo"/.test(E.html()), E);
   E.click('lday', ago(3)); E.click('lbun');
-  check('on an earlier day each copy keeps its clock time', /Food Soup 250 kcal · 12:10 PM/.test(E.text()) && ticked() === 1, E);
+  check('on an earlier day each copy keeps its clock time', /Food Soup 12:10 PM/.test(E.text()) && ticked() === 1, E);
   E.click('lbungo');
   check('and lands on that day', E.st().log.filter(function (x) { return !x.del && x.day === ago(3) && x.name === 'Soup' && x.at === ago(3) + 'T12:10'; }).length === 1, E);
   // One entry that can't be saved: none of the set is.
