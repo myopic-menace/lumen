@@ -6295,7 +6295,7 @@
   }
   // " logged at 1:05 PM", or on an earlier day " logged for Tue, Dec 8, 1:05 PM".
   function loggedWhen(e) { return ' logged ' + (e.day === today() ? 'at ' : 'for ' + nice(e.day, true) + ', ') + clock(e.at.slice(11)); }
-  function loggedText(e) { return (e.type === 'note' ? 'Journal' : e.type === 'food' && e.name ? foodWhole(e) : e.type === 'caffeine' && e.name ? e.name : fmtEntry(e).name) + loggedWhen(e); }
+  function loggedText(e) { return (e.type === 'note' ? 'Journal' : e.type === 'food' && e.name ? foodWhole(e) : e.type === 'caffeine' && e.name ? e.name : e.type === 'alcohol' ? entryShown(e).name : fmtEntry(e).name) + loggedWhen(e); }
   function fmtEntry(e) {
     if (CR.isCare(e)) return { name: CR.title(e), detail: CR.detail(e) };
     var T = LS.TYPES[e.type], bits = [];
@@ -6324,6 +6324,7 @@
   function entryShown(e, full) {
     var f = fmtEntry(e); if (e.type === 'supplement') f.name = suppShort(e.name);
     if (e.type === 'caffeine' && e.name) { f.name = cap(e.name); f.detail = num(e.mg) + ' mg caffeine'; }
+    if (e.type === 'alcohol') f = e.drinks > 0 ? { name: e.name ? cap(e.name) : 'Alcohol', detail: e.drinks + (e.drinks === 1 ? ' drink' : ' drinks') } : { name: 'No alcohol', detail: '' };
     if (e.type === 'food') f.detail = [byMeal() && e.meal && cap(e.meal), full ? foodSub(e) :
       Number.isFinite(e.kcal) ? kcalWords(e) : foodAmount(e)].filter(Boolean).join(' · ');
     if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : LS.doseWords(e.dose, e.unit)) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
@@ -8729,13 +8730,13 @@
         (n > 1 ? llLi('llopen', 'supp', 'One by one') : '') + li('skip', n > 1 ? 'Skip ' + all : now ? 'Skip today' : 'Skip that day', 'ban') +
         (n > 1 ? '' : '<div class="ll-links"><button class="linkbtn" data-act="llopen" data-id="supp">All supplements</button></div>')];
     },
-    drink: function () {
+    drink: function (s) {
       var us = S.units === 'us', usual = LS.ofType(S, 'water').length ? usualWater() : 0, ml = (us ? [237, 355, 473, 710] : [250, 350, 500, 750]).filter(function (v) { return Math.abs(v - usual) > 12; });
       var row = function (icon, t, more, l) { return '<div class="ll-sub"><span class="kicker">' + ic(icon) + t + '</span><button class="linkbtn" data-act="llamts" data-id="' + more + '" aria-label="Another amount of ' + more + '">Other</button></div><div class="chips">' + l.map(function (x) { return '<button class="chip" data-act="lldrink" data-id="' + esc(x[1]) + '">' + esc(x[0]) + '</button>'; }).join('') + '</div>'; };
       ml = (usual ? [usual] : []).concat(ml).slice(0, 3);
       return ['Drinks', llWhen() + row('drop', 'Water', 'water', ml.map(function (v) { return [toShow({ unit: 'ml' }, v) + ' ' + LS.shownUnit('ml', S.units), 'water|' + v]; })) +
         row('bolt', 'Caffeine', 'caffeine', llCaf().slice(0, 3)) +
-        row('glass', 'Alcohol', 'alcohol', [['Beer', 'alcohol|Beer|1'], ['Wine', 'alcohol|Wine|1'], ['None', 'alcohol||0']])];
+        row('glass', 'Alcohol', 'alcohol', [['Beer', 'alcohol|Beer|1'], ['Wine', 'alcohol|Wine|1']].concat(LS.forDay(S, s.day).some(function (e) { return e.type === 'alcohol'; }) ? [] : [['None', 'alcohol||0']]))];
     },
     // The exercise and its minutes. How hard it worked the muscles, distance and effort wait behind Details.
     move: function (s) {
@@ -9151,7 +9152,8 @@
 
   /* ----- the page ----- */
   function llEntries(d) { return LS.forDay(S, d).filter(function (e) { return e.type !== 'habit' && e.type !== 'todo' && !CR.isHistory(e); }); }
-  function llRows(d) { return LR.rows(S, llEntries(d)); }
+  // "No alcohol" said early in the day gives way to the drink logged later.
+  function llRows(d) { var l = llEntries(d), drank = l.some(function (e) { return e.type === 'alcohol' && e.drinks > 0; }); return LR.rows(S, drank ? l.filter(function (e) { return e.type !== 'alcohol' || e.drinks > 0; }) : l); }
   function llInfo(r) {
     if (r.bp && r.bp.s && r.bp.d) return { id: r.bp.s.id, e: r.bp.s, icon: badge('gauge', 'rose', true), name: 'Blood pressure', sub: llBpText(r.bp), whole: 1 };
     if (r.group) return { id: r.group.map(function (e) { return e.id; }).join(' '), e: r.group[0], icon: entryBadge(r.group[0]), name: LR.title(S, r.group), sub: '', whole: 1 };

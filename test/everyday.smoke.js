@@ -116,6 +116,9 @@ A = open(W, 12); check('a walk the ring logs is never due', !/Walk/.test((A.html
   A.click('lldose', 'then'); A.flush(); check('all at their time', live(A).length === 3 && live(A).every(e => e.at === DAY + 'T08:00' && !e.skipped), A); A.undo(); check('one Undo takes them all back', !live(A).length, A);
   A = go(); A.click('lldose', 'skip'); A.flush(); check('all skipped', live(A).length === 3 && live(A).every(e => e.skipped), A); A.undo(); check('and back', !live(A).length, A);
   A = go(); A.click('llopen', 'supp'); A.click('llsupp', A.html().match(/data-act="llsupp" data-id="([^"]+morning)"/)[1]); A.click('llclose'); A.flush(); A.click('llmore', 'supp:morning'); check('two left are both', /Took both now/.test(A.text()) && !A.errors.length, A); }
+// Drinks say what they were, and none says none.
+{ A = open(base(), 20); A.click('llkind', 'drink'); A.click('lldrink', 'alcohol||0'); A.flush(); check('none is not "Alcohol logged"', /No alcohol logged/.test(A.toast ? A.toast() : A.els.toast.innerHTML + A.els.toast.textContent), A);
+  A.click('llkind', 'drink'); check('and is not asked twice', !/>None</.test(A.html()), A); A.click('lldrink', 'alcohol|Beer|1'); A.flush(); A.click('lldone'); const t = A.text(); check('a beer later is a beer, and takes the place of none', /Beer 1 drink/.test(t) && !/No alcohol/.test(t.split('1 logged')[1] || 'No alcohol'), A); }
 // A medicine typed again without its amount takes the last one, and says so.
 { const M = base(); LS.add(M, 'supplement', { name: 'Ibuprofen', dose: 400, unit: 'mg' }, { at: ago(3) + 'T09:00', once: true }); A = open(M); h = search(A, 'ibuprofen'); check('as last time', /400 mg, as last time/.test(h), A); A.click('xhearlog', 'ibuprofen'); A.flush(); check('and saved so', live(A).slice(-1)[0].dose === 400 && live(A).slice(-1)[0].unit === 'mg', A); }
 // On the Food page a row opens the small sheet, and the same food twice says when.

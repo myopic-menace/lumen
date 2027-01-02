@@ -583,7 +583,7 @@
       if (/^(?:(?:for|a|my|big|late|early|quick)\s+)*(breakfast|brunch|lunch|dinner|supper|snack)$/.test(p)) return;
       var bp1 = BP.item(p); if (bp1) { put(bp1); return; }
       if (/^(bp|blood pressure)\b|\b\d{2,3}\s*(\/|over)\s*\d{2,3}\b/.test(p)) { left.push(p); return; } // numbers that can't be a reading, and never a food
-      if (/\b(didnt|did not|havent|have not) (drink|drank|drunk)( any)?( alcohol| at all)?$/.test(p)) p = 'no alcohol';
+      if (/\b(didnt|did not|havent|have not) (drink|drank|drunk)( any)?( alcohol| at all)?$/.test(p) || /^(alcohol|booze) (none|zero|0|no)( today)?$/.test(p)) p = 'no alcohol';
       if (NOT.test(p) && !/\bno (alcohol|drinks?|booze)\b/.test(p) && !/\b(no|zero|without) (sugar|added|fat|salt|pulp|bun|cal|calorie|carb|ice)\b/.test(p)) { left.push(p); return; }
       var lq = leadQty(p), q = lq.q, rest = lq.rest, eaten = EATEN.test(p);
 
