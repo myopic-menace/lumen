@@ -82,6 +82,7 @@
   // Name, mg in one ordinary drink, and how many fl oz that drink is, so "16 oz coffee" is one bigger coffee and not sixteen.
   var CAFF = [[/\bespresso|\bshots? of espresso/, 'Espresso', 63, 1], [/\bcold brew/, 'Cold brew', 200, 16], [/\blatte|\bcappuccino|\bflat white|\bmocha|\bamericano|\bmacchiato|\bcortado/, 'Espresso drink', 126, 12],
     [/\bcoffees?\b/, 'Coffee', 95, 8], [/\bgreen tea/, 'Green tea', 28, 8], [/\bmatcha/, 'Matcha', 70, 8], [/\b(black )?teas?\b/, 'Tea', 47, 8],
+    [/\bbang(?: energy)?$|\breign\b/, 'Energy drink', 300, 16], [/\b(?:ghost|prime|alani(?: nu)?|c4|rockstar zero|bubblr) energy\b|\balani(?: nu)?\b|\bc4\b/, 'Energy drink', 200, 16], [/\b(?:5|five)[- ]hour energy/, '5-hour Energy', 200, 2], [/\b(?:yerba )mate\b/, 'Yerba mate', 80, 8],
     [/\bred bull/, 'Red Bull', 80, 8.4], [/\bcelsius/, 'Celsius', 200, 12], [/\bmonster|\benergy drinks?/, 'Energy drink', 160, 16], [/\bpre.?workout/, 'Pre-workout', 200, 0],
     [/\bdiet (coke|cola)|\bcoke zero/, 'Diet cola', 46, 12], [/\b(coke|cola|pepsi|dr\.? pepper|mountain dew)\b/, 'Cola', 34, 12]];
   // "Large coffee" is a 16 oz one: how many ordinary 8 oz cups a size holds.
@@ -708,6 +709,7 @@
           if (ch && ch.f > 0 && ch.f <= 60) {
             if (div > 1) { ch.f /= div; ch.qty = Math.round(ch.qty / div * 100) / 100; }
             var cg = cx.x.caffeine || (FD.cafGuess(cx.x.name) || {}).mg || (/^Sweet tea/.test(cx.x.name) ? CAFF[i][2] : 0);
+            if (/\bmountain dew\b/.test(p) && cg) cg = 54; // the same can as a cola, and more in it
             if (/\bmatcha\b/.test(p) && cg) cg = 70 * (ca.q && ca.unit !== 'floz' ? ca.q : 1) / ch.f; // green tea, whatever the size of the cup, not two shots of espresso
             drink(Object.assign({}, cx.x, { caffeine: cg || undefined }), ch, cap1((cz ? leadQty(cz.rest).rest : ca.rest).replace(/^(?:a|an|some|of|oz) /, '')), pi, cg ? ' · ' + Math.round(cg * ch.f) + ' mg caffeine' : ''); return;
           }

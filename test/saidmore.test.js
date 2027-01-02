@@ -76,6 +76,8 @@ assert.ok(!V.parse('10 rice', shelf(), now2).items.length, 'ten of something kep
 // Dates. Day names and "ago" are said from today, on the page of another day too.
 [['huel dec 5', '2026-12-05'], ['huel 12/5', '2026-12-05'], ['3 beers two nights ago', '2026-12-07'], ['huel monday', '2026-12-07'], ['huel yesterday', '2026-12-08'], ['huel on december 5th at 9 am', '2026-12-05']].forEach(x => ['2026-12-09', '2026-12-07'].forEach(day => assert.strictEqual(V.parse(x[0], shelf(), Object.assign({}, now2, { day: day })).items[0].at.slice(0, 10), x[1], x[0] + ' from ' + day)));
 ['energy 4/5', 'knee pain 3/10', '1/2 cup rice'].forEach(s => assert.ok(!V.parse(s, shelf(), now2).items[0].at, s + ' is no date'));
+// Drinks by the names they go by.
+[['pot of coffee', 'mg', 570], ['red eye', 'mg', 158], ['5 hour energy', 'mg', 200], ['bang energy', 'mg', 300], ['mountain dew', 'caffeine', 54], ['double whiskey', 'drinks', 2], ['tall boy', 'drinks', 1.3], ['hydro flask 32 oz', 'ml', 946]].forEach(x => assert.ok(Math.abs(V.parse(x[0], shelf(), now2).items[0].fields[x[1]] - x[2]) < .5, x[0]));
 // An hour with no am or pm goes by when that very thing is usually had, and never lands at three in the morning.
 { const W = fresh(); for (let i = 2; i < 8; i++) { LS.add(W, 'food', { name: 'Huel Black', qty: 1, unit: 'bottle', kcal: 400 }, { at: '2026-12-0' + i + 'T09:00' }); } LS.saveItem(W, 'supplement', { name: 'Vitamin D3', dose: 1, unit: 'softgel', tod: 'morning' });
   const at = (q, now) => { const r = V.parse(q, W, { now, day: '2026-12-09', hour: +now.slice(11, 13), tags: ['Nap'], water: 0 }).items[0]; return r.at; };
