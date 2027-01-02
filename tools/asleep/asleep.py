@@ -67,8 +67,8 @@ for n in ('state.json', 'widget.json', 'ring/events.txt'): put(n, open(os.path.j
 def ring(ago_min, was='1'):
     put('ring/lastSync', str(now() - int(ago_min * 60000))); put('ring/savedSync', was)
 put('secrets/ring_key', 'x:y'); put('ring/paired', '1'); put('ring/battery', '80'); ring(1)
-sh('cmd appwidget grantbind --package asleep.host --user 0')
-r = sh('am instrument -w asleep.host/.Host'); check('two widgets are on the home screen', 'bound=2' in r, '' if 'bound=2' in r else r)
+g = sh('appwidget grantbind --package asleep.host --user 0 2>&1')
+r = sh('am instrument -w asleep.host/.Host'); check('two widgets are on the home screen', 'bound=2' in r, '' if 'bound=2' in r else g + r)
 
 print('▸ A reminder while the phone sleeps')
 at = now() + 75000

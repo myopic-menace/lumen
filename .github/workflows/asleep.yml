@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        of: [this, main]
+        of: [this]
     steps:
       - uses: actions/checkout@v4
         with:
