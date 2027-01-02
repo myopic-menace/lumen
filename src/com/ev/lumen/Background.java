@@ -28,9 +28,11 @@ import java.util.Calendar;
 
 /* What Lumen does on its own while closed, besides reminders (Phone):
 
-   Morning ring read: once a day after the chosen time, a background job reads the ring the same way Sync now does.
-   The readings wait in the ring files until Lumen next opens and turns them into days, so nothing is lost if the
-   phone is off or the ring is out of reach; the job tries again every 20 minutes until noon.
+   Morning ring read: once a day at the chosen time, a background job reads the ring the same way Sync now does. An
+   alarm starts it: a job by itself waits for as long as an unplugged phone lies still, until it is picked up.
+   Lumen's own page then turns the readings into the night without a screen (BgScore) when there is a summary to post
+   or a widget to fill in. Without either they wait in the ring files until Lumen next opens, so nothing is lost if
+   the phone is off or the ring is out of reach; the job tries again every 20 minutes until noon.
 
    Move nudges: every 15 minutes inside the chosen hours, Lumen reads the phone's own step counter. When the steps over
    the last stretch (60 minutes by default) stay under a small number, one notification suggests a short walk, then
@@ -41,9 +43,10 @@ import java.util.Calendar;
 
    Settings come from the app in bg.json: { move: { on, after, from, to, steps, quietUntil }, morning: { on, at }, busyUntil }. */
 public final class Background extends BroadcastReceiver {
-    static final String ACT_MOVE = "com.ev.lumen.MOVE_CHECK";
+    static final String ACT_MOVE = "com.ev.lumen.MOVE_CHECK", ACT_MORNING = "com.ev.lumen.MORNING";
     static final String CHANNEL_MOVE = "move";
     static final int JOB_RING = 41, JOB_DAY = 43;
+    private static volatile boolean reading = false; // the morning read is under way
     static final String CHANNEL_HR = "hr";
 
     static JSONObject cfg(Context c) { return Phone.readJson(c, "bg.json"); }
@@ -53,12 +56,19 @@ public final class Background extends BroadcastReceiver {
         // The app hands this over on every save. Scheduling a job again stops it if it is running right then (a ring
         // read, the morning summary) and pushes the next daytime read back, so the jobs are only set again when the
         // settings changed or a job is missing (after a force stop).
-        boolean same = cfg(c).toString().equals(o.toString());
-        if (!same) Phone.writeJson(c, "bg.json", o); // unchanged settings are not written to storage again
+        JSONObject was = cfg(c);
+        if (!was.toString().equals(o.toString())) Phone.writeJson(c, "bg.json", o); // unchanged settings are not written to storage again
         scheduleMove(c);
         JobScheduler js = c.getSystemService(JobScheduler.class);
-        if (!same || js.getPendingJob(JOB_RING) == null) scheduleRing(c, false);
-        if (!same || js.getPendingJob(JOB_DAY) == null) scheduleDay(c);
+        // Only what decides when they run: the heart rate to nudge at moves with the readings, and a workout sets busyUntil.
+        if (!when(was, "morning", "on", "at").equals(when(o, "morning", "on", "at")) || js.getPendingJob(JOB_RING) == null) scheduleRing(c, false);
+        if (!when(was, "hr", "on", "from", "to").equals(when(o, "hr", "on", "from", "to")) || js.getPendingJob(JOB_DAY) == null) scheduleDay(c);
+    }
+    private static String when(JSONObject cfg, String part, String... keys) {
+        JSONObject o = cfg.optJSONObject(part);
+        StringBuilder sb = new StringBuilder();
+        for (String k : keys) sb.append(o == null ? "" : o.optString(k)).append(' ');
+        return sb.toString();
     }
     static JSONObject status(Context c) {
         JSONObject o = new JSONObject();
@@ -69,8 +79,20 @@ public final class Background extends BroadcastReceiver {
             if (m.has("lastNudge")) o.put("lastNudge", m.optLong("lastNudge"));
             String r = RingLink.read(c, "bgRead");
             if (r != null) o.put("lastMorning", r);
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            o.put("notes", nm.areNotificationsEnabled());
+            o.put("reminders", Phone.waiting(c));
+            o.put("remindersMuted", muted(nm, Phone.CHANNEL));
+            o.put("moveMuted", muted(nm, CHANNEL_MOVE)); o.put("hrMuted", muted(nm, CHANNEL_HR)); o.put("summaryMuted", muted(nm, BgScore.CHANNEL));
+            // "Restricted" battery use: Android then holds back Lumen's alarms and jobs, without a word.
+            o.put("restricted", c.getSystemService(android.app.ActivityManager.class).isBackgroundRestricted());
         } catch (Exception ignored) { }
         return o;
+    }
+
+    private static boolean muted(NotificationManager nm, String channel) {
+        NotificationChannel ch = nm.getNotificationChannel(channel); // null until its first notification
+        return ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE;
     }
 
     /* ---------- move nudges ---------- */
@@ -78,6 +100,8 @@ public final class Background extends BroadcastReceiver {
         SensorManager sm = c.getSystemService(SensorManager.class);
         return sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
     }
+    /* A workout started in Lumen is going on. */
+    static boolean busy(Context c) { return cfg(c).optLong("busyUntil", 0) > System.currentTimeMillis(); }
     static int minuteOfDay(long t) { Calendar k = Calendar.getInstance(); k.setTimeInMillis(t); return k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE); }
     static boolean inHours(JSONObject mv, long t) {
         int m = minuteOfDay(t), from = mv.optInt("from", 540), to = mv.optInt("to", 1260);
@@ -200,12 +224,28 @@ public final class Background extends BroadcastReceiver {
     static void scheduleRing(Context c, boolean retry) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         long at = nextMorning(c, retry);
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 13, new Intent(c, Background.class).setAction(ACT_MORNING), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        am.cancel(pi);
         if (at < 0) { js.cancel(JOB_RING); return; }
-        long wait = Math.max(0, at - System.currentTimeMillis());
+        // The job by itself, a few minutes behind, in case the alarm never comes.
+        long wait = Math.max(0, at - System.currentTimeMillis()) + 5 * 60000L;
         JobInfo j = new JobInfo.Builder(JOB_RING, new ComponentName(c, RingJob.class))
             .setMinimumLatency(wait).setOverrideDeadline(wait + 30 * 60000L)
             .setPersisted(true).build();
         try { js.schedule(j); } catch (Exception e) { App.logError(c, "ring job: " + e); }
+        try {
+            if (am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        } catch (RuntimeException e) { App.logError(c, "ring alarm: " + e); } // the job still comes
+    }
+    /* The alarm: the same job, now, as one Android also runs while the phone lies asleep. */
+    private static void morningNow(Context c) {
+        if (reading) return; // setting a job again while it runs stops it
+        JobInfo j = new JobInfo.Builder(JOB_RING, new ComponentName(c, RingJob.class)).setExpedited(true).setPersisted(true).build();
+        try { if (c.getSystemService(JobScheduler.class).schedule(j) == JobScheduler.RESULT_SUCCESS) return; }
+        catch (Exception e) { App.logError(c, "ring job now: " + e); }
+        scheduleRing(c, true);
     }
 
     public static final class RingJob extends JobService {
@@ -213,7 +253,8 @@ public final class Background extends BroadcastReceiver {
             final Context c = getApplicationContext();
             JSONObject mo = cfg(c).optJSONObject("morning");
             // After a hand-back reset the ring is the maker's app's again: leave it alone until the owner syncs or forgets it.
-            if (mo == null || !mo.optBoolean("on") || !RingLink.paired(c) || RingLink.read(c, "handback") != null) return false;
+            if (reading || mo == null || !mo.optBoolean("on") || !RingLink.paired(c) || RingLink.read(c, "handback") != null) return false;
+            reading = true;
             new Thread(new Runnable() { @Override public void run() {
                 boolean ok = false;
                 try {
@@ -233,19 +274,20 @@ public final class Background extends BroadcastReceiver {
                 // 0.52: the next morning is set only after this job has finished: scheduling the same job while it
                 // runs stops it, and the summary then lost the job's hold on the phone and could come late or not at all.
                 JSONObject m2 = cfg(c).optJSONObject("morning");
-                if (ok && m2 != null && m2.optBoolean("summary")) {
+                boolean say = m2 != null && m2.optBoolean("summary");
+                if (ok && (say || BgScore.wanted(c, 0))) {
                     // 0.137: slept in. Nothing is said yet and the morning isn't marked as read, so it looks again in 20 minutes, until noon.
-                    BgScore.run(c, new BgScore.Done() { @Override public void done(boolean wait) {
+                    BgScore.run(c, say, new BgScore.Done() { @Override public void done(boolean wait) {
                         mark(c, wait ? "bgWait" : "bgDay");
-                        jobFinished(p, false);
-                        scheduleRing(c, wait);
+                        over(c, wait);
                     } });
                     return;
                 }
                 if (ok) mark(c, "bgDay");
-                jobFinished(p, false);
-                scheduleRing(c, !ok);
-            } }, "lumen-ring-job").start();
+                over(c, !ok);
+            }
+            private void over(Context c, boolean again) { reading = false; jobFinished(p, false); scheduleRing(c, again); }
+            }, "lumen-ring-job").start();
             return true;
         }
         // Android cut the read short: run it again later. It carries on from the last batch that was saved.
@@ -277,6 +319,7 @@ public final class Background extends BroadcastReceiver {
             if (hr == null || !hr.optBoolean("on") || !RingLink.paired(c) || RingLink.read(c, "handback") != null) { scheduleDay(c); return false; }
             new Thread(new Runnable() { @Override public void run() {
                 int misses = Phone.readJson(c, "dayjob.json").optInt("misses", 0), was = misses;
+                boolean fill = false;
                 try {
                     if (inHours(hr, System.currentTimeMillis()) && !BgScore.appOnScreen) {
                         String last = RingLink.read(c, "lastSync");
@@ -287,12 +330,16 @@ public final class Background extends BroadcastReceiver {
                             }
                         } else misses = 0; // read recently (Lumen open, Sync now): the ring is in reach
                         checkHr(c, hr);
+                        fill = BgScore.wanted(c, 55 * 60000L);
                     }
                 } catch (Exception e) { misses = Math.min(misses + 1, 9); App.logError(c, "day ring read: " + e.getMessage()); }
                 if (misses != was) { try { Phone.writeJson(c, "dayjob.json", new JSONObject().put("misses", misses)); } catch (Exception ignored) { } }
-                jobFinished(p, false);
-                scheduleDay(c);
-            } }, "lumen-day-job").start();
+                // The widgets show what was just read, without Lumen being opened first.
+                if (fill) BgScore.run(c, false, new BgScore.Done() { @Override public void done(boolean wait) { over(c); } });
+                else over(c);
+            }
+            private void over(Context c) { jobFinished(p, false); scheduleDay(c); }
+            }, "lumen-day-job").start();
             return true;
         }
         // Android cut the read short, maybe with the whole app: the next one is set here, or there would be none until Lumen is opened.
@@ -303,10 +350,10 @@ public final class Background extends BroadcastReceiver {
         int bpm = hr.optInt("bpm", 0);
         if (!hr.optBoolean("alert") || bpm <= 0) return;
         long now = System.currentTimeMillis();
-        if (cfg(c).optLong("busyUntil", 0) > now) return;
+        if (busy(c)) return;
         JSONObject st = Phone.readJson(c, "hralert.json");
         if (now - st.optLong("last", 0) < 2 * 3600000L) return;
-        int seen = DayHr.check(App.readFile(RingLink.eventsFile(c)), now / 1000, bpm);
+        int seen = DayHr.check(RingLink.lastEvents(c), now / 1000, bpm);
         if (seen < 0) return;
         try { st.put("last", now); st.put("bpm", seen); Phone.writeJson(c, "hralert.json", st); } catch (Exception ignored) { }
         NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -338,6 +385,7 @@ public final class Background extends BroadcastReceiver {
         try {
             if (Intent.ACTION_TIMEZONE_CHANGED.equals(a)) noteZone(c);
             if (ACT_MOVE.equals(a)) moveCheck(c);
+            else if (ACT_MORNING.equals(a)) { morningNow(c); return; }
             else { scheduleRing(c, false); scheduleDay(c); } // BOOT_COMPLETED and app update: the job is persisted, set it again anyway. A new time zone moves the hours they run at
         } catch (Exception e) { App.logError(c, "background " + a + ": " + e); }
         scheduleMove(c);

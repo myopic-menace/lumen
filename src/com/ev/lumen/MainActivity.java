@@ -674,7 +674,10 @@ public class MainActivity extends Activity {
             if (tok == null || token.isEmpty() || !MessageDigest.isEqual(tok.getBytes(), token.getBytes())) return null;
             try {
                 if (state == null || state.isEmpty()) throw new IOException("Nothing to save");
-                writeState(state);
+                synchronized (BgScore.DISK) {
+                    if (BgScore.savedAt > pageSaw) return "{\"ok\":false,\"behind\":true,\"error\":\"Lumen has newer records\"}";
+                    writeState(state);
+                }
                 return "{\"ok\":true}";
             } catch (Exception e) {
                 App.logError(MainActivity.this, "bridge saveState: " + e);
@@ -688,7 +691,7 @@ public class MainActivity extends Activity {
         public String getState(String tok) {
             if (tok == null || token.isEmpty() || !MessageDigest.isEqual(tok.getBytes(), token.getBytes())) return null;
             try {
-                String saved = new StateDisk(getFilesDir()).read();
+                String saved = readState();
                 return saved == null ? "" : saved;
             } catch (Exception e) {
                 App.logError(MainActivity.this, "bridge getState: " + e);
@@ -700,12 +703,18 @@ public class MainActivity extends Activity {
     private void writeState(String state) throws IOException {
         synchronized (BgScore.DISK) { BgScore.appSaves++; new StateDisk(getFilesDir()).write(state); }
     }
+    /* What the page in the background had saved when this page last read the records. Once it has saved more, this page
+       holds older records: writing them back would take out a night or a glass of water that is already off the queue. */
+    private volatile long pageSaw = 0;
+    private String readState() throws IOException {
+        synchronized (BgScore.DISK) { pageSaw = BgScore.savedAt; return new StateDisk(getFilesDir()).read(); }
+    }
 
     private String dispatch(String method, final JSONObject a) throws Exception {
         JSONObject o = new JSONObject();
         switch (method) {
             case "getState": {
-                String savedState = new StateDisk(getFilesDir()).read();
+                String savedState = readState();
                 return savedState == null ? o.put("missing", true).toString() : o.put("state", savedState).toString();
             }
             case "preserveState":
@@ -1019,6 +1028,18 @@ public class MainActivity extends Activity {
                 ui.post(new Runnable() { @Override public void run() {
                     if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                         requestPermissions(new String[]{ Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
+                } });
+                return "{\"ok\":true}";
+            }
+            // Android asks about notifications twice at most, and never about a kind switched off: this is its own page for them.
+            case "notifyOpen": {
+                final String kind = a.optString("kind", "");
+                ui.post(new Runnable() { @Override public void run() {
+                    boolean one = kind.matches("[a-z]{2,12}") && getSystemService(android.app.NotificationManager.class).getNotificationChannel(kind) != null;
+                    Intent i = new Intent(one ? android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS : android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    if (one) i.putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, kind);
+                    try { startActivity(i); } catch (Exception e) { App.logError(MainActivity.this, "notification settings: " + e); }
                 } });
                 return "{\"ok\":true}";
             }

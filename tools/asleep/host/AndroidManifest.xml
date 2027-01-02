@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="asleep.host" android:versionCode="1" android:versionName="1">
+    <uses-sdk android:minSdkVersion="34" android:targetSdkVersion="34" />
+    <queries><package android:name="com.ev.lumen" /></queries>
+    <application android:label="Widget holder" />
+    <instrumentation android:name=".Host" android:targetPackage="asleep.host" />
+</manifest>

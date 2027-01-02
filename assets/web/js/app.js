@@ -65,12 +65,19 @@
       var reply = readNative();
       if (!reply || !reply.state) return done(null);
       var o = JSON.parse(reply.state); validateShape(o);
-      S = LS.migrate(Object.assign(blank(), o)); cache = {};
+      S = LS.migrate(Object.assign(blank(), o)); cache = {}; blocked = false;
       if (S.sample) return done({ skip: true });
       var ri = call('ringStatus') || {}, tr = ri.pendingTransfer;
       ringInfo = ri;
       (tr ? applyTransfer({ ok: true }, ri, tr).catch(function (e) { try { call('logError', { msg: 'summary transfer: ' + e.message }); } catch (x) { } }) : Promise.resolve())
-        .then(function () { if (nightSettle()) saveNow(); if (DS.shiftOn(S, today())) try { call('setReminders', reminderArgs()); } catch (e) { } if (tr) try { ringInfo = call('ringStatus') || ri; call('setWidget', { data: widgetArgs() }); } catch (e) { } done(morningSummary()); }, function () { done(null); });
+        .then(function () {
+          // Taps on a widget or a reminder since Lumen was last open count too: until they are saved the phone takes no new widgets or reminders.
+          if (pullActions() || nightSettle()) saveNow();
+          try { ringInfo = call('ringStatus') || ri; } catch (e) { }
+          try { call('setReminders', reminderArgs()); } catch (e) { }
+          try { call('setWidget', { data: widgetArgs() }); } catch (e) { }
+          done(morningSummary());
+        }, function () { done(null); });
     } catch (e) { try { call('logError', { msg: 'summary: ' + e.message }); } catch (x) { } done(null); }
   };
   // The calendar day Lumen last drew for. When it changes (left open overnight, or opened again the next morning),
@@ -259,11 +266,12 @@
     saveT = setTimeout(flush, 400); // a hidden page gets no frames
     return true;
   }
-  function persistState(state) {
+  function persistState(state, all) {
     var t = JSON.stringify(state);
     if (hasNative()) {
+      if (all) readNative(); // a restore replaces whatever is there, also what the page in the background saved
       var N = window.LumenNative, saved = N.saveState ? JSON.parse(N.saveState(nativeTok, t) || 'null') : call('saveState', { state: t });
-      if (!saved || !saved.ok) throw new Error(saved && saved.error || 'Phone storage did not confirm the save');
+      if (!saved || !saved.ok) { var no = new Error(saved && saved.error || 'Phone storage did not confirm the save'); no.behind = !!(saved && saved.behind); throw no; }
     } else localStorage.setItem('lumen.state', t);
   }
   function acknowledgeActions() {
@@ -283,8 +291,10 @@
     if (!restoring && !S.sample) try { RT.note(S, today()); } catch (e) { }
     if (!restoring && !S.sample) try { WK.settle(S, LS, today()); burnNow(); } catch (e) { }
     try {
-      persistState(S);
+      persistState(S, restoring);
     } catch (e) {
+      // While this page was hidden the one in the background saved more: go on from its records, never over them.
+      if (e.behind && !restoring) { retryWrite = false; reloadState(); return false; }
       // Replacement snapshots are rolled back by the caller and must never be retried.
       if (!restoring) {
         retryWrite = true;
@@ -430,7 +440,7 @@
      Anything the phone may have changed on its side starts this over: a tap on a widget or a reminder's Done button
      (phoneFresh, from pullActions and on coming back to Lumen), and ten minutes passing. */
   var phoneSent = {};
-  function phoneFresh() { phoneSent = {}; }
+  function phoneFresh() { phoneSent = {}; stopCk = null; }
   function phoneOnce(method, args, same) {
     var t = same || JSON.stringify(args), was = phoneSent[method], now = Date.now();
     if (was && was.t === t && now - was.at >= 0 && now - was.at < 600000) return;
@@ -459,7 +469,7 @@
       var o = JSON.parse(reply.state); validateShape(o);
       S = LS.migrate(Object.assign(blank(), o));
       cache = {}; rmC = null; bedC = null;
-      render();
+      keepInputs(true); // something half typed stays
       return true;
     } catch (e) { try { call('logError', { msg: 'reload after summary: ' + e.message }); } catch (x) { } return false; }
   }
@@ -3514,7 +3524,7 @@
     roadmap(); // first, so the day's targets are this week's before anything is measured against them
     var r = S.days[cur] || {}, isToday = cur === today(), sc = isToday ? liveScores(cur) : scores(cur);
     // 0.79: crisis support comes before anything else on the page, for the rest of the day it was shown on.
-    var h = skyBox + dayHead(days, isToday) + (isToday ? supportCard() + ringNote() : '');
+    var h = skyBox + dayHead(days, isToday) + (isToday ? supportCard() + (ringNote() || stopNote()) : '');
     // 0.85 Skyglass, layout A (Ev's pick, Dec 19): Readiness leads with its note beside the number; Sleep and Movement sit
     // under it as two tiles. The scores are the actual ones, missing and rest states included.
     var notes = dayNotes(sc);
@@ -6101,7 +6111,8 @@
       var thr = null; try { thr = hrAlertBpm(); } catch (e) { thr = null; }
       set.push(quietFold('al:hr', 'Heart rate hours', span(B.hr), '<p>' + (thr ? 'For you now, about ' + thr + ' bpm or more.' : 'Lumen needs a few days of daytime readings from the ring to learn your normal first. Until then there are no nudges.') + '</p>' + hours('al-hfrom', B.hr.from, 'al-hto', B.hr.to, 'xalhrhours')));
     }
-    return quietCard(sw, 'qsw') + quietCard(set);
+    var stop = phoneStop();
+    return (stop ? stopCard(stop) : '') + quietCard(sw, 'qsw') + quietCard(set);
   }
   function alertsAct(a, id) {
     var B = bgS();
@@ -12002,6 +12013,41 @@
     return '<div class="rnote warn ringnote" role="status">' + ic('alert') + '<div><p><b>' + esc(w.title) + '.</b> ' + esc(w.text) + (r.lastSync ? ' Last synced ' + esc(ago(r.lastSync)) + '.' : '') + '</p>' +
       '<button class="chip sm aq" data-act="' + w.act + '">' + esc(w.button) + '</button></div></div>';
   }
+  /* What would otherwise stop without a word: notifications switched off with reminders set, Android holding Lumen back
+     while it is closed, a folder or GitHub that hasn't taken a copy for three days. One line, with the way to fix it. */
+  var stopCk = null, stopAt = 0;
+  function phoneStop() {
+    if (!hasNative() || S.sample) return null;
+    if (!stopCk || Date.now() - stopAt > 15000) { try { stopCk = call('bgStatus') || {}; } catch (e) { stopCk = {}; } stopAt = Date.now(); }
+    var st = stopCk, B = bgS(), rem = st.reminders > 0, more = B.move.on || B.morning.on && B.morning.summary;
+    if (st.notes === false && (rem || more)) return { k: 'notes', t: 'Notifications are off, so ' + (rem ? 'reminders' : 'nudges') + ' can\'t show.', act: 'stopnotes', btn: 'Turn on' };
+    if (st.remindersMuted && rem) return { k: 'muted', t: 'Reminders are off in your phone\'s settings.', act: 'stopmuted', btn: 'Turn on' };
+    if (st.restricted && (rem || more || B.morning.on)) return { k: 'held', t: 'Your phone holds Lumen back while it\'s closed, so reminders can be late.', act: 'stopheld', btn: 'Battery settings' };
+    return null;
+  }
+  function copyStop() {
+    if (!hasNative() || S.sample) return null;
+    var old = SC.addDays(today(), -2), when = function (d) { return d ? ' since ' + nice(d, true) : ''; };
+    if (S.exportAuto && gh && !gh.folder && S.backedUp) return { k: 'folder', t: 'Lumen has no folder to save copies to anymore.', act: 'stopcopy', btn: 'Fix' };
+    if (S.exportAuto && S.exportError && !(S.backedUp >= old)) return { k: 'copy', t: 'No copy saved' + (gh && gh.folder ? ' to ' + gh.folder : '') + when(S.backedUp) + '.', act: 'stopcopy', btn: 'Fix' };
+    if (S.ghAuto && gh && (S.ghError || !gh.hasToken) && !(S.ghLast >= old)) return { k: 'git', t: 'No copy on GitHub' + when(S.ghLast) + '.', act: 'stopcopy', btn: 'Fix' };
+    if (S.vaultOn && S.vaultBad && !(S.vaultBad >= old)) return { k: 'vault', t: 'No encrypted copy saved' + when(S.vaultBad) + '.', act: 'stopcopy', btn: 'Fix' };
+    return null;
+  }
+  function stopNote() {
+    var w = [phoneStop(), copyStop()].filter(function (x) { return x && !((S.stopSeen || {})[x.k] > SC.addDays(today(), -30)); })[0];
+    return w ? stopCard(w, '<button class="chip sm" data-act="stopleave" data-id="' + w.k + '">Leave it</button>') : '';
+  }
+  function stopCard(w, more) {
+    return '<div class="rnote warn ringnote" role="status">' + ic('alert') + '<div><p>' + esc(w.t) + '</p><button class="chip sm aq" data-act="' + w.act + '">' + w.btn + '</button>' + (more ? ' ' + more : '') + '</div></div>';
+  }
+  function stopAct(a, id) {
+    stopCk = null;
+    if (a === 'stopleave') { (S.stopSeen = S.stopSeen || {})[id] = today(); save(); render(); } // asked again after a month
+    else if (a === 'stopcopy') toSettings('export');
+    else if (a === 'stopheld') call('openAppInfo', { pkg: 'com.ev.lumen' });
+    else call('notifyOpen', { kind: a === 'stopmuted' ? 'reminders' : '' });
+  }
   // Toast for a failed sync, unless the screen already shows the reason with its button.
   function ringSay() {
     var w = ringWhy(); if (!w) return;
@@ -12142,7 +12188,9 @@
           // Once: stage estimates for the nights still on the phone that were saved without one. Nothing else of them changes.
           if (SG && S.stagesRead !== SG.HOW && got.all) { try { RG.addStages(S.days, redo || !since ? out.days : got.all); S.stagesRead = SG.HOW; } catch (e) { } }
           if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
-          if (!saveNow()) { S = original; LS.touch(); cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
+          var mine = S;
+          if (!saveNow()) { if (S === mine) S = original; LS.touch(); // else: newer records were read instead
+            cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;
         }
         var ack = call('ringSaved', { transfer: transfer, prune: committed });
@@ -12467,7 +12515,7 @@
     });
   }
   // The sealed copy is written along with the folder. One that failed is said, never passed over.
-  function vaultNote(o) { if (o.vaultError) S.vaultError = o.vaultError; else delete S.vaultError; }
+  function vaultNote(o) { if (o.vaultError) { S.vaultError = o.vaultError; S.vaultBad = S.vaultBad || today(); } else { delete S.vaultError; delete S.vaultBad; } }
   document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if ((needsWrite() || !blocked && S && S.workout && !S.workout.endAt) && !saveNow()) return; if (exportTimer || warming) writeFolder(true); });
   window.addEventListener('pagehide', function () { writeLogDraft(); if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;
@@ -12759,7 +12807,7 @@
         next.widgetApplied = pending.items.map(a => a.actionId);
       }
       keepExport();
-      persistState(next);
+      persistState(next, true);
     } catch (e) {
       toast('Could not delete records. '+e.message); return;
     }
@@ -14683,6 +14731,7 @@
     else if (a === 'setback') { if (tab === 'data' && setSub) { setSub = setUp(); haptic(); render(true); } else leaveSettings(); }
     else if (a === 'howto') { openSet('ring'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { var up = el.parentElement && el.parentElement.closest('details'); if (up) up.open = true; el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
     else if (a === 'backup') backup();
+    else if (/^stop(notes|muted|copy|leave|held)$/.test(a)) stopAct(a, b.getAttribute('data-id'));
     else if (/^past/.test(a)) pastAct(a);
     else if (a === 'ringpair') {
       ask('Pair a factory-reset ring with Lumen?', 'After this, the ring works with Lumen instead of the maker\'s app. The maker\'s app and your account with the maker won\'t get new data from it, Health Connect gets nothing, and the ring maker\'s terms don\'t allow this, so it may affect the warranty. The ring must already be reset and on its charger next to this phone.', 'Pair', function () {
