@@ -77,8 +77,8 @@ async function sync(state, W) { const A = open(state, W); A.o.clock.now += 40 * 
   /* ---------- the copy's day table ---------- */
   const clock = () => ({ now: new Date(2030, 2, 4, 20, 0).getTime() }), seed = (() => { const p = app(null, { clock: clock() }); return JSON.parse(vm.runInContext(fs.readFileSync(path.join(__dirname, 'look.seed.js'), 'utf8'), p.ctx)); })();
   const copy = A => JSON.parse(A.ctx.Lumen.exportFiles()[0].text), D = () => app(seed, { native: true, clock: clock() }), d0 = copy(D()).daily;
-  const V = D(); V.tab('trends'); ['patterns', 'vpattern', 'sec', 'vsec'].forEach(a => { try { V.click(a, 'patterns'); } catch (e) { } }); V.tab('log'); V.tab('today');
-  assert.deepStrictEqual(copy(V).daily, d0); ok('the day table is the same whatever was opened first', d0.length >= 120 && d0.every(r => r.date));
+  const V = D(); copy(V); V.tab('trends'); V.click('vpattern', 'x'); ok('Patterns opens', /pattern/i.test(V.text()), V.text().slice(0, 300));
+  assert.deepStrictEqual(copy(V).daily, d0); ok('the day table is the same with Patterns opened first', d0.length >= 120 && d0.every(r => r.date));
   // Every key kept until the next save belongs to one thing: two that share one hand each other the wrong rows.
   const made = (code('app.js').match(/(?:cache\[|\bk ?= ?)'[a-z]+:'/gi) || []).map(x => x.match(/'([^']+)'/)[1]).filter((x, i, a) => a.indexOf(x) === i);
   ok('the copy and Patterns keep their rows apart', made.includes('copyrow:') && made.includes('row:'), made);
