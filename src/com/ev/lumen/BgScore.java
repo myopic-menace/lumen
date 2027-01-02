@@ -135,7 +135,7 @@ final class BgScore {
                     // The night is in the records now, so the widgets show it too, before Lumen is opened.
                     case "setWidget": return !appOnScreen && Phone.setWidget(c, a.getJSONObject("data")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
                     // A late start moves the day's reminders, so the morning read hands the list over again.
-                    case "setReminders": return Phone.setReminders(c, a.getJSONArray("items"), a.optInt("bundle", 5)) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
+                    case "setReminders": return Phone.setReminders(c, a.getJSONArray("items"), a.optInt("bundle", 5), a.optJSONArray("done")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
                     case "summaryDone": reply.reply(a); return "{\"ok\":true}";
                     case "logError": App.logError(c, "summary js: " + a.optString("msg")); return null;
                     default: return null;

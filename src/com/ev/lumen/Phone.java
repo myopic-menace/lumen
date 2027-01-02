@@ -49,7 +49,7 @@ public final class Phone extends BroadcastReceiver {
     /* ---------- from the app ---------- */
     /* Both setters answer whether the list was taken. It is declined while a tap is still waiting for the app; the app
        then offers the same list again instead of assuming the phone has it. */
-    static synchronized boolean setReminders(Context c, JSONArray items, int bundle) throws Exception {
+    static synchronized boolean setReminders(Context c, JSONArray items, int bundle, JSONArray done) throws Exception {
         if (takeActions(c).length() != 0) return false;
         JSONObject o = readJson(c, "reminders.json");
         java.util.Map<String, Long> fired = firedOf(o);
@@ -63,6 +63,9 @@ public final class Phone extends BroadcastReceiver {
         o.put("zone", java.util.TimeZone.getDefault().getID());
         writeJson(c, "reminders.json", o);
         schedule(c);
+        // Answered in Lumen: its reminder leaves the shade, so it can't ask again.
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        for (int i = 0; done != null && i < done.length(); i++) { String k = done.optString(i); if (fired.containsKey(k)) cancelDone(nm, k.hashCode()); }
         return true;
     }
     static synchronized boolean setWidget(Context c, JSONObject data) throws Exception {
@@ -229,8 +232,8 @@ public final class Phone extends BroadcastReceiver {
             if ("h".equals(p[0]) || "t".equals(p[0])) continue;
             int nid = key.hashCode();
             Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            String act = r.optString("act", ""); // a step Lumen opens at, from its own whitelist (the wind-down nudge opens breathing)
-            if (act.matches("[a-z]{2,20}")) open.putExtra("lumenAct", act).putExtra("lumenId", "");
+            String act = r.optString("act", ""), arg = r.optString("arg", ""); // a step Lumen opens at, from its own whitelist (the wind-down nudge opens breathing)
+            if (act.matches("[a-z]{2,20}")) open.putExtra("lumenAct", act).putExtra("lumenId", arg.matches("[A-Za-z0-9|_-]{0,80}") ? arg : "");
             Notification.Builder b = new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_mono)
                 .setContentTitle(r.optString("title"))

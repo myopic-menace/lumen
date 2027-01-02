@@ -392,7 +392,18 @@
       // A walk kept from an experiment is not asked for on a day to rest.
       var keeps = HE.reminders(S, Date.now()), calm = false; try { calm = unwell(today()); } catch (e) { } if (calm) { var mid = new Date(); mid.setHours(24, 0, 0, 0); keeps = keeps.filter(function (x) { return !(/^n:keep-walk:/.test(x.key) && x.at < mid.getTime()); }); }
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
-      return { bundle: bgS().bundle, items: keeps.concat(QZ.reminders(S, Date.now(), REMIND_DAYS), srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
+      return { bundle: bgS().bundle, done: doneReminders(), items: keeps.concat(QZ.reminders(S, Date.now(), REMIND_DAYS), srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
+  }
+  // Reminders already answered here today. The phone takes one of these down if it is still showing.
+  function doneReminders() {
+    var d = today(), l = LS.forDay(S, d), out = [], has = function (f) { return l.some(function (e) { return !e.del && f(e); }); };
+    try { var st = suppState(d); suppActive().forEach(function (x) { if (x.remind) suppSlots(x).forEach(function (sl) { if (st[x.id + '|' + sl]) out.push('s:' + x.id + ':' + d + ':' + sl); }); }); } catch (e) { }
+    try { if (FY.settings(S).mode === 'times') FY.slots(S, d, l, LS.localStamp(new Date())).forEach(function (s) { var k = String(s.key).split('@'); if (/^(done|skipped|covered)$/.test(s.state) && k[1]) out.push('f:' + k[0] + ':' + d + ':' + k[1].replace(':', '')); }); } catch (e) { }
+    try { ['morning', 'evening'].forEach(function (k) { if (S.quizDone && S.quizDone[k] === d || S.dismissedQuiz && S.dismissedQuiz[k] === d) out.push('q:' + k[0] + ':' + d); }); } catch (e) { }
+    if (has(function (e) { return e.type === 'oral'; })) out.push('c:oral:' + d);
+    ['morning', 'evening'].forEach(function (k) { if (has(function (e) { return e.type === 'skin' && e.routine === k; })) out.push('c:' + k + ':' + d); });
+    if (has(function (e) { return e.type === 'glp' && e.dose; })) out.push('glp:' + d);
+    return out;
   }
   // What the home screen widgets show, per day.
   function widgetArgs() {
@@ -479,6 +490,12 @@
       else if (a === 'glp') { if (glpOn()) glpAct('fglpopen'); }
       // Long-press shortcuts on Lumen's icon: open a Log tile's screen on today. Nothing is logged by the tap.
       else if (a === 'flow' && /^(food|supp|checkin|move|cycle|glp)$/.test(id)) { openLogDay(today()); wHide = false; flowAct('fopen', id); render(); }
+      // A dose's reminder opens that dose, ready to log. Nothing is logged by the tap.
+      else if (a === 'dose') {
+        var dq = id.split('|'), dd = /^\d{4}-\d\d-\d\d$/.test(dq[1] || '') && dq[1] >= SC.addDays(today(), -1) ? dq[1] : today();
+        openLogDay(dd); if (llSuppLeft(logDay, dq[0] + '|' + dq[2]).length) llOpen('dose', dq[0] + '|' + dq[2]);
+      }
+      else if (a === 'log') openLogDay(today());
       // A care routine reminder opens that routine's page, ready to log.
       else if (a === 'careoral' || a === 'caream' || a === 'carepm') { openLogDay(today()); wHide = false; flowAct('fopen', 'care'); care = a === 'careoral' ? { page: 'oral' } : { page: 'skin', when: a === 'caream' ? 'morning' : 'evening' }; render(); }
       else go('today');
@@ -7830,7 +7847,7 @@
     if (!S.sample) try {
       var b = bedNow(), nm = hr * 60 + new Date().getMinutes(), nmx = nm < 720 ? nm + 1440 : nm, sst = suppState(today());
       var due = bedSupps().filter(function (x) { var at = BD.doseAt(b.target, x); return !sst[x.id + '|bedtime'] && nmx >= at - 20 && nmx <= b.target + 60 && ok({ act: 'nasupp', id: x.id }); })[0];
-      if (due) if (ok(o = { text: due.name, sub: 'Due ' + clockMin(BD.doseAt(b.target, due)) + ' · bed by ' + clockMin(b.target), act: 'nasupp', id: due.id, btn: 'Taken' })) return o;
+      if (due) if (ok(o = { text: suppShort(due.name), sub: 'Due ' + clockMin(BD.doseAt(b.target, due)) + ' · bed by ' + clockMin(b.target), act: 'nasupp', id: due.id, btn: 'Taken' })) return o;
       var w = QZ.windDown(S, today()), breathed = LS.forDay(S, d).some(function (e) { return e.type === 'breath' && clockOf(e.at) >= w.at - 30; });
       if (onToday && eveShown()) { if (nmx >= w.at - 10) return null; } // the evening card has it from here
       else if (w.on && !breathed && nmx >= w.at - 10 && nmx <= b.target + 30) if (ok(o = { text: 'Start winding down', sub: 'Bed by ' + clockMin(b.target) + ' for your best sleep', act: 'nabreathe', id: '', btn: 'Breathe' })) return o;
@@ -7857,7 +7874,7 @@
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
     }
     var s = LS.summary(S, d), fd = FY.settings(S), fav = fd.mode === 'times' && fd.routines.length ? null : LS.quick(S, 'food', 1)[0]; // food at set times has its own card
-    if (fav && s.foods === 0 && hr >= 6 && hr < 11) if (ok(o = { text: 'Log ' + fav.name, sub: 'One tap, at the time you tap', act: 'nafood', id: fav.id, btn: 'Log it' })) return o;
+    if (fav && s.foods === 0 && hr >= 6 && hr < 11) if (ok(o = { text: 'Log ' + foodWhole(fav), sub: fav.kcal ? num(fav.kcal) + ' kcal' : '', act: 'nafood', id: fav.id, btn: 'Log it' })) return o;
     if (!s.checkedIn && (S.quizDone || {}).morning !== d) if (ok(o = { text: 'How do you feel?', sub: 'Quick check-in: energy and stress', act: 'nacheck', id: '', btn: 'Check in' })) return o;
     return null;
   }
@@ -8705,9 +8722,9 @@
       if (s.skip) return ['Skip which?', h + '<div class="ll-links"><button class="linkbtn" data-act="llskip">Cancel</button></div>'];
       return ['Supplements', (h && s.day === today() ? llWhen() : '') + (h || '<p class="muted">Nothing on your list yet.</p>') + '<div class="ll-links">' + (open ? '<button class="linkbtn" data-act="llskip">Skip a dose</button>' : '') + '<button class="linkbtn" data-act="llpage" data-id="fopen|supp">' + (h ? 'Edit list' : 'Set up your list') + '</button></div>'];
     },
-    dose: function (s) { // the one dose due at this time of day
-      var l = llSuppLeft(s.day, s.arg), o = l.length === 1 && l[0]; if (!o) return null;
-      var t = todOf(s.arg)[2], now = s.day === today(), li = function (a, w, i) { return llLi('lldose', a, w, '', i); };
+    dose: function (s) { // the one dose due at this time of day, or the one a reminder was about (time|item)
+      var sl = s.arg.split('|')[0], l = llSuppLeft(s.day, s.arg), o = l.length === 1 && l[0]; if (!o) return null;
+      var t = todOf(sl)[2], now = s.day === today(), li = function (a, w, i) { return llLi('lldose', a, w, '', i); };
       return [suppShort(o.x.name), (now ? li('now', 'Took it now', 'check') : '') + (!now ? li('then', 'Took it', 'check') : t && t < LS.localStamp(new Date()).slice(11, 16) ? li('then', 'Took it at ' + clock(t), 'clock') : '') + li('skip', now ? 'Skip today' : 'Skip that day', 'ban') +
         '<div class="ll-links"><button class="linkbtn" data-act="llopen" data-id="supp">All supplements</button></div>'];
     },
@@ -8936,7 +8953,7 @@
   // On an earlier day a dose goes at its own time of day.
   function llDoseAt(sl) { var d = ll.sheet ? ll.sheet.day : llDay(); return d < today() ? LS.stampFor(S, d, todOf(sl)[2] || '12:00') : ll.sheet ? llAt() : nowAt(d); }
   // The time word on a due dose: one dose opens its own few choices, several open the list.
-  function llSuppLeft(d, sl) { var o = llPlan(d).filter(function (x) { return x.key === 'supp:' + sl; })[0]; return o && o.left || []; }
+  function llSuppLeft(d, arg) { var p = arg.split('|'), o = llPlan(d).filter(function (x) { return x.key === 'supp:' + p[0]; })[0]; return (o && o.left || []).filter(function (x) { return !p[1] || x.x.id === p[1]; }); }
   function llSuppMore(sl) { llSuppLeft(llDay(), sl).length === 1 ? llOpen('dose', sl) : llOpen('supp'); }
   function llSkipDose(x, sl, at) {
     var e = LS.add(S, 'supplement', suppEntry(x, sl, { skipped: true }), { at: at }); save(); haptic(); render();
@@ -8995,7 +9012,7 @@
       llSkipDose(x, p[1], nowAt(today()));
     },
     lldose: function (how) {
-      var s = ll.sheet, sl = s.arg, o = llSuppLeft(s.day, sl)[0], at = how === 'then' || s.day < today() ? LS.stampFor(S, s.day, todOf(sl)[2] || '12:00') : nowAt(s.day); if (!o) return render();
+      var s = ll.sheet, sl = s.arg.split('|')[0], o = llSuppLeft(s.day, s.arg)[0], at = how === 'then' || s.day < today() ? LS.stampFor(S, s.day, todOf(sl)[2] || '12:00') : nowAt(s.day); if (!o) return render();
       if (how !== 'skip') return llTake([o], at);
       llShut(); llSkipDose(o.x, sl, at);
     },
@@ -9435,7 +9452,7 @@
           if (i === 0 && st[x.id + '|' + sl]) continue;
           if (HB.awayMuted(S, day, x.id)) continue;
           var p = day.split('-'), hm = +t.slice(0, 2) * 60 + +t.slice(3), next = hm < LS.dayStartOf(S) ? 1 : 0, at = new Date(+p[0], +p[1] - 1, +p[2] + next, 0, x.med ? hm : DS.move(S, day, hm)).getTime(); // after midnight still belongs to that evening
-          if (at > now) out.push({ at: at, key: 's:' + x.id + ':' + day + ':' + sl, title: x.name, text: [doseText(x), todOf(sl)[1].toLowerCase(), x.med ? 'medication' : ''].filter(Boolean).join(' · '), taken: !x.med });
+          if (at > now) out.push({ at: at, key: 's:' + x.id + ':' + day + ':' + sl, title: x.name, text: [doseText(x), todOf(sl)[1].toLowerCase()].filter(Boolean).join(' · '), taken: !x.med, act: 'dose', arg: sl + '|' + day + '|' + x.id });
         }
       });
     });
@@ -9461,7 +9478,7 @@
     h += '<div class="when">' + fld('Dose <i>optional</i>', inp('sf-dose', f.dose, ' type="number" inputmode="decimal" step="any" placeholder="5"')) +
       fld('Unit', pickSel('sf-unit', pickList('dose', 'supplement'), f.unit, true)) + '</div>';
     h += '<div class="field"><span>When you take it <i>pick each time of day for more than one dose</i></span><div class="chips">' + TOD.map(function (t) { return '<button class="chip' + (f.doses.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-act="fptod" data-id="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></div>';
-    if (f.doses.some(function (k) { return todOf(k)[2]; })) h += toggle('fpremind', !!f.remind, 'Remind me at each dose', f.med ? 'A notification at ' + f.doses.filter(function (k) { return todOf(k)[2]; }).map(function (k) { return clock(todOf(k)[2]); }).join(', ') + '. For a medication it only opens Lumen; it never marks a dose.' : 'A notification at ' + f.doses.filter(function (k) { return todOf(k)[2]; }).map(function (k) { return clock(todOf(k)[2]); }).join(', ') + ', with a Taken button.');
+    if (f.doses.some(function (k) { return todOf(k)[2]; })) h += toggle('fpremind', !!f.remind, 'Remind me at each dose', f.doses.filter(function (k) { return todOf(k)[2]; }).map(function (k) { return clock(todOf(k)[2]); }).join(', ') + (f.med ? '. Tap it to log.' : ', with a Taken button'));
     h += fld('On hand <i>optional, in doses; Lumen counts down as you take them</i>', inp('sf-stock', f.stock, ' type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 60"'));
     // Several ingredients (a multivitamin, gummies): copied from the label, per serving. Folded away unless used.
     var ingN = String(f.ingsText || '').trim() ? String(f.ingsText).trim().split('\n').length : 0;

@@ -995,7 +995,7 @@ public class MainActivity extends Activity {
                 pendingExport = files;
                 return launch(cb, REQ_TREE, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE));
             }
-            case "setReminders": return Phone.setReminders(this, a.getJSONArray("items"), a.optInt("bundle", 5)) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
+            case "setReminders": return Phone.setReminders(this, a.getJSONArray("items"), a.optInt("bundle", 5), a.optJSONArray("done")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
             case "setWidget": return Phone.setWidget(this, a.getJSONObject("data")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
             case "takeActions": o.put("items", Phone.takeActions(this)); return o.toString();
             case "ackActions": Phone.ackActions(this, a.getJSONArray("ids")); return "{\"ok\":true}";
