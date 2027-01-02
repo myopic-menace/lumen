@@ -820,7 +820,7 @@
       if (src) {
         if (it && /^\d/.test(it.name) && FD.toks(p).join(' ').indexOf(FD.toks(it.name).join(' ')) === 0) am = { q: null, unit: null, size: null, k: 1, rest: p }; // the number is its name
         if (it && it.unit && /^(g|gram|grams|ml|oz|ounce|ounces|kg|lb|cup|cups|tbsp|tsp)\b/.test(it.unit) && am.q !== null && !am.unit && !/^pieces?$/.test((FD.share(it, am, am.rest) || {}).unit)) am = { q: null, unit: null, size: am.size, k: am.k * am.q, rest: am.rest };
-        if (it && am.unit && /^(g|kg|oz|lb)$/.test(am.unit) && convert(1, am.unit, String(it.unit || '').toLowerCase().replace(/ .*$/, '')) === null && !it.grams && !FD.BASICS.some(function (x) { return x.name === it.name && x.unit === it.unit && x.grams; })) { unknown.push({ phrase: p, qty: null }); return; }
+        if (it && am.unit && /^(g|kg|oz|lb)$/.test(am.unit) && convert(1, am.unit, String(it.unit || '').toLowerCase().replace(/ .*$/, '')) === null && !it.grams && !FD.BASICS.some(function (x) { return x.name === it.name && x.unit === it.unit && x.grams; })) { var wb = FD.find(am.rest); if (wb && !wb.near && FD.share(wb.x, am, am.rest)) it = null; /* Lumen's own list knows what it weighs */ else { unknown.push({ phrase: p, qty: null }); return; } }
         if (!it && bi.q && am.q === null && !am.unit) am.k *= bi.q;
         food(it ? { x: it, it: it } : bi, am, pi, div); return;
       }
