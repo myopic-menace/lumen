@@ -79,7 +79,7 @@
       var c = LP.credit(s.k, w, s.ask), n = next.steps.filter(function (x) { return x.k === s.k; })[0];
       return { k: s.k, ask: s.ask, did: w[LP.TRACKS[s.k].k], c: c, got: c === null ? 'none' : c >= 0.95 ? 'all' : c >= 0.85 ? 'close' : c >= 0.5 ? 'part' : 'far', next: n ? { state: n.state, ask: n.ask, why: n.why } : null };
     });
-    return { steps: L, part: !!asked.part, sick: !!w.sick, away: !!w.away, off: w.off >= 4, added: next.steps.map(function (s) { return s.k; }).filter(function (k) { return was.indexOf(k) < 0; }),
+    return { steps: L, part: !!asked.part, sick: !!w.sick, away: !!w.away, off: w.off >= 4, active: w.mod + 2 * w.vig >= 150, added: next.steps.map(function (s) { return s.k; }).filter(function (k) { return was.indexOf(k) < 0; }),
       change: asked.score !== null && next.score.score !== null ? next.score.score - asked.score : null };
   }
   var api = { monday: monday, week: week, weeks: weeks, step: step, slim: slim, look: look };

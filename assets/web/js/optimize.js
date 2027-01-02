@@ -42,6 +42,12 @@
     // own weekly ramp, when it sets steps, is already adaptive and comes first.
     const auto=!rm.steps && S.stepAuto && S.stepAuto.on!==false && S.stepAuto.goal>0 ? {steps:S.stepAuto.goal} : {};
     const g=Object.assign({sleep:8,steps:8000,cal:400},S.goals,key ? S.plans[key] : {},rm,auto,rm.stepsOn && rm.stepsOn.day===d && rm.stepsOn.n>0 ? {steps:rm.stepsOn.n} : {},{rest:!!S.restDays?.[d]});
+    // Before there are 14 nights for those targets the longevity plan already has this week's cardio and strength: the same
+    // numbers here, so Health never holds a first week against the general guide while the roadmap asks for 30 minutes.
+    const lp=!S.sample && !(S.roadmap && S.roadmap.on) && S.longPlan && S.longPlan.now && d>=S.longPlan.week && d<=SC.addDays(S.longPlan.week,6) ? S.longPlan.now.steps||[] : [];
+    const ask=k=>(lp.find(s=>s.k===k)||{}).ask||0, LD=typeof module==='object' && module.exports ? require('./longday.js') : root.LumenLongDay;
+    if (!g.aerobic && ask('easy')) g.aerobic=Math.max(30,Math.round((ask('easy')+ask('hard'))/5)*5);
+    if (!g.strength && ask('strength') && LD) g.strength=LD.sessions('strength',ask('strength'))[0];
     // The day's mode scales the movement targets: Push asks a quarter more, a minimum viable day about 60%.
     const mode=g.rest ? 'rest' : S.gear && S.gear.day===d ? S.gear.mode : S.gearHistory?.[d] || 'focus';
     const f=mode==='push' ? 1.25 : mode==='mvd' ? 0.6 : 1;
