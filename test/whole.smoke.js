@@ -20,7 +20,7 @@ check('and one next step', (A.text().match(/Your one next step/g) || []).length 
 check('no overall score is made up', !/overall|out of 100/i.test(A.text()), A);
 WH.KEYS.forEach(function (k) {
   A.click('mwhsel', k); check(k + ' shows its card', clean(A) && new RegExp('data-act="mwhopen" data-id="' + k + '"').test(A.html()), A);
-  A.click('mwhopen', k); check(k + ' has a page', /How it is rated/.test(A.text()) && clean(A), A);
+  A.click('mwhopen', k); check(k + ' has a page', /class="hl-i"/.test(A.html()) && /Roadmap|First rating|Raises it|Keeps it/.test(A.text()) && clean(A), A);
   A.back(); check('back from ' + k + ' is the wheel', /wh-wheel/.test(A.html()), A);
 });
 A.back(); check('and back again is Trends', /<h1>Health<\/h1>/.test(A.html()), A);

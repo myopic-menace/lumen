@@ -15,7 +15,7 @@ const tick = A => { A.ticks.slice().forEach(f => f()); A.flush(); };
   const before = JSON.stringify(A.st().days); A.click('mopen', 'strain'); check('its page says the word, twelve weeks and what it is made of', /(Low|Moderate|High)/.test(A.text()) && (A.html().match(/<i class="l[n012]/g) || []).length === 12 && /Resting heart rate/.test(A.text()) && /not a diagnosis/.test(A.text()), A.text());
   A.click('mback'); check('back goes to Health', /Long-term stress/.test(A.text()), A.text());
   A.tab('trends'); A.click('vtopic', 'sleep'); check('Sleep has the body clock on one line', /data-id="clock"><b>Body clock<\/b><i>[\d:]+ [AP]M to/.test(A.html()), A.text());
-  A.click('mopen', 'clock'); check('its page shows natural, weekday and weekend nights', /Natural/.test(A.text()) && /Weekdays/.test(A.text()) && /Weekends/.test(A.text()) && /give or take \d+ min/.test(A.text()), A.text());
+  A.click('mopen', 'clock'); check('its page says natural sleep once, and how far weekdays and weekends are from it', /Natural/.test(A.text()) && /Weekdays/.test(A.text()) && /Weekends (\d.*?(later|earlier)|The same)/.test(A.text()) && /Give or take \d+ min/.test(A.text()), A.text());
   check('neither writes anything into the days', JSON.stringify(A.st().days) === before);
   A = open(s => { const k = Object.keys(s.days).sort().slice(-12), d = {}; k.forEach(x => { d[x] = s.days[x]; }); s.days = d; }); A.tab('trends'); A.click('mopen', 'strain'); check('twelve nights in: still learning, and how many more', /Learning/.test(A.text()) && /Needs \d+ more nights/.test(A.text()), A.text());
   A.click('mback'); A.click('mopen', 'clock'); check('the body clock too', /Learning/.test(A.text()) && /of 30 nights so far/.test(A.text()), A.text());

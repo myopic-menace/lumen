@@ -447,7 +447,7 @@ A.type('tq', '');
 A.click('vopen', 'sleep:total'); A.range(30);
 check('the change names its dates and what it is compared with', /Last 30 days · Nov 14–Dec 13 \d+h \d+m average ([↑↓] \d+ min vs|About the same as) the 30 days before/.test(A.text()), A);
 check('its chart is the first and only chart, with missing nights left as gaps', count(A, /class="tchart"/g) === 1 && count(A, /<path class="run"/g) >= 3 && /26 of 30 nights .*?A gap is a night with no reading\./.test(A.text()), A);
-check('the comparison is spelled out, with the previous dates and how many nights', /The comparison The previous 30 days \(Oct 15–Nov 13\) averaged \d+h \d+m over 29 nights\./.test(A.text()) && /Nights with no reading are left out, not counted as zero\./.test(A.text()), A);
+check('the comparison is spelled out, with the previous dates and how many nights', /The previous 30 days \(Oct 15–Nov 13\) averaged \d+h \d+m over 29 nights\./.test(A.text()) && /Nights with no reading are left out, not counted as zero\./.test(A.text()), A);
 check('and it says which source both periods use', /Both periods use only nights from the ring export\./.test(A.text()), A);
 check('the chart axis is in round hours down the left', /<text class="ax" x="0" y="[\d.]+">\dh<\/text>/.test(A.html()), A);
 A.click('vopen', 'activity:steps');
@@ -458,7 +458,7 @@ A.click('vopen', 'sleep:total'); A.range(7);
 check('7 days: held against your usual, the 4 weeks before', /Last 7 days · Dec 7–13/.test(A.text()) && /your usual/.test(A.text()) && /Your usual, the 4 weeks before \(Nov 9–Dec 6\)/.test(A.text()), A);
 A.range(30);
 A.click('vopen', 'sleep:total');
-check('More in Sleep offers its other measures', /More in Sleep/.test(A.text()) && /data-act="vmeasure" data-id="sleep"/.test(A.html()) && clean(A), A);
+check('More in Sleep offers its other measures', /Other sleep numbers/.test(A.text()) && /data-act="vmeasure" data-id="sleep"/.test(A.html()) && clean(A), A);
 A.click('vstar', 'total');
 check('the star takes a metric off the top of Trends', A.st().trendPins.join() === 'hrv,activeCal' && /data-act="vstar" data-id="total" aria-pressed="false"/.test(A.html()), A);
 A.click('vstar', 'total');
@@ -535,7 +535,7 @@ check('and what was logged has its numbers', /data-act="vopen" data-id="food:kca
   }
   const a = app(ws, { clock: { now: NOON } }); a.tab('trends'); a.click('vtab', 'help');
   check('0.97: steps cost points, with the walk days against the others as bars', /Walk about [\d,]+ more steps a day \+\d+ Movement Walk logged 7,\d+ No walk 4,\d+ \d+ and \d+ days [^]*?Days with a logged walk go further\./.test(a.text()) && clean(a), a);
-  check('0.97: at most one card for each score, the biggest gain first', (() => { const g = [...a.html().matchAll(/class="pt-gain"[^>]*data-id="(\w+)"[^>]*><b>\+(\d+)<\/b>/g)].map(m => [m[1], +m[2]]); return g.length > 0 && g.length <= 3 && new Set(g.map(x => x[0])).size === g.length && g.every((x, i) => !i || g[i - 1][1] >= x[1]) && g.every(x => x[1] >= 3); })(), a);
+  check('0.97: at most one card for each score, the biggest gain first', (() => { const g = [...a.html().matchAll(/<em class="up">\+(\d+)<\/em> (Readiness|Sleep|Movement)/g)].map(m => [m[2], +m[1]]); return g.length > 0 && g.length <= 3 && new Set(g.map(x => x[0])).size === g.length && g.every((x, i) => !i || g[i - 1][1] >= x[1]) && g.every(x => x[1] >= 3); })(), a);
   // Today's Movement is not over: changing it changes nothing here.
   const tile = B => { B.click('vtopic', 'move'); return /Movement score \d+/.exec(B.text())[0]; };
   const later = JSON.parse(JSON.stringify(ws)); later.days[DAY].steps = 22000; later.days[DAY].activeCal = 1500;
@@ -1100,7 +1100,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('0.83: the list of nights shows them, newest first, marked with where they came from', count(X1, /<em class="dx ">ring<\/em>/g) === 4 && X1.html().indexOf('data-id="' + ago(0) + '"><span class="tn">Sun, Dec 13') > 0, X1);
   X1.click('vpick', ago(1));
   check('0.83: tapping one says it is from the ring and not in the average', /From the ring, so not in the average/.test(X1.text()) && /Saturday, Dec 12/i.test(X1.text()), X1);
-  check('0.83: a chart with one source reads as before', /30 of 30 nights i /.test(X0.text()) && !/drawn fainter/.test(X0.text()) && count(X0, /class="run oth"/g) === 0 && count(X0, /<em class="dx ">ring<\/em>/g) === 0, X0);
+  check('0.83: a chart with one source reads as before', /30 of 30 nights /.test(X0.text()) && !/drawn fainter/.test(X0.text()) && count(X0, /class="run oth"/g) === 0 && count(X0, /<em class="dx ">ring<\/em>/g) === 0, X0);
 
   var X2 = app(switched(4), { clock: { now: NOON } }); X2.tab('trends'); X2.click('vweek', 'total');
   check('0.83: the Sleep week keeps the nights from before the change as fainter bars with their numbers', count(X2, /<i class="oth" style="height:\d+px;[^"]*;opacity:\.38"><\/i>/g) === 3 && count(X2, /<small>–<\/small>/g) === 0 &&
