@@ -7714,27 +7714,25 @@
   function bundleForm() {
     var b = bundle, rows = bundleRows(b.from), days = bundleDays(b.to), n = rows.filter(function (e) { return b.pick[e.id] && !bundleLate(e); }).length;
     var h = '<div class="fhdr"><button class="iconbtn" data-act="lbunno" aria-label="Back to Log">' + ic('back') + '</button><h2>Repeat from another day</h2></div>';
-    h += '<div class="glass card"><p class="small muted">Copies go to ' + esc(nice(b.to)) + '. Nothing is saved until you tap Add.</p><div class="kicker">From</div><div class="chips">' + days.map(function (d) {
+    h += '<div class="glass card"><div class="kicker">From</div><div class="chips">' + days.map(function (d) {
       return '<button class="chip' + (d === b.from ? ' on' : '') + '" aria-pressed="' + (d === b.from) + '" data-act="lbunday" data-id="' + d + '">' + esc(d === SC.addDays(today(), -1) ? 'Yesterday' : nice(d, true)) + '</button>';
     }).join('') + '</div>';
     if (b.to === today()) h += '<div class="kicker" style="margin-top:10px">Time</div><div class="chips">' + [['now', 'Now'], ['same', 'Same times as then']].map(function (m) {
       return '<button class="chip' + (b.mode === m[0] ? ' on' : '') + '" aria-pressed="' + (b.mode === m[0]) + '" data-act="lbunmode" data-id="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>';
-    else h += '<p class="small muted" style="margin-top:10px">Each copy keeps the clock time it had on ' + esc(nice(b.from, true)) + '.</p>';
     h += '</div>';
     (byMeal() ? [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snack']] : []).concat([['food', 'Food'], ['water', 'Water'], ['supplement', 'Supplements and meds']]).forEach(function (g) {
       var list = rows.filter(function (e) { return (e.type === 'food' ? (byMeal() && ['breakfast', 'lunch', 'dinner', 'snack'].indexOf(e.meal) >= 0 ? e.meal : 'food') : e.type) === g[0]; });
       if (!list.length) return;
-      h += '<div class="glass card bunlist"><div class="kicker">' + g[1] + '</div>' + (g[0] === 'supplement' ? '<p class="small muted">Not ticked for you. Tick a dose only if you took it.</p>' : '');
+      h += '<div class="glass card bunlist"><div class="kicker">' + g[1] + '</div>' + '';
       list.forEach(function (e) {
         var f = fmtEntry(e), late = bundleLate(e), on = !!b.pick[e.id] && !late;
-        var detail = late ? 'Later than now' : e.type === 'food' ? foodSub(e) : e.type === 'supplement' ? LS.doseWords(e.dose, e.unit) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') : f.detail;
+        var detail = late ? 'Later than now' : e.type === 'food' ? (Number.isFinite(e.kcal) ? kcalWords(e) : '') : e.type === 'supplement' ? LS.doseWords(e.dose, e.unit) : f.detail;
         h += '<button class="erow' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '"' + (late ? ' disabled' : '') + ' data-act="lbunpick" data-id="' + esc(e.id) + '">' + '<span class="tickbox' + (on ? ' on' : '') + '">' + (on ? ic('check') : '') + '</span>' +
-          '<span class="k"><b>' + esc(f.name) + '</b>' + (detail ? '<i>' + esc(detail) + '</i>' : '') + '</span><span class="t">' + esc(clock(e.at.slice(11))) + '</span></button>';
+          '<span class="k"><b>' + esc(e.type === 'food' ? foodShort(e) : e.type === 'supplement' ? suppShort(e.name) : f.name) + '</b></span><span class="t">' + esc((detail ? detail + ' · ' : '') + (late ? '' : clock(e.at.slice(11)))).replace(/ · $/, '') + '</span></button>';
       });
       h += '</div>';
     });
-    return h + '<button class="btn" data-act="lbungo"' + (n ? '' : ' disabled') + '>Add ' + (n ? n + (n === 1 ? ' entry' : ' entries') : 'entries') + '</button><button class="btn ghost" data-act="lbunno">Cancel</button>' +
-      '<p class="small muted">The ticked entries are saved together, or none are if one can’t be. Undo takes back only these.</p>';
+    return h + '<button class="btn" data-act="lbungo"' + (n ? '' : ' disabled') + '>Add ' + (n ? n + (n === 1 ? ' entry' : ' entries') : 'entries') + '</button>';
   }
   function bundleSave() {
     var b = bundle, src = bundleRows(b.from).filter(function (e) { return b.pick[e.id] && !bundleLate(e); });
@@ -9269,7 +9267,7 @@
       (!n ? '' : '<button class="ll-totals" data-act="lpane" data-id="food" aria-label="Food page. ' + esc(st.join(', ')) + '">' + ic('food') + '<b>' + esc(/^–/.test(st[0]) ? 'Food' : st[0]) + '</b>' + ic('chev') + '</button>') +
       (open.length ? '<div class="glass ll-list">' + open.map(llItem).join('') + '</div>' : d === today() ? '<p class="ll-clear">' + ic('check') + 'Nothing due</p>' : '') +
       (later.length ? '<button class="ll-later" data-act="lllater" aria-expanded="' + ll.later + '" aria-label="Later today, ' + later.length + '">' + ic('clock') + '<b>' + esc(clock(LR.hm(later[0].min))) + '</b><i>' + esc(later[0].name) + (later.length > 1 ? ' +' + (later.length - 1) : '') + '</i>' + ic('down') + '</button>' + (ll.later ? '<div class="glass ll-list">' + later.map(llItem).join('') + '</div>' : '') : '') +
-      (n ? '<button class="ll-later ll-done" data-act="lldone" aria-expanded="' + ll.done + '">' + ic('check') + '<b>' + n + ' logged</b><i></i>' + ic('down') + '</button>' + (ll.done ? '<div class="glass ll-list ll-rows">' + rows.map(llRow).join('') + '</div>' : '') : '<p class="muted ll-none">' + (d === today() ? 'Nothing logged yet' : 'Nothing logged that day') + '</p>') +
+      (n ? '<button class="ll-later ll-done" data-act="lldone" aria-expanded="' + ll.done + '">' + ic('check') + '<b>' + n + ' logged</b><i></i>' + ic('down') + '</button>' + (ll.done ? '<div class="glass ll-list ll-rows">' + rows.map(llRow).join('') + '</div>' : '') : '<p class="muted ll-none">' + (d === today() ? 'Nothing logged yet' : 'Nothing logged that day') + '</p>' + (d < today() && bundleDays(d).length ? '<div class="ll-links"><button class="linkbtn" data-act="llpage" data-id="lbun">Copy another day</button></div>' : '')) +
       '<div class="ll-foot"><div>' + llFast().map(function (k) { return '<button data-act="llkind" data-id="' + k[0] + '" aria-label="Log ' + esc(k[2].toLowerCase()) + '">' + ic(k[1]) + '</button>'; }).join('') + '<button class="ll-plus" data-act="fopen" data-id="events" aria-label="Log anything else">' + ic('plus') + '</button></div></div>' + llSheet();
   }
 

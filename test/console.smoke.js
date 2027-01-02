@@ -735,7 +735,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('the preview lists that day’s food, water and supplements, and leaves out a skipped dose', /Repeat from another day/.test(E.text()) && /Yesterday/.test(E.text()) && /Food Oats/.test(E.text()) &&
     /Rice bowl/.test(E.text()) && /Supplements and meds/.test(E.text()) && /Magnesium/.test(E.text()) && !/Zinc/.test(E.text()) && clean(E), E);
   check('for a copy made now, this meal and the water around it start ticked; nothing else', ticked() === 2 && /Add 2 entries/.test(E.text()), E);
-  check('supplements and meds never start ticked', /Not ticked for you\. Tick a dose only if you took it\./.test(E.text()) && new RegExp('aria-checked="false" data-act="lbunpick" data-id="' + bs.id + '"').test(E.html()), E);
+  check('supplements and meds never start ticked', new RegExp('aria-checked="false" data-act="lbunpick" data-id="' + bs.id + '"').test(E.html()), E);
   check('opening the preview saves nothing', todays().length === 1, E);
   E.click('lbunpick', bs.id);
   check('each row has its own tick', ticked() === 3 && /Add 3 entries/.test(E.text()), E);
@@ -760,7 +760,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   E.click('lbun'); E.back();
   check('the back button closes it too', /class="ll-foot"/.test(E.html()) && !/data-act="lbungo"/.test(E.html()), E);
   E.click('lday', ago(3)); E.click('lbun');
-  check('on an earlier day each copy keeps its clock time', /Each copy keeps the clock time it had on/.test(E.text()) && /Food Soup/.test(E.text()) && ticked() === 1, E);
+  check('on an earlier day each copy keeps its clock time', /Food Soup 250 kcal · 12:10 PM/.test(E.text()) && ticked() === 1, E);
   E.click('lbungo');
   check('and lands on that day', E.st().log.filter(function (x) { return !x.del && x.day === ago(3) && x.name === 'Soup' && x.at === ago(3) + 'T12:10'; }).length === 1, E);
   // One entry that can't be saved: none of the set is.
