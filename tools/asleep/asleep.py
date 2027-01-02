@@ -58,8 +58,9 @@ def boot():
 boot()
 sh('settings put global auto_time 0; settings put global auto_time_zone 0; cmd alarm set-timezone America/Denver; setprop persist.sys.timezone America/Denver; settings put global hide_error_dialogs 1; svc power stayon false; settings put system screen_off_timeout 1800000')
 adb('install', '-r', '-g', APK, t=300, ok=False); adb('install', '-r', HOST, t=300, ok=False)
-# 7:25 in Denver on the day it is there now
-day = time.strftime('%Y-%m-%d', time.gmtime(time.time() - 7 * 3600)); print('the morning of', day)
+# The latest 7:25 in Denver that has passed. The made-up clock must never run ahead of the real one: after the restart the phone
+# is back on the real time, and a reminder for then would already be hours old when it is set.
+day = time.strftime('%Y-%m-%d', time.gmtime(time.time() - (14 * 60 + 25) * 60)); print('the morning of', day)
 import calendar
 T0 = calendar.timegm(time.strptime(day + ' 14:25', '%Y-%m-%d %H:%M'))
 sh(f'date -u @{T0}'); note('the clock says ' + sh('date').strip())

@@ -187,7 +187,7 @@ public final class Background extends BroadcastReceiver {
     }
     static void nudge(Context c, int after) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL_MOVE, "Move nudges", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL_MOVE, "Nudge after sitting still", NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("lumenAct", "flow").putExtra("lumenId", "move");
         String span = after >= 120 ? (after / 60) + " hours" : after == 60 ? "an hour" : after + " minutes";
@@ -208,7 +208,7 @@ public final class Background extends BroadcastReceiver {
         return String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH));
     }
     private static void mark(Context c, String name) { try { RingLink.write(c, name, dayKey()); } catch (Exception e) { App.logError(c, "morning read mark: " + e.getMessage()); } }
-    static long nextMorning(Context c, boolean retry) {
+    static long nextMorning(Context c, int retry) { // retry: in this many minutes, 0 for the next set time
         JSONObject mo = cfg(c).optJSONObject("morning");
         if (mo == null || !mo.optBoolean("on")) return -1;
         int at = mo.optInt("at", 450);
@@ -217,11 +217,12 @@ public final class Background extends BroadcastReceiver {
         boolean doneToday = dayKey().equals(RingLink.read(c, "bgDay"));
         k.set(Calendar.HOUR_OF_DAY, at / 60); k.set(Calendar.MINUTE, at % 60); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0);
         long t = k.getTimeInMillis();
-        if (retry && !doneToday && minuteOfDay(now) < 720 && now >= t) return now + 20 * 60000L;
+        if (retry > 0 && !doneToday && minuteOfDay(now) < 720 && now >= t) return now + retry * 60000L;
         if (doneToday || now >= t + 5 * 3600000L || minuteOfDay(now) >= 720) { k.add(Calendar.DAY_OF_MONTH, 1); t = k.getTimeInMillis(); }
         return Math.max(t, now + 60000L);
     }
-    static void scheduleRing(Context c, boolean retry) {
+    static void scheduleRing(Context c, boolean retry) { scheduleRing(c, retry ? 20 : 0); }
+    static void scheduleRing(Context c, int retry) {
         JobScheduler js = c.getSystemService(JobScheduler.class);
         long at = nextMorning(c, retry);
         AlarmManager am = c.getSystemService(AlarmManager.class);
@@ -299,7 +300,8 @@ public final class Background extends BroadcastReceiver {
                 if (ok) mark(c, "bgDay");
                 over(c, !ok);
             }
-            private void over(Context c, boolean again) { reading = false; jobFinished(p, false); scheduleRing(c, again); }
+            private void over(Context c, boolean again) { reading = false; jobFinished(p, false);
+                scheduleRing(c, !again ? 0 : rd.over ? 2 : 20); } // cut short by Android: the rest of the night is a short read, so it needn't wait
             }, "lumen-ring-job").start();
             return true;
         }
@@ -373,7 +375,7 @@ public final class Background extends BroadcastReceiver {
         if (seen < 0) return;
         try { st.put("last", now); st.put("bpm", seen); Phone.writeJson(c, "hralert.json", st); } catch (Exception ignored) { }
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL_HR, "Heart rate at rest", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL_HR, "Heart rate up while still", NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("lumenAct", "breathe").putExtra("lumenId", "slow");
         Notification n = new Notification.Builder(c, CHANNEL_HR)

@@ -590,7 +590,7 @@ check('from Settings, back returns to Trends', A.back() === true && /<h1>Health<
 A.click('settings'); A.tab('today');
 check('a tab tap from Settings just goes to that tab', /class="sk-tiles"/.test(A.html()), A);
 A.click('ringcard');
-check('the freshness line opens the ring page, and back returns to Today', /Ring/.test(A.text()) && A.back() === true && A.back() === true && /class="sk-tiles"/.test(A.html()), A);
+check('the freshness line opens the ring page, and back returns to Today', /Ring/.test(A.text()) && A.back() === true && /class="sk-tiles"/.test(A.html()), A);
 
 /* ---------- offline: nothing here needs a network ---------- */
 A = app(usual(), { native: true, clock: { now: NOON } });

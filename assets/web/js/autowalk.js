@@ -44,8 +44,12 @@
     return left + Math.max(0, end - at);
   }
   // Whether this log entry already accounts for the movement m.
-  function covers(e, m, log) {
-    if (e.id === idOf(m)) return !e.redo; // logged, moved to another time or deleted: once is enough
+  function covers(e, m, log, moves) {
+    if (e.id === idOf(m)) { // logged, moved to another time or deleted: once is enough
+      if (!e.del || !e.by) return !e.redo;
+      var by = log.filter(function (x) { return x.id === e.by && !x.del; })[0]; // it stepped aside for this one; is that still the same walk?
+      return !by || covers(by, m, log, moves);
+    }
     var t = ms(e.at), s = ms(m.start), end = ms(m.end);
     if (!(t >= 0)) return false;
     var ring = String(e.id).indexOf('ring-mv-') === 0;
@@ -60,6 +64,14 @@
     if (ring) return m.u > 0 && e.u > 0 ? e.u < m.u + (end - s) / 1000 && e.u + len / 1000 > m.u : t < end && t + len > s;
     var x = exact(e); if (x) return shared(x[0], x[1], s, end) > 0 && end - s - shared(x[0], x[1], s, end) < REST;
     len = Math.max(EDGE, len);
+    /* A typed time can be the start or the end. With the other stretches of the day at hand, the reading the ring saw more
+       of counts, and then only what it really overlaps: a walk typed at 9:12 left no room for the one that ended at 7:54. */
+    var seen = function (a, b) { return (moves || []).reduce(function (n, x) { return n + shared(a, b, ms(x.start), ms(x.end)); }, 0); };
+    var near = function (k) { return (moves || []).some(function (x) { return Math.abs(ms(x[k]) - t) <= EDGE / 3; }); }, began = near('start'), ended = near('end');
+    var after = seen(t, t + len), before = seen(t - len, t);
+    if (began && !ended) before = 0; else if (ended && !began) after = 0; // a stretch that starts, or ends, at the typed time settles it
+    var from = after > before ? t : t - len, to = from + len;
+    if (after !== before && (began !== ended || Math.max(after, before) >= len / 2)) return shared(from, to, s, end) > 0;
     return t - len <= end + EDGE && t + len >= s - EDGE;
   }
   /* How many of a workout's minutes were at a brisk pace, whatever the heart rate did: all of them when the distance says
@@ -83,7 +95,8 @@
     var added = [];
     if (S.sample) return added;
     if (!S.walkFrom) S.walkFrom = addDays(today, -1);
-    var live = S.workout && !S.workout.endAt;
+    var live = S.workout && !S.workout.endAt, all = [];
+    for (var j = BACK + 1; j >= 0; j--) { var w = S.days[addDays(today, -j)]; if (w && Array.isArray(w.moves)) all = all.concat(w.moves); }
     for (var i = BACK; i >= 0; i--) {
       var d = addDays(today, -i), r = S.days[d];
       if (d < S.walkFrom || !r || !Array.isArray(r.moves)) continue;
@@ -94,11 +107,12 @@
       });
       r.moves.filter(isWalk).forEach(function (m) {
         var free = Math.round(spare(m, S.log) / 60000), part = free < Math.round((ms(m.end) - ms(m.start)) / 60000), min = part ? Math.min(m.min, free) : m.min;
-        var hits = S.log.filter(function (e) { return covers(e, m, S.log); });
+        var hits = S.log.filter(function (e) { return covers(e, m, S.log, all); });
         var mine = hits.filter(function (e) { return !e.del && untouched(e); })[0];
-        var other = hits.some(function (e) { return e !== mine && !e.del && !auto(e) && e.type !== 'strength'; });
+        var other = hits.filter(function (e) { return e !== mine && !e.del && !auto(e) && e.type !== 'strength'; })[0];
         if (mine) {
-          if (other || part && free * 60000 < REST) LS.remove(S, mine.id);
+          if (other) { LS.remove(S, mine.id); mine.by = other.id; }
+          else if (part && free * 60000 < REST) LS.remove(S, mine.id);
           else if (min > mine.min || part && min < mine.min) LS.update(S, mine.id, { min: min }).auto = min;
           return;
         }
@@ -118,17 +132,18 @@
   function settle(S, LS, today) {
     var from = addDays(today, -BACK), n = 0, L = (S.log || []).filter(function (e) { return e && !e.del && e.day >= from && (e.type === 'cardio' || e.type === 'workout') && e.min > 0; });
     var own = L.filter(function (e) { return e.src !== 'hc' && !auto(e); }); if (!own.length) return 0;
-    L.forEach(function (h) { if (h.src === 'hc' && own.some(function (e) { return sameAs(e, h.at, h.min); })) { LS.remove(S, h.id); n++; } });
+    L.forEach(function (h) { if (h.src === 'hc' && own.some(function (e) { return sameAs(e, h.at, h.min, S.days); })) { LS.remove(S, h.id); n++; } });
     return n;
   }
   /* Whether a workout in the log is the session that ran from `at` for `min` minutes: they share half of it.
      A typed time can also be the end, and then two thirds of it have to agree. */
-  function sameAs(e, at, min) {
+  function sameAs(e, at, min, days) {
     var t = ms(e.at), s = ms(at), len = (e.min > 0 ? e.min : 30) * 60000, own = min * 60000, x = exact(e), over;
     if (!(t >= 0) || !(s >= 0)) return false;
     over = x ? shared(x[0], x[1], s, s + own) : shared(t, t + len, s, s + own);
     if (over >= own / 2) return true;
-    return !x && shared(t - len, t, s, s + own) >= own * 2 / 3;
+    var r = (days || {})[String(e.at).slice(0, 10)], began = ((r && r.moves) || []).some(function (m) { return Math.abs(ms(m.start) - t) <= EDGE / 3; }); // the ring saw it start then
+    return !x && !began && own >= len / 2 && shared(t - len, t, s, s + own) >= own * 2 / 3; // a short one that fits before a long one is another session
   }
 
   /* Steps come from the phone, which counts nothing on a walk it was not taken on. walked: the minutes the ring or the log
@@ -141,6 +156,6 @@
     return Math.max(ring, log) >= 10 && r.steps < 50 * Math.max(ring, log);
   }
 
-  var api = { run: run, settle: settle, sameAs: sameAs, stepsShort: stepsShort, brisk: brisk, isWalk: isWalk, covers: covers, idOf: idOf, NOTE: NOTE, RUN: RUN };
+  var api = { run: run, settle: settle, sameAs: sameAs, stepsShort: stepsShort, brisk: brisk, isWalk: isWalk, covers: covers, untouched: untouched, idOf: idOf, NOTE: NOTE, RUN: RUN };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenWalks = api;
 })(this);

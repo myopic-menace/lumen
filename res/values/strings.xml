@@ -6,8 +6,8 @@
     <string name="widget_desc">Your one next step, and a tap for water.</string>
     <string name="sc_food">Food</string>
     <string name="sc_food_long">Log food</string>
-    <string name="sc_supp">Supps</string>
-    <string name="sc_supp_long">Supps and meds</string>
+    <string name="sc_supp">Supplements</string>
+    <string name="sc_supp_long">Supplements and meds</string>
     <string name="sc_checkin">Check-in</string>
     <string name="sc_checkin_long">Check in</string>
     <string name="sc_move">Workout</string>
@@ -16,6 +16,6 @@
     <string name="health_desc">Readiness, sleep, HRV and resting heart rate from the ring, with the day they are from. Read only.</string>
     <string name="scores_title">Today\'s scores</string>
     <string name="scores_desc">Readiness, sleep and movement scores for today. Read only.</string>
-    <string name="activity_title">Activity</string>
+    <string name="activity_title">Movement</string>
     <string name="activity_desc">Movement score, steps, active calories and cardio this week against your targets. Read only.</string>
 </resources>

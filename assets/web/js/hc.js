@@ -300,6 +300,11 @@
   var CARDIO = { 4: 1, 5: 1, 21: 1, 31: 1, 33: 1, 34: 1, 44: 1, 48: 1, 49: 1, 53: 1, 59: 1, 60: 1, 61: 1 };
   function stampOf(ms, offSec) { return iso(ms, offSec).slice(0, 16); }
   function minsOf(at) { var m = /^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/.exec(at || ''); return m ? Date.parse(m[1] + 'T00:00:00Z') / 60000 + (+m[2]) * 60 + (+m[3]) : null; }
+  // A walk, or a workout the other app doesn't name: no more than the ring's own walk already says.
+  function plain(x) { return x.type === 53 || !EX[x.type] || x.type === 58; }
+  /* A walk the ring logged by itself is a guess at what it was. A bike ride, a hike or weights from another app says more,
+     and so does a walk at least ten minutes longer, so the guess gives way (autowalk.js run takes it out). */
+  function gives(e, x, min) { return WK.untouched(e) && (!plain(x) || min >= e.min + 10); }
   function auto(raw, S) {
     var out = { entries: [], steps: {} }, log = (S && S.log) || [], days = (S && S.days) || {}, ids = {};
     if ((raw.ex || []).length) log.forEach(function (e) { ids[e.id] = 1; }); // most reads bring no workout
@@ -316,10 +321,11 @@
       // Back-to-back sessions that don't overlap stay separate. A manual entry with no length counts as 30 min.
       var near = log.some(function (e) {
         if (e.del || e.src === 'hc' || (e.type !== 'cardio' && e.type !== 'workout')) return false;
+        if (gives(e, x, min)) return false;
         var et = minsOf(e.at); if (et === null) return false;
         var em = e.min > 0 ? e.min : 30;
-        return et < t + min - 5 && t < et + em - 5 || WK.sameAs(e, at, min);
-      }) || log.some(function (e) { return e.del && /^ring-mv-/.test(e.id) && Math.abs(minsOf(e.at) - t) <= 10; }); // a noticed walk that was deleted stays deleted
+        return et < t + min - 5 && t < et + em - 5 || WK.sameAs(e, at, min, days);
+      }) || log.some(function (e) { return plain(x) && e.del && !e.redo && /^ring-mv-/.test(e.id) && Math.abs(minsOf(e.at) - t) <= 10; }); // a noticed walk that was deleted stays deleted; one Lumen took back itself (redo) says nothing
       if (near || twice(from, t, min)) return;
       taken.push({ app: from, t: t, min: min });
       var name = x.title || exName(x.type), app = appName(x.o);
