@@ -1,7 +1,7 @@
 /* Lumen app: screens, storage and import. Everything stays on the phone. */
 (function () {
   'use strict';
-  var ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, SG = window.LumenStages, LS = window.LumenStore, HB = window.LumenHabits, PA = window.LumenPast, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, SAID = window.LumenSaid, MU = window.LumenMuscle, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, HE = window.LumenHelps, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
+  var ZN = window.LumenZones, HW = window.LumenHCWrite, BP = window.LumenBP, OP = window.LumenOptimize, P = window.LumenParse, SC = window.LumenScore, SM = window.LumenSample, RG = window.LumenRing, RJ = window.LumenRingJob, SG = window.LumenStages, LS = window.LumenStore, HB = window.LumenHabits, PA = window.LumenPast, QZ = window.LumenQuiz, HC = window.LumenHC, GP = window.LumenGym, PR = window.LumenProgress, IN = window.LumenInsights, VO = window.LumenVoice, SAID = window.LumenSaid, MU = window.LumenMuscle, LB = window.LumenLookback, BR = window.LumenBathroom, SX = window.LumenSexual, CL = window.LumenClear, RW = window.LumenRingWhy, WA = window.LumenWatch, WH = window.LumenWhole, CK = window.LumenCheckups, BL = window.LumenBalance, CR = window.LumenCare, NT = window.LumenNotice, PE = window.LumenPersonal, IG = window.LumenIngredients, FD = window.LumenFoods, SR = window.LumenSources, CY = window.LumenCycle, GL = window.LumenGLP, AL = window.LumenAltitude, OX = window.LumenOura, DT = window.LumenDaytime, PL = window.LumenPlace, MN = window.LumenMeno, FY = window.LumenFoodDay, RT = window.LumenRemTimes, LR = window.LumenLogRows, DL = window.LumenDaylight, PO = window.LumenPoints, HE = window.LumenHelps, LG = window.LumenLongevity, FW = window.LumenFit, WK = window.LumenWalks, CA = window.LumenCalm, BN = window.LumenBurn, DS = window.LumenDay, MX = window.LumenMealPlan;
   var L = window.Lumen = { version: '0.43.0' };
   // The maker's app (through Health Connect), its export and Lumen's direct read are one ring for baselines (score.js).
   SC.sameRing(HC.RING_APP);
@@ -510,7 +510,7 @@
     return cache[k];
   }
   // The phone missed a walk that day, so its step count is not the day's (autowalk.js).
-  function stepsShort(d) { var k = 'short:' + d; if (!(k in cache)) cache[k] = !S.sample && WK.stepsShort(S, d); return cache[k]; }
+  function stepsShort(d) { var k = 'short:' + d; if (!(k in cache)) cache[k] = !S.sample && WK.stepsShort(S, d, LS.forDay(S, d)); return cache[k]; }
   // The same day's training as it counted up to 0.143, and up to 0.147 (muscle work outside the gym left out), for the before and now page.
   function train147(d) { var k = 'train147:' + d; if (!(k in cache)) cache[k] = S.sample ? trainOf(d) : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }, function (e) { return WK.brisk(S, e); }); return cache[k]; }
   function trainBefore(d) { var k = 'train0:' + d; if (!(k in cache)) cache[k] = S.sample ? trainOf(d) : LG.train(LS.forDay(S, d), function (e) { return ZN.forEntry(S, e); }); return cache[k]; }
@@ -11947,16 +11947,27 @@
       return fetch(o.eventsUrl || rinfo.eventsUrl || '/ring/events', { cache: 'no-store' }).then(function (r) {
         if (r.ok === false) throw new Error('Reading file is unavailable. Tap Sync now to retry.');
         return r.text();
-      }).then(function (t) {
+      }).then(build);
+      function build(t) {
         // 0.65: only the days the new readings can change are rebuilt: from the midnight a day before the newest
         // reading saved last time. The ring keeps 14 days on the phone, and reading all of it every sync was slow.
         // Once, after the 0.126 corrections and again after 0.133 (broken nights) and 0.147.1 (awake mornings, nights cut short, short rests), all of it is read, so the nights and naps still on the phone are corrected too. Only
         // the nights: the calories, movement and daytime heart rate of days already saved stay as they are.
-        var since = 0, b = +S.ringBuiltTo || 0;
+        // 0.163: the reading itself is done in a worker (ringjob.js), so the screen keeps answering. Everything after it, from
+        // here to the save, still happens in one go against the records as they are then.
+        var since = 0, b = +S.ringBuiltTo || 0, how = S.ringRead;
         zoneTick(rinfo);
         if (b > 0) since = PL.dayBefore(b);
-        var redo = since > 0 && S.ringRead !== RING_READ;
-        var out = RG.build(t, calWeight().kg, redo ? 0 : since), n = 0, committed = false, walks = [];
+        var redo = since > 0 && how !== RING_READ, kg = calWeight().kg;
+        return RJ.start({ text: t, kg: kg, since: redo ? 0 : since, zones: S.sample ? [] : S.zones, paces: !S.paceRead && /^E 7e /m.test(t), stages: !!SG && S.stagesRead !== SG.HOW }).then(function (got) {
+          // A backup restored or a weight typed while it was reading: the answer was for other records, so read again.
+          if (!blocked && ((+S.ringBuiltTo || 0) !== b || S.ringRead !== how || calWeight().kg !== kg)) return build(t);
+          if (blocked) throw new Error('Lumen is paused. Tap Sync now to retry.');
+          return settle(got, since, redo, b);
+        });
+      }
+      function settle(got, since, redo, b) {
+        var out = got.out, n = 0, committed = false, walks = [];
         if (redo) RG.nightsOnly(out.days, RG.localDay(since));
         if ((o.events > 0 || out.events > 0) && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Tap Sync now to retry.');
         if (out.dated && Object.keys(out.days).length) {
@@ -11972,7 +11983,7 @@
           if (redo) S.ringOld = { at: today(), days: RG.keepOld(S.days, Object.keys(out.days)) };
           n = RG.merge(S.days, srcCheck(out.days, 'ring'));
           // Once: steps by the ring for the saved days still in the file. Only an empty place is filled.
-          if (!S.paceRead && /^E 7e /m.test(t)) { var paced = RG.pastPaces(t); Object.keys(paced).forEach(function (d) { var x = S.days[d]; if (x && x.stepsRing === undefined) x.stepsRing = paced[d]; }); S.paceRead = 1; }
+          if (!S.paceRead && got.paced) { var paced = got.paced; Object.keys(paced).forEach(function (d) { var x = S.days[d]; if (x && x.stepsRing === undefined) x.stepsRing = paced[d]; }); S.paceRead = 1; }
           // 0.51: daytime stress and restorative time against your own still daytime normal (daytime.js).
           if (DT) Object.keys(out.days).sort().forEach(function (d) { try { DT.apply(S.days, d); } catch (e) { } });
           stepsSeen(stepsWas);
@@ -11980,7 +11991,7 @@
           S.ringSyncs = (S.ringSyncs || 0) + 1;
           S.ringRead = RING_READ;
           // Once: stage estimates for the nights still on the phone that were saved without one. Nothing else of them changes.
-          if (SG && S.stagesRead !== SG.HOW) { try { RG.addStages(S.days, redo || !since ? out.days : RG.build(t, calWeight().kg, 0).days); S.stagesRead = SG.HOW; } catch (e) { } }
+          if (SG && S.stagesRead !== SG.HOW && got.all) { try { RG.addStages(S.days, redo || !since ? out.days : got.all); S.stagesRead = SG.HOW; } catch (e) { } }
           if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
           if (!saveNow()) { S = original; LS.touch(); cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;
@@ -11988,7 +11999,7 @@
         var ack = call('ringSaved', { transfer: transfer, prune: committed });
         if (!(ack && ack.ok)) throw new Error(ack && ack.error || 'The phone could not confirm this save. Tap Sync now to retry.');
         return { days: n, walks: walks };
-      });
+      }
   }
   function ringSync(quiet, replay) {
     if (!hasNative() || ringBusy) return;

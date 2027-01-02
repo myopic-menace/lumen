@@ -133,10 +133,10 @@
   /* Steps come from the phone, which counts nothing on a walk it was not taken on. walked: the minutes the ring or the log
      says were spent on foot. A walk takes about 100 steps a minute; under half of that over all of them, and the day's
      count is missing some. Then it is a count of part of the day, never the day's steps. */
-  function stepsShort(S, day) {
+  function stepsShort(S, day, list) { // list: that day's live entries, when the caller has them ready; the whole log otherwise
     var r = (S.days || {})[day]; if (!r || !(r.steps >= 0)) return false;
     var ring = (Array.isArray(r.moves) ? r.moves : []).filter(isWalk).reduce(function (n, m) { return n + m.min; }, 0), log = 0;
-    (S.log || []).forEach(function (e) { if (!e.del && e.day === day && e.type === 'cardio' && e.min > 0 && FOOT.test(e.activity || '')) log += +e.min; });
+    (list || S.log || []).forEach(function (e) { if (!e.del && e.day === day && e.type === 'cardio' && e.min > 0 && FOOT.test(e.activity || '')) log += +e.min; });
     return Math.max(ring, log) >= 10 && r.steps < 50 * Math.max(ring, log);
   }
 
