@@ -187,7 +187,7 @@ public final class Background extends BroadcastReceiver {
     }
     static void nudge(Context c, int after) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL_MOVE, "Move nudges", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL_MOVE, "Nudge after sitting still", NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("lumenAct", "flow").putExtra("lumenId", "move");
         String span = after >= 120 ? (after / 60) + " hours" : after == 60 ? "an hour" : after + " minutes";
@@ -373,7 +373,7 @@ public final class Background extends BroadcastReceiver {
         if (seen < 0) return;
         try { st.put("last", now); st.put("bpm", seen); Phone.writeJson(c, "hralert.json", st); } catch (Exception ignored) { }
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL_HR, "Heart rate at rest", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL_HR, "Heart rate up while still", NotificationManager.IMPORTANCE_DEFAULT));
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("lumenAct", "breathe").putExtra("lumenId", "slow");
         Notification n = new Notification.Builder(c, CHANNEL_HR)
