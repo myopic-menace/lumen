@@ -1667,17 +1667,13 @@
     if (!foods.length) return '';
     var g = OP.plan(S, d), late = d < today() || new Date().getHours() >= 18, Q = MQ.day(foods, { fiber: g.fiber, protein: g.protein }, !!(S.foodComplete && S.foodComplete[d]), late), T = Q.total;
     var n = function (v, u) { return v === null ? '–' : fmtNum(Math.round(v)) + (u ? ' ' + u : ''); };
-    var h = '<div class="glass card mq"><div class="between"><h2>' + (d === today() ? 'Food today' : 'Food that day') + '</h2><span class="small muted">' + n(T.kcal, 'kcal') + '</span></div>' +
-      '<div class="mqtop"><div><b>' + n(T.protein, 'g') + '</b><i>protein' + (Q.protein.target ? ' of ' + Q.protein.target + ' g' : '') + '</i></div><div class="' + (Q.fiber.low ? 'low' : '') + '"><b>' + n(T.fiber, 'g') + '</b><i>fiber of ' + Q.fiber.target + ' g</i>' +
-      (Q.fiber.low ? '<span class="pill warn">Low fiber</span>' : '') + '</div></div>';
-    if (Q.fiber.text && (Q.fiber.low || T.fiber === null)) h += '<p class="small' + (Q.fiber.low ? '' : ' muted') + '">' + esc(Q.fiber.text) + '.' + (Q.fiber.low ? ' ' + esc(MQ.FIBER_IDEAS) : '') + '</p>';
-    h += '<div class="lines">' + Q.meals.map(function (m) {
+    // The day's own numbers stand above this (foodCoverage): here only what to eat when fiber ran low, and the same by time of day.
+    var h = Q.fiber.low ? '<p class="small">' + esc(Q.fiber.text) + '. ' + esc(MQ.FIBER_IDEAS) + '</p>' : '';
+    if (Q.meals.length < 2) return h;
+    h += '<details class="more"><summary>' + (byMeal() ? 'By meal' : 'By time of day') + '</summary><div class="lines">' + Q.meals.map(function (m) {
       var bits = [n(m.kcal, 'kcal'), 'protein ' + n(m.protein, 'g'), 'fiber ' + n(m.fiber, 'g')].join(' · ');
       return '<div class="line mqmeal"><span class="k"><b>' + esc(byMeal() ? cap(m.meal) : clock(foods.filter(function (e) { return (e.meal || 'snack') === m.meal; })[0].at.slice(11))) + '</b><i>' + esc(bits) + '</i>' + (m.notes.length ? '<span class="mqp">' + m.notes.map(function (x) { return '<span class="pill ' + x.tone + '">' + esc(x.text) + '</span>'; }).join('') + '</span>' : '') + '</span></div>';
-    }).join('') + '</div>';
-    h += '<details class="more"><summary>Carbs, fat, sugar and sodium</summary>' + Q.macros.map(function (m) {
-      return '<div class="row monrow"><span class="k">' + esc(m.label) + (m.v === null && m.known ? '<i class="mch">' + m.known + ' of ' + m.of + ' foods have a value</i>' : '') + '</span><span class="v"><b>' + (m.v === null ? '–' : esc(n(m.v, m.unit))) + '</b></span></div>';
-    }).join('') + '<p class="small muted">A number shows only when every food has it. Vitamins and minerals are under Nutrition on the Log.</p></details></div>';
+    }).join('') + '</div></details>';
     return h;
   }
 
@@ -5443,16 +5439,16 @@
   function foodCoverage(d,s) {
     if (!s.foods) return '';
     const done=!!S.foodComplete?.[d], g=OP.plan(S,d);
-    const rows=s.nutrients.filter(n=>n.n || g[n.key] || n.supp).map(n=>{
-      const complete=done && n.n===s.foods, sp=n.supp||0, all=Math.round((n.total+sp)*10)/10;
-      // With a target, say what is left instead of making you subtract. On a partial log it is "so far".
+    const rows=s.nutrients.filter(n=>n.key==='kcal' ? g[n.key] : n.n || g[n.key] || n.supp).map(n=>{
+      const miss=s.foods-n.n, sp=n.supp||0, all=Math.round((n.total+sp)*10)/10;
+      // With a target, say what is left instead of making you subtract.
       // Supplements count toward it, and say how much they gave.
-      const t=g[n.key], rest=t && (n.n || sp) ? Math.round((t-all)*10)/10 : null;
-      return line(n.label+' · '+(n.n || sp ? all+' '+n.unit:'unknown'),n.n+'/'+s.foods+' foods'+(sp?' · '+IG.fmtAmt(sp)+' '+n.unit+' from supplements':'')+
-        (t?' · target '+t+' '+n.unit:'')+(rest===null?'':rest>0?' · '+rest+' '+n.unit+' to go':' · target met')+(!complete?' · partial'+(rest>0?', so far':''):''));
+      const t=g[n.key] || (n.key==='fiber' && n.n ? MQ.day([],{},false,false).fiber.target : 0), rest=t && (n.n || sp) ? Math.round((t-all)*10)/10 : null;
+      return line(n.label+' · '+(n.n || sp ? all+' '+n.unit:'–'),[!t?'':rest===null?'target '+t+' '+n.unit:rest>0?rest+' '+n.unit+' to go of '+t:'target met',
+        sp?IG.fmtAmt(sp)+' '+n.unit+' from supplements':'',miss?miss+(miss===1?' food':' foods')+' without a number':''].filter(Boolean).join(' · '));
     });
-    return rows.join('')+'<p>Only confirmed days with values for every food count toward nutrient targets.</p>'+
-      '<button class="btn ghost" data-act="food-complete">'+(done?'Reopen food log':'All food logged for this day')+'</button>';
+    return rows.join('')+
+      '<button class="btn ghost" style="margin:14px 0" data-act="food-complete">'+(done?'Reopen food log':'All food logged')+'</button>';
   }
   function peopleHistory(week) {
     const counts=new Map(), totals=[];
@@ -7164,7 +7160,7 @@
     for (const e of LS.ofType(S,'caffeine').slice().reverse()) {
       if (e.name && e.mg > 0 && !e.food) list.push({type:'caffeine',name:e.name,amount:e.mg});
     }
-    const activities=new Map(['Treadmill','StairMaster',...CARDIO.map(c=>c[0])].map(name=>[name,20]));
+    const activities=new Map(['Treadmill',...CARDIO.map(c=>c[0])].map(name=>[name,20]));
     for (const e of LS.ofType(S,'cardio')) if (e.activity && e.min) activities.set(e.activity,e.min);
     for (const [name,amount] of activities) list.push({type:'cardio',name,amount});
     for (const t of LS.allTags(S)) list.push({type:'tag',name:t.name,amount:0});
