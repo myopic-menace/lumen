@@ -199,6 +199,7 @@
     if (o.now) return { k: CAP[o.now.id] || (o.now.id.indexOf('bp') === 0 ? 'bp' : ''), why: 'watch' };
     if (work('check')) return { k: 'check', why: 'late' };
     if (o.rest) return { k: '', why: 'rest' };
+    if (o.front) return { k: '', why: 'road' }; // what tops the roadmap is said here too, word for word
     var body = ['sleep', 'fit', 'move', 'str'].filter(work);
     if (body.length && o.step) return { k: OWN[o.step] || body[0], why: 'road' };
     var w = REST.filter(work)[0]; if (w) return { k: w, why: 'work' };
