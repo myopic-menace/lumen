@@ -10,7 +10,8 @@
   var LS = root.LumenStore || (typeof require === 'function' ? require('./store.js') : null);
   var MIN_N = 7;
 
-  function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  // score.js steps a plain date with arithmetic, to the same answer; on its own, through Date.
+  function addDays(day, n) { if (root.LumenScore) return root.LumenScore.addDays(day, n); var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function mins(at) { return at ? +at.slice(11, 13) * 60 + +at.slice(14, 16) : null; }
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; }
   function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }

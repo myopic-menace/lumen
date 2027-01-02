@@ -73,7 +73,7 @@ assert.doesNotMatch(open(nights, '20:00', ht), /Today, \d+:\d\d AM/);
 s = state(60, sickNight); a = app(s, Object.assign(at('16:00'), { native: true })); a.tab('trends'); a.click('vpts', 'activity'); assert.equal((a.text().match(/Rest first/g) || []).length, 1); assert.deepEqual(a.errors, []);
 // 12. The wind-down nudge never offers a bedtime that has already gone by when it rings.
 const QZ = require('../assets/web/js/quiz.js'), w0 = { target: 1320, at: 1290, wake: 360, need: 8 * 3600, expected: 7 * 3600, windowSec: 8 * 3600, goal: true };
-assert.doesNotMatch(QZ.windText(Object.assign({ forNeed: 1270 }, w0)), /would meet it/); assert.match(QZ.windText(Object.assign({ forNeed: 1305 }, w0)), /Bed by 9:45 PM would meet it/);
+assert.doesNotMatch(QZ.windText(Object.assign({ forNeed: 1270 }, w0)), /would meet it/); assert.match(QZ.windText(Object.assign({ forNeed: 1305 }, w0)), / 9:45 PM would meet it/);
 // 13. A week's HRV a little off the one before is about the same.
 const LB = require('../assets/web/js/lookback.js'), wk = LS.migrate({ days: days(21, i => ({ hrv: i < 11 ? 52 : 49 })) }), rows = LB.week(wk, '2026-12-27', { sleep: () => 80, readiness: () => 80 }).rows;
 assert.equal(rows.filter(r => r.k === 'hrv')[0].change, 'about the same');
@@ -94,3 +94,37 @@ console.log('advice: round three ok');
 const pu = train(state(), '08:00', 50); pu.heightCm = 178; pu.goals = { weightLb: 170 }; pu.smoking = [{ day: '2026-06-01', v: 'n' }]; for (const i of [13, 14, 15]) { LS.add(pu, 'metric', { name: 'Systolic blood pressure', value: 112, unit: 'mmHg' }, { at: SC.addDays(T, -i) + 'T08:00' }); LS.add(pu, 'metric', { name: 'Diastolic blood pressure', value: 70, unit: 'mmHg' }, { at: SC.addDays(T, -i) + 'T08:00' }); }
 LS.add(pu, 'strength', { exercise: 'Push-up', sets: [{ reps: 12 }, { reps: 20 }] }, { at: '2026-12-16T12:00' });
 const px = open(pu, '12:00', x => x.click('mopen', 'roadmap')); assert.match(px, /Count your push-ups in one set You did 20 in a set on Dec 16/);
+// 18. The night that still looks ill after a day logged as ill isn't called a start, and the day's own reason stands on Today.
+const ill2 = state(60, sickNight); LS.add(ill2, 'symptom', { name: 'Sick', severity: 2 }, { at: '2026-12-30T10:00' }); LS.add(ill2, 'mood', { src: 'morning', energy: 3, sleepFeel: 3 }, { at: T + 'T07:00' }); ill2.quizDone = { morning: T };
+const still = open(ill2, '12:00'); assert.match(still, /Last night’s readings still look like an illness\./); assert.doesNotMatch(still, /the start of an illness|undefined/);
+// 19. A week's ordinary ups and downs are not a change; a real one is. Hard minutes that count twice say so.
+const wob = n => LB2.week(state(40, i => ({ steps: 7000 + (i % 2 ? 1500 : -1500) + (i > 3 && i < 11 ? n : 0) })), '2026-12-27', { sleep: () => null, readiness: () => null }), LB2 = require('../assets/web/js/lookback.js'), stepsRow = n => wob(n).rows.find(r => r.k === 'steps');
+assert.equal(stepsRow(700).change, 'a usual swing'); assert.match(stepsRow(5000).change, /^up \d+%$/); assert.ok(!wob(700).lines.some(l => /Steps/.test(l)));
+const hardWk = state(); for (const d of ['2026-12-22', '2026-12-24']) LS.add(hardWk, 'cardio', { activity: 'Football', min: 60, effort: 9 }, { at: d + 'T18:00' });
+assert.match(open(hardWk, '12:00', x => x.click('mopen', 'lastweek')), /Hard minutes count twice/);
+console.log('advice: round four ok');
+// 20. The page of reasons: home blood pressure isn't blood work, a smaller week counts nothing as missing, and a Sunday has no other day left.
+const WN = require('../assets/web/js/whynow.js'), LB3 = require('../assets/web/js/longlabs.js');
+const bpOnly = LB3.read([{ name: 'Systolic BP', value: 128, week: 0, days: 4, day: T }], 1, 'm', 0).fx, both = LB3.read([{ name: 'Systolic BP', value: 128, week: 0, days: 4, day: T }, { name: 'LDL-C', value: 130, week: 0, day: T }], 1, 'm', 0).fx;
+assert.equal(bpOnly.by.easy, 'blood pressure'); assert.equal(both.by.easy, 'blood pressure and blood work');
+const whyOf = o => WN.reasons(Object.assign({ k: 'easy', day: { kind: 'normal' }, readiness: 90, slept: 7, today: T, sore: [], week: { done: 0, ask: 120, left: 4 }, now: 700, end: 1200, worth: 'About 1 point', lab: 'blood pressure' }, o)).map(y => y.join(' ')).join(' | ');
+assert.match(whyOf({}), /None of this week’s 120 minutes yet.*Your blood pressure leans/); assert.match(whyOf({}), /Nothing in it says to hold back/); assert.doesNotMatch(whyOf({ life: true }), /None of this week|hold back/);
+assert.match(whyOf({ lab: 'blood pressure and blood work' }), /blood work lean this way/); assert.match(whyOf({ lab: true }), /Your blood work leans/);
+console.log('advice: round five ok');
+// 21. When the roadmap has today for something else, the cardio tip offers no reminder for tonight.
+const pz = JSON.parse(JSON.stringify(pu)); pz.log.forEach(e => { if (e.type === 'cardio') e.min = 12; });
+const tipAt = open(pz, '12:00', ht), rz = open(pz, '12:00', x => x.click('mopen', 'roadmap')); assert.match(rz, /Count your push-ups/); assert.match(tipAt, /minutes of cardio this week/);
+assert.doesNotMatch(tipAt.slice(tipAt.indexOf('minutes of cardio')).split('Movement points')[0], /(Today|Tonight), 5:00/i);
+console.log('advice: round six ok');
+// 22. The morning summary and the widget name the day's own session, rest on a day that looks ill, and never last night's food for breakfast.
+(async () => {
+  const sum = async (s, f) => { let got, wid; s.bg = Object.assign({}, s.bg, { morning: { on: true, summary: true, at: 400 } });
+    const b = app(JSON.parse(JSON.stringify(s)), Object.assign(at('07:20'), { native: true, hc: true, ring: { paired: true, battery: 80, lastSync: Date.parse(T + 'T07:10') }, answer: (m, x) => { if (m === 'summaryDone') got = x; if (m === 'setWidget') wid = x.data; if (/summaryDone|setWidget|setReminders/.test(m)) return { ok: true }; } }));
+    b.ctx.fetch = () => Promise.resolve({ ok: true, text: () => Promise.resolve('') }); b.ctx.__lumenBg('T'); for (let k = 0; k < 30; k++) { await new Promise(q => setImmediate(q)); b.flush(); } return { text: got.text, next: wid && wid.next }; };
+  const late = h => { const s = state(); s.goals = { weightLb: 170 }; s.heightCm = 178; for (let i = 1; i < 12; i++) LS.add(s, 'food', { name: 'Pizza', qty: 1, unit: 'slice', kcal: 900 }, { at: SC.addDays(T, -i) + 'T' + h }); LS.saveItem(s, 'food', { name: 'Pizza', kcal: 900, unit: 'slice', lastUsed: SC.addDays(T, -1) }); s.longPlan = { ask: { heart: 'n', signs: 'n' } }; return s; };
+  const sickText = (await sum(state(60, sickNight))).text; assert.match(sickText, /illness.* · Rest today$/); assert.doesNotMatch(sickText, /Next:/);
+  // A second night like it, with nothing logged, is not a start either.
+  const two = state(60, i => i < 2 ? sickNight(0) : {}); assert.match((await sum(two)).text, /Still looks like an illness: .* · Rest today$/); assert.match(sickText, /Possible early signs/);
+  const day = await sum(late('20:00')); assert.match(day.text, /Next: .*(minutes|strength)/); assert.doesNotMatch(day.text + JSON.stringify(day.next || ''), /Pizza/);
+  console.log('advice: round seven ok');
+})().catch(e => { console.error(e); process.exit(1); });

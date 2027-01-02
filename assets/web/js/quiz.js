@@ -13,7 +13,7 @@
   // The daily floor: the few things that count as a win on a hard day.
   var FLOOR = [['meal', 'Log one meal'], ['supps', 'Take supplements'], ['walk', '10-minute walk'], ['gratitude', 'Gratitude'],
     ['breathe', 'A breathing session'], ['checkin', 'Check in']];
-  var FACTORS = ['Late caffeine', 'Alcohol', 'Late meal', 'Screens late', 'Stressful day', 'Late workout', 'Nap'];
+  var FACTORS = ['Late caffeine', 'Alcohol', 'Ate late', 'Screens late', 'Stressful day', 'Late workout', 'Nap'];
   // The evening's one-tap question. Each is an ordinary daily tag, so it is compared with sleep and the scores like any other.
   var HELPED = [['Late caffeine', 'Late caffeine'], ['Sat most of the day', 'Long sitting'], ['Walk', 'A walk'], ['Time outside', 'Time outside'], ['Stressful day', 'Stress']];
   var NIGHTS = [['neither', 'No, slept through'], ['falling asleep', 'Falling asleep'], ['staying asleep', 'Staying asleep'], ['both', 'Both']];
@@ -187,7 +187,7 @@
       throw new Error('Enter whole minutes from 0 to 1440.');
     if (minutes===0 && people.length) throw new Error('Clear the names or change the time from zero.');
     if (a.pinnedPeople) profile(S).pinnedPeople=names(a.pinnedPeople);
-    var tags = (a.tags || []).filter(function (t) { return FACTORS.indexOf(t) >= 0; });
+    var tags = (a.tags || []).map(LS.tagName).filter(function (t) { return FACTORS.indexOf(t) >= 0; });
     var text = String(a.line || '').trim(), out = [];
     const prior=LS.forDay(S,day).find(e=>e.type==='note' && e.kind==='evening' && e.src==='review');
     if (text || people.length || tags.length || minutes!==null) {
@@ -288,7 +288,8 @@
   }
   function windDown(S, today, raw) {
     var P = profile(S), D = S.days || {}, W = P.wind || {};
-    var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort();
+    var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort(), ruled = SC().rhythm(D, keys);
+    if (ruled !== keys) keys = ruled; // one rhythm at a time after a week of nights at work
     var recent = keys.slice(-14).filter(function (d) { return D[d].bedStart && D[d].bedEnd; });
     var onsets = recent.map(function (d) { var m = clockMin(D[d].bedStart); return m < 720 ? m + 1440 : m; });
     var wakes = recent.map(function (d) { return clockMin(D[d].bedEnd); });
@@ -325,13 +326,15 @@
   }
   // The nudge's words. When the best-scoring bedtime leaves too little for the sleep goal, it says so and says what would do.
   function windText(w) {
-    var h = 'Bed by ' + clock12(w.target) + ' gives you about ' + hmLen(w.windowSec) + ' before ' + clock12(w.wake) + '. ', under = Math.round((w.need - w.expected) / 60), meet = Math.floor(w.forNeed / 5) * 5, word = w.goal ? 'goal' : 'sleep need';
-    if (w.cbt || under < 15 || meet >= w.target) return h + 'Estimated sleep ' + hmLen(w.expected) + ' · ' + word + ' ' + hmLen(w.need) + '.';
-    return h + 'Estimated sleep ' + hmLen(w.expected) + ', ' + (under < 60 ? under + ' min' : hmLen(under * 60)) + ' under your ' + word + ' of ' + hmLen(w.need) + '.' + (meet > w.at ? ' Bed by ' + clock12(meet) + ' would meet it.' : ''); // never a time the nudge itself is past
+    var h = 'Bed by ' + clock12(w.target) + ' for about ' + hmLen(w.expected) + ' of sleep', under = Math.round((w.need - w.expected) / 60), meet = Math.floor(w.forNeed / 5) * 5;
+    if (w.cbt || under < 15 || meet >= w.target) return h + '.';
+    return h + ', ' + (under < 60 ? under + ' min' : hmLen(under * 60)) + ' short of your ' + (w.goal ? 'goal' : 'need') + '.' + (meet > w.at ? ' ' + clock12(meet) + ' would meet it.' : ''); // never a time the nudge itself is past
   }
   function clock12(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function hmLen(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm'; }
 
+  // When the two check-ins remind: half an hour after waking, and an hour before bed but never before 6 PM.
+  function checkTimes(S) { var P = profile(S), bed = hm(P.bed, 1350); return { morning: hm(P.wake, 420) + 30, evening: Math.max(1080, bed + (bed < 360 ? 1440 : 0) - 60) }; }
   function reminders(S, now, days, dayStart) {
     var P = profile(S), out = [], R = P.remind || {};
     now = now || Date.now();
@@ -358,17 +361,16 @@
       }
     }
     if (!setupDone(S) || (!R.morning && !R.evening)) return out;
-    var base = new Date(now); base.setHours(0, 0, 0, 0);
+    var base = new Date(now), T = checkTimes(S); base.setHours(0, 0, 0, 0);
     for (var i = -1; i < (days || 7); i++) {
       var d = new Date(base.getTime()); d.setDate(d.getDate() + i);
       var key = d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1) + '-' + (d.getDate() < 10 ? '0' : '') + d.getDate();
       if (S.dismissedQuiz?.morning!==key && R.morning && done(S).morning !== key) {
-        var mm = LD.move(S, key, hm(P.wake, 420) + 30), at = new Date(d.getTime()); at.setHours(0, mm, 0, 0);
+        var mm = LD.move(S, key, T.morning), at = new Date(d.getTime()); at.setHours(0, mm, 0, 0);
         if (at.getTime() > now) out.push({ at: at.getTime(), key: 'q:m:' + key, act:'morning', title: 'Morning check-in', text: 'How do you feel this morning?' });
       }
       if (S.dismissedQuiz?.evening!==key && R.evening && done(S).evening !== key) {
-        const bed = hm(P.bed,1350);
-        var em = Math.max(1080, bed + (bed < 360 ? 1440 : 0) - 60), at2 = new Date(d.getTime()); at2.setHours(0, em, 0, 0);
+        var em = T.evening, at2 = new Date(d.getTime()); at2.setHours(0, em, 0, 0);
         if (at2.getTime() > now) out.push({ at: at2.getTime(), key: 'q:e:' + key, act:'evening', title: 'Evening review', text: 'Check your log and wrap up your day' });
       }
     }
@@ -377,6 +379,6 @@
 
   var api = { names, GOALS: GOALS, FLOOR: FLOOR, FACTORS: FACTORS, HELPED, NIGHTS, SORE, helped, setHelped, GEARS: GEARS, PATTERNS: PATTERNS, pattern: pattern, cycle: cycle, phaseAt: phaseAt,
     profile: profile, setupDone: setupDone, due: due, saveSetup: saveSetup, saveMorning: saveMorning, morningNote: morningNote, goodLines: goodLines, pastGood: pastGood, saveEvening: saveEvening,
-    setGear: setGear, gear: gear, floor: floor, reminders: reminders, windDown: windDown, windText: windText, clock12: clock12, hmLen: hmLen };
+    setGear: setGear, gear: gear, floor: floor, checkTimes: checkTimes, reminders: reminders, windDown: windDown, windText: windText, clock12: clock12, hmLen: hmLen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenQuiz = api;
 })(this);

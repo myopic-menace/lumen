@@ -167,7 +167,7 @@
     was.forEach(function (s) { if (s.low >= MISFIT) rest[s.k] = REST; });
     // No week for anything new: ill, just back, or after a busy one.
     var full = sick || !!back || !!last && last.quiet >= 4 && last.free >= 5;
-    PK.habits({ who: { age: who.age, sex: who.sex, strong: str === null || (opt.res || {}).strength === 'down' ? 0 : clamp((str - 40) / 50, 0, 1), pct: sc.parts.fit.pct }, now: r, lean: (who.labFx && who.labFx.lean) || {}, rest: rest, hold: was.length > 0 && full,
+    PK.habits({ who: { age: who.age, sex: who.sex, strong: str === null || (opt.res || {}).strength === 'down' ? 0 : clamp((str - 40) / 50, 0, 1), pct: sc.parts.fit.pct }, now: r, lean: (who.labFx && who.labFx.lean) || {}, by: (who.labFx && who.labFx.by) || {}, rest: rest, hold: was.length > 0 && full,
       was: was.map(function (s) { return s.k; }).filter(function (k) { return rest[k] !== REST; }),
       tracks: cands.map(function (c) { var to = Object.assign({}, r, REACH[c.k](r, who)); return { k: c.k, area: c.area, cost: c.cost, to: to, met: Math.max(0, capacity(to) - cap), gain: c.value }; })
     }).forEach(function (o) { var c = cands.filter(function (y) { return y.k === o.k; })[0]; ['rank', 'worth', 'tiny', 'kept', 'wait', 'rest', 'lab', 'say'].forEach(function (f) { c[f] = o[f]; }); });
@@ -248,7 +248,7 @@
     return clamp(k === 'regular' ? 1 - (v - to) / to : k === 'longer' ? 1 - (to - v) : v / to, 0, 1.5);
   }
   // Why a training week fell short, when the week itself says so.
-  function reason(k, w, r) { return GROW[k].body && w.ill >= 2 ? 'ill' : w.min >= 2 ? 'small' : GROW[k].body && w.quiet >= 4 && w.free >= 5 ? 'busy' : GROW[k].body && w.sore >= 2 ? 'sore' : AREA[k] !== 'sleep' && w.h !== null && w.h !== undefined && r.h !== null && r.h - w.h > 0.6 ? 'sleep' : ''; }
+  function reason(k, w, r) { return GROW[k].body && w.ill >= 2 ? 'ill' : w.min >= 2 ? 'small' : GROW[k].body && w.quiet >= 4 && w.free >= 5 ? w.off >= 4 ? 'off' : 'busy' : GROW[k].body && w.sore >= 2 ? 'sore' : AREA[k] !== 'sleep' && w.h !== null && w.h !== undefined && r.h !== null && r.h - w.h > 0.6 ? 'sleep' : ''; }
   function top(k, who) { var o = who.age >= 60; return { easy: 300, strength: 90, steps: o ? 8000 : 10000, regular: 20, longer: 7.5, hard: 75 }[k]; }
   function snap(k, v, who) {
     var G = GROW[k], t = top(k, who); v = Math.round(v / G.q) * G.q;

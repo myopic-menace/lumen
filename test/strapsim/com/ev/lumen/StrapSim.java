@@ -34,6 +34,42 @@ public final class StrapSim {
     }
     static void begin(boolean ring, int[] w) { Live.start(ctx, "Run", System.currentTimeMillis(), true, null, w, false, false, STRAP, ring, 0); }
 
+    static final int[] WALK = { 14, 60, 190 };
+    static void ringOnly() { Live.start(ctx, "Treadmill", System.currentTimeMillis(), true, null, WALK, false, false, null, true, 0); }
+    static Is failing(final String words) { return new Is() { public boolean yes(JSONObject o) { return o.getString("state").startsWith("error: ") && o.getString("state").contains(words); } }; }
+    static Thread read(final String[] end) {
+        Thread t = new Thread(new Runnable() { public void run() {
+            try { new RingLink(ctx, new RingLink.Progress() { @Override public void step(String m) { } }).sync(); end[0] = "done"; } catch (Exception e) { end[0] = e.getMessage(); }
+        } });
+        t.start(); return t;
+    }
+    /* A treadmill with only the ring, and each way its heart rate can fail to start or stop: it has to come back by itself. */
+    static void treadmill() throws Exception {
+        RingLink.YIELD_MS = 3000; RingLink.CONNECT_MS = 3000; RingLink.FIND_MS = 3000;
+        // 11. Lumen is reading a long night when the workout starts: the workout gets the ring, and the read carries on later.
+        Sim.Ring r = fresh(true); r.fill(4000, 20000); r.slow = 900; String[] how = { null };
+        Thread t = read(how); Thread.sleep(3500); String cur = RingLink.read(ctx, "cursor");
+        ringOnly(); until("a read in the background is named", 2000, state("waiting"));
+        until("a long read gives way", 15000, from(false, 120)); t.join(3000);
+        ok("and says why: " + how[0], RingLink.FIRST.equals(how[0]));
+        ok("what it read is kept", !String.valueOf(RingLink.read(ctx, "cursor")).equals(String.valueOf(cur)) || RingLink.eventsFile(ctx).length() > 0);
+        // 12. The link drops: between tries no background read may slip in.
+        r.visible = false; r.loseLink(); Thread.sleep(300); how[0] = null; t = read(how); t.join(3000);
+        ok("no read starts during a workout: " + how[0], how[0] != null && !how[0].equals("done"));
+        until("out of reach is said, in words for a workout", 25000, failing("can't reach"));
+        r.visible = true; until("back in reach: it comes back by itself", 30000, from(false, 120));
+        // 13. Bluetooth off and on again.
+        Sim.on = false; r.loseLink(); until("Bluetooth off is said at once", 6000, failing("Bluetooth is off"));
+        Sim.on = true; until("and it comes back", 15000, from(false, 120));
+        Live.end(ctx); for (int i = 0; i < 100 && RingLink.BUSY.get(); i++) Thread.sleep(50);
+        // 14. After the workout the rest is read.
+        r.slow = 0; how[0] = null; t = read(how); t.join(40000); ok("the rest is read after it: " + how[0], "done".equals(how[0]));
+        // 15. A search for a ring out of reach gives way too, and a ring that refuses one kind of workout takes the next.
+        r.visible = false; r.not = 14; how[0] = null; t = read(how); Thread.sleep(300); ringOnly(); Thread.sleep(1500); r.visible = true;
+        until("another kind is tried when one is refused", 20000, from(false, 120)); ok("it took running", r.kind == 12);
+        Live.end(ctx); t.join(5000);
+    }
+
     public static void main(String[] a) throws Exception {
         Live.LOOK_MS = 1500; Live.AGAIN_MS = 1500; Live.GLANCE_MS = 1000;
         Strap.CONNECT_MS = 4000; Strap.QUIET_MS = 2000; Strap.NONE_MS = 2500;
@@ -116,6 +152,7 @@ public final class StrapSim {
         Live.goal(ctx, 2); Live.pause(ctx, false, false, System.currentTimeMillis() - 30000); Thread.sleep(800); ok("only one", Track.buzzes == 1); Live.end(ctx);
         Live.start(ctx, "Treadmill", System.currentTimeMillis() - 600000, false, null, RUN, false, true, null, false, 5); Thread.sleep(900); ok("long past: no buzz", Track.buzzes == 1); Live.end(ctx);
         }
+        if (part.isEmpty() || part.equals("4")) treadmill();
         if (Sim.crash != null) { Sim.crash.printStackTrace(); System.exit(1); }
         System.out.println(n + " chest strap tests passed");
         System.exit(0);

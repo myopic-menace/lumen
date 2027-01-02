@@ -58,7 +58,7 @@ check('its words give nothing away on a lock screen', L.every(function (r) { ret
 A = page(null, { native: true, answer: answer, day: SUN, h: 8 });
 check('Today has one row for the week', (A.html().match(/class="dl-row" data-act="mopen" data-id="whole"/g) || []).length === 1 && /Your week/.test(A.text()) && !/Longevity roadmap/.test(A.text()), A);
 sent = []; A.ctx.Lumen.runAction('whole', ''); A.flush();
-check('the notification opens the page, with the week first', /Whole health Your week/.test(A.text()) && clean(A), A);
+check('the notification opens the page, with the week first', /Whole health i [^.]*\.[^.]*\. Your week/.test(A.text()) && clean(A), A);
 check('read before 10, it is not sent that day', A.st().wholeSeen === SUN && sent.length && !sent[sent.length - 1].some(function (r) { return r.key === 'sun:' + SUN; }), A);
 A = page(null, { native: true, answer: answer }); A.click('mopen', 'whole'); check('other days have no week card', !/Your week/.test(A.text()), A);
 sent = []; A.click('xalweek'); check('it can be turned off', A.st().wholeWeek === false && !sent[sent.length - 1].some(function (r) { return /^sun:/.test(r.key); }), A);

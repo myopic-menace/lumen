@@ -49,13 +49,31 @@ final class BgScore {
     // wait: the ring still saw sleep, so the morning read should look again later (0.137).
     interface Done { void done(boolean wait); }
 
-    static void run(final Context c, final Done done) {
+    /* Is there anything to turn into days now, and a widget to show it? At most once in every `gap`: it takes the phone
+       a few seconds of work. */
+    private static volatile long ranAt = 0;
+    static boolean wanted(Context c, long gap) {
+        if (appOnScreen || !Widget.any(c) || android.os.SystemClock.elapsedRealtime() - ranAt < gap && ranAt > 0) return false;
+        String got = RingLink.read(c, "lastSync");
+        return got != null && !got.equals(RingLink.read(c, "savedSync"));
+    }
+    private static final AtomicBoolean running = new AtomicBoolean(false);
+
+    /* say: the morning summary is on, so its one notification is posted. Without it the records and the widgets are
+       brought up to date and nothing is said. */
+    static void run(final Context c, final boolean say, final Done done) {
+        // A workout runs in Lumen's own page, which goes on saving while the phone is locked: this one waits until it is over.
+        if (Background.busy(c)) { done.done(say); return; }
+        // The morning read and a daytime read can end together; one page is enough.
+        if (!running.compareAndSet(false, true)) { done.done(say); return; }
+        ranAt = android.os.SystemClock.elapsedRealtime();
         final Handler ui = new Handler(Looper.getMainLooper());
         ui.post(new Runnable() { @Override public void run() {
             final AtomicBoolean over = new AtomicBoolean(false), wait = new AtomicBoolean(false);
             final WebView[] holder = new WebView[1];
             final Runnable finish = new Runnable() { @Override public void run() {
                 if (holder[0] != null) { try { holder[0].destroy(); } catch (Exception ignored) { } holder[0] = null; }
+                running.set(false);
                 done.done(wait.get());
             } };
             if (appOnScreen) { finish.run(); return; }
@@ -75,21 +93,26 @@ final class BgScore {
                         ui.post(new Runnable() { @Override public void run() {
                             if (!over.compareAndSet(false, true)) return;
                             wait.set(o.optBoolean("wait"));
-                            post(c, o);
+                            if (say) post(c, o);
                             finish.run();
                         } });
                     }
                 }), "LumenNative");
-                w.setWebViewClient(new Client(c, token));
+                w.setWebViewClient(new Client(c, token, new Runnable() { @Override public void run() {
+                    if (!over.compareAndSet(false, true)) return;
+                    if (say) post(c, null);
+                    finish.run();
+                } }));
                 w.loadUrl(MainActivity.ORIGIN + "/app/index.html");
                 ui.postDelayed(new Runnable() { @Override public void run() {
                     if (!over.compareAndSet(false, true)) return;
-                    post(c, null);
+                    App.logError(c, "the page in the background did not finish");
+                    if (say) post(c, null);
                     finish.run();
                 } }, 90000L);
             } catch (Throwable e) {
                 App.logError(c, "morning summary: " + e);
-                if (over.compareAndSet(false, true)) { post(c, null); finish.run(); }
+                if (over.compareAndSet(false, true)) { if (say) post(c, null); finish.run(); }
             }
         } });
     }
@@ -134,8 +157,12 @@ final class BgScore {
                     case "saveState": save(a.getString("state")); return "{\"ok\":true}";
                     // The night is in the records now, so the widgets show it too, before Lumen is opened.
                     case "setWidget": return !appOnScreen && Phone.setWidget(c, a.getJSONObject("data")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
+                    // Taps on a widget or a reminder since Lumen was last open. Until they are in the records the phone keeps
+                    // its old widgets and reminders, so they go in first. Given up only once the records are saved.
+                    case "takeActions": return o.put("items", appOnScreen ? new org.json.JSONArray() : Phone.takeActions(c)).toString();
+                    case "ackActions": Phone.ackActions(c, a.getJSONArray("ids")); return "{\"ok\":true}";
                     // A late start moves the day's reminders, so the morning read hands the list over again.
-                    case "setReminders": return Phone.setReminders(c, a.getJSONArray("items"), a.optInt("bundle", 5), a.optJSONArray("done")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
+                    case "setReminders": return Phone.setReminders(c, a.getJSONArray("items"), a.optInt("bundle", 5)) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
                     case "summaryDone": reply.reply(a); return "{\"ok\":true}";
                     case "logError": App.logError(c, "summary js: " + a.optString("msg")); return null;
                     default: return null;
@@ -150,7 +177,7 @@ final class BgScore {
             synchronized (DISK) {
                 if (appOnScreen || read != appSaves) throw new Exception(BEHIND);
                 new StateDisk(c.getFilesDir()).write(state);
-                savedAt = System.currentTimeMillis();
+                savedAt = Math.max(savedAt + 1, System.currentTimeMillis()); // also when the clock was set back
             }
         }
 
@@ -163,8 +190,14 @@ final class BgScore {
     }
 
     static final class Client extends WebViewClient {
-        final Context c; final String token;
-        Client(Context c, String token) { this.c = c; this.token = token; }
+        final Context c; final String token; final Runnable gone;
+        Client(Context c, String token, Runnable gone) { this.c = c; this.token = token; this.gone = gone; }
+        // Android takes the page's memory back first when it runs short. Left unanswered, that ends all of Lumen with it.
+        @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+            App.logError(c, "the page in the background was ended (crash=" + d.didCrash() + ")");
+            gone.run();
+            return true;
+        }
         @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
             Uri u = req.getUrl();
             if (!"https".equals(u.getScheme()) || !MainActivity.HOST.equals(u.getHost())) return empty();

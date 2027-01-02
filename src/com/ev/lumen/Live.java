@@ -68,6 +68,8 @@ final class Live {
                 /* A link that drops mid-workout is made again. After five failures in a row Lumen says so, and keeps trying
                    every half minute: the ring may only have been left in a locker or out of reach for a while. */
                 final int[] failed = { 0 };
+                final long began = System.currentTimeMillis(); final boolean[] first = { false };
+                RingLink.trace(c, "=== Workout heart rate" + (strap != null ? ", strap first" : ""));
                 final long end = System.currentTimeMillis() + MAX_MS;
                 while (!s.get()) {
                     if (strap != null) {
@@ -82,6 +84,7 @@ final class Live {
                         if (!ring) { if (System.currentTimeMillis() >= end) { over(c); return; } if (!state.equals("nostrap")) { state = "nostrap"; note(c); } try { Thread.sleep(3000); } catch (InterruptedException x) { return; } continue; }
                         if (!state.equals("connecting")) { state = "connecting"; note(c); }
                     }
+                    if (stop == s) RingLink.want(true);
                     if (RingLink.taken()) {
                         if (stop == s && !state.equals("waiting")) { state = "waiting"; note(c); }
                         try { Thread.sleep(300); } catch (InterruptedException x) { return; }
@@ -96,11 +99,12 @@ final class Live {
                             long lastAt = 0;
                             @Override public void beat(int b) {
                                 if (stop != s || turn.get()) return;
+                                if (!first[0]) { first[0] = true; RingLink.trace(c, "  workout heart rate: first number after " + (System.currentTimeMillis() - began) / 1000 + " s"); }
                                 failed[0] = 0; lastAt = keep(c, b, lastAt);
                             }
                             @Override public void state(String st) { if (stop == s) { state = st; heardAt = System.currentTimeMillis(); } }
                         }, turn, end - System.currentTimeMillis(), workout);
-                        if (turn != s && !s.get() && turn.get()) continue; // the strap is back
+                        if (turn != s && !s.get() && turn.get()) { if (stop == s) RingLink.want(false); continue; } // the strap is back
                         if (stop == s) over(c);
                         return;
                     } catch (Exception e) {
@@ -108,16 +112,27 @@ final class Live {
                         if (turn != s && turn.get()) continue;
                         // A ring read that was already going finishes first; that says nothing about the link.
                         boolean waiting = (RingLink.BUSY.get() || RingLink.taken()) && failed[0] < 5;
-                        if (!waiting && ++failed[0] <= 5) App.logError(c, "live hr: " + e.getMessage());
+                        String m = String.valueOf(e.getMessage()), why = why(m);
+                        if (!waiting && ++failed[0] <= 5) App.logError(c, "live hr: " + m);
+                        if (!waiting) RingLink.trace(c, "  workout heart rate stopped, try " + failed[0] + ": " + m);
                         if (System.currentTimeMillis() >= end) { over(c); return; }
-                        boolean lost = failed[0] >= 5;
-                        state = lost ? "error: " + (e.getMessage() == null ? e.toString() : e.getMessage()) : "connecting"; note(c);
-                        for (int i = 0; i < (lost ? 30 : 3) && !s.get(); i++) try { Thread.sleep(1000); } catch (InterruptedException x) { return; }
+                        // One failed try is an ordinary hiccup. After that, or when waiting can't help, it is said, and tried on.
+                        boolean told = !waiting && (failed[0] >= 2 || !why.equals(FAR));
+                        state = told ? "error: " + why : "connecting"; note(c);
+                        for (int i = 0; i < (failed[0] >= 5 ? 10 : 3) && !s.get(); i++) try { Thread.sleep(1000); } catch (InterruptedException x) { return; }
                     } finally { if (turn != s) turn.set(true); } // ends its watcher
                 }
             } }, "lumen-live-hr").start();
         }
         return take(0, 0);
+    }
+
+    /* Why there is no heart rate, for someone in the middle of a workout: RingLink's own words are about a ring on its charger. */
+    static final String FAR = "Lumen can't reach it. Keep your phone close.";
+    static String why(String m) {
+        return m.startsWith("Bluetooth is off") || m.startsWith("Pair ") || m.startsWith("No ring") || m.startsWith("This phone") ? m
+            : m.contains("isn't giving") ? "It gives no number. Push it down snugly." : m.contains("did not start") ? "It won't start measuring."
+            : m.contains("paused Bluetooth scanning") ? "Android holds Bluetooth back for a minute." : FAR;
     }
 
     /* One number: the newest, and every 2 seconds one that is kept. Returns when the last was kept. */
@@ -204,10 +219,10 @@ final class Live {
         } }, "lumen-strap-watch").start();
     }
 
-    private static void over(Context c) { state = "ended"; Track.heartOver(c); note(c); }
+    private static void over(Context c) { RingLink.want(false); state = "ended"; Track.heartOver(c); note(c); }
 
     /* Also when Lumen is closed: what the page has not taken yet waits here for it to open again. */
-    static void stopStream() { AtomicBoolean s = stop; stop = null; if (s != null) s.set(true); }
+    static void stopStream() { AtomicBoolean s = stop; stop = null; RingLink.want(false); if (s != null) s.set(true); }
 
     static synchronized JSONObject end(Context c) {
         stopStream(); turnN++; endedNow = false; sport = false;

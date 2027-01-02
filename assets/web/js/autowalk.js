@@ -74,7 +74,8 @@
     var over = function (a, b) { return M.reduce(function (n, m) { return n + Math.max(0, Math.min(b, ms(m.end)) - Math.max(a, ms(m.start))); }, 0); };
     return Math.min(+e.min, Math.max(over(t, t + len), over(t - len, t)) / 60000);
   }
-  function addDays(day, n) { var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  // score.js steps a plain date with arithmetic, to the same answer; on its own, through Date.
+  function addDays(day, n) { if (root.LumenScore) return root.LumenScore.addDays(day, n); var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 
   /* Bring the log in line with the walks in S.days. Returns the new entries. today: the calendar day.
      S.walkFrom is the first day walks are logged for: the day before this first ran, so old days stay as they were. */
@@ -133,10 +134,10 @@
   /* Steps come from the phone, which counts nothing on a walk it was not taken on. walked: the minutes the ring or the log
      says were spent on foot. A walk takes about 100 steps a minute; under half of that over all of them, and the day's
      count is missing some. Then it is a count of part of the day, never the day's steps. */
-  function stepsShort(S, day) {
+  function stepsShort(S, day, list) { // list: that day's live entries, when the caller has them ready; the whole log otherwise
     var r = (S.days || {})[day]; if (!r || !(r.steps >= 0)) return false;
     var ring = (Array.isArray(r.moves) ? r.moves : []).filter(isWalk).reduce(function (n, m) { return n + m.min; }, 0), log = 0;
-    (S.log || []).forEach(function (e) { if (!e.del && e.day === day && e.type === 'cardio' && e.min > 0 && FOOT.test(e.activity || '')) log += +e.min; });
+    (list || S.log || []).forEach(function (e) { if (!e.del && e.day === day && e.type === 'cardio' && e.min > 0 && FOOT.test(e.activity || '')) log += +e.min; });
     return Math.max(ring, log) >= 10 && r.steps < 50 * Math.max(ring, log);
   }
 

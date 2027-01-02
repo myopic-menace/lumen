@@ -34,6 +34,11 @@ t('the recovery index finds the real low through noisy readings', () => {
   }
   assert.ok(off < 30, 'off by ' + off.toFixed(0) + ' min'); // the first reading near the lowest was off by about an hour
 });
+t('a night the ring stopped in has no lowest point and no middle', () => {
+  const c = []; for (let i = 0; i < 60; i++) c.push([Math.round(1000 * (i + 1) / 60), 70 - i / 6]);
+  const r = { hrNight: c, timeInBed: 5 * 3600, bedStart: '2026-12-10T22:00:00', bedEnd: '2026-12-11T03:00:00' };
+  assert.ok(SC.recoveryIndex(r)); assert.strictEqual(SC.recoveryIndex(Object.assign({ nightCut: true }, r)), null);
+});
 const bins = (from, to, hr) => { const o = []; for (let m = from; m < to; m += 5) o.push([m, hr(m), 30, 12, 12]); return o; };
 t('a day the ring hardly saw does not count as a calm one', () => {
   assert.ok(!DT.enough({ stressSource: 'ring', stressMin: 0, hrDay: bins(600, 720, () => 70) }));

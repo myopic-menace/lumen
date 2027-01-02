@@ -33,7 +33,7 @@
   // What thinner air adds to the lower limit for hemoglobin, in g/dL (WHO, 2024). Blood carries more of it higher up.
   function hbUp(ft) { var m = (+ft || 0) * 0.3048, T = [[4500, 3.3], [4000, 2.9], [3500, 2.5], [3000, 2.1], [2500, 1.8], [2000, 1.4], [1500, 1.1], [1000, 0.8], [500, 0.4]]; for (var i = 0; i < T.length; i++) if (m >= T[i][0]) return T[i][1]; return 0; }
   function read(list, week, sex, altFt) {
-    var by = {}, rows = [], fx = { lean: {}, noHard: false }, food = null;
+    var by = {}, rows = [], fx = { lean: {}, by: {}, noHard: false }, food = null;
     (list || []).forEach(function (x) { if (M[x.name] && x.value > 0 && x.week <= week) (by[x.name] = by[x.name] || []).push(x); });
     Object.keys(M).forEach(function (n) {
       var L = by[n]; if (!L) return; L.sort(function (a, b) { return a.week - b.week || (a.day < b.day ? -1 : a.day > b.day ? 1 : 0); });
@@ -46,7 +46,7 @@
       r.high = r.state === 'doctor' && lo !== base && x.value < lo && x.value >= base;
       // A result a year old is shown, and asks for a new one, but no longer steers anything.
       if (r.state === 'doctor' && n === 'Hemoglobin' && base && x.value < base) { fx.noHard = true; fx.noHardWhy = 'hemoglobin'; }
-      if (r.state === 'watch' || (r.state === 'doctor' && off)) { m.helps.forEach(function (k) { fx.lean[k] = LEAN; }); if (m.food && !food) food = { k: m.food, name: n }; }
+      if (r.state === 'watch' || (r.state === 'doctor' && off)) { m.helps.forEach(function (k) { var b = m.week ? 'blood pressure' : 'blood work'; fx.lean[k] = LEAN; fx.by[k] = !fx.by[k] || fx.by[k] === b ? b : 'blood pressure and blood work'; }); if (m.food && !food) food = { k: m.food, name: n }; }
       r.again = r.state === 'old' || r.state === 'repeat' ? 0 : Math.max(0, (r.state === 'fine' ? 52 : 13) - age);
       rows.push(r);
     });

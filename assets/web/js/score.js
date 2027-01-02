@@ -13,8 +13,8 @@
     { k: 'Heart rate asleep', w: 'Readiness 46%', t: 'Against your own normal, the 60 nights before the last 7. Once a spell of very different nights is over, such as an illness, it is left out. Your normal earns 78, and one standard deviation below it is full marks. How low it is in itself counts in Longevity, not here.', src: 'Buchheit, 2014; Quer et al., 2020 (people differ widely, and one person little)' },
     { k: 'HRV last night', w: 'Readiness 27%', t: 'Against your own normal, the 60 nights before the last 7. Your normal earns 78, and one standard deviation above it is full marks. There is no fixed target, because healthy people differ too much.', src: 'HRV-guided training (Plews et al., 2012-2013; Kiviniemi et al., 2007)' },
     { k: 'HRV over 7 days', w: 'Readiness 27%', t: 'The same normal, with the average of your last 7 nights. An average moves less than one night, so half a standard deviation above is full marks.', src: 'Plews et al., 2012-2013' },
-    { k: 'Body temperature', w: 'Readiness, takes off up to 12.5', t: 'Only takes points off. Night skin temperature up to 0.3 °C (0.5 °F) above your normal takes off nothing; 0.5 °C (0.9 °F) above takes off 3 and is flagged, and 1 °C (1.8 °F) takes off 10. A cooler night costs nothing: a cool room does that, and only warmth goes with illness.', src: 'Mason et al., 2022; Phipps et al., 2024 (wearable temperature and illness)' },
-    { k: 'Breathing rate', w: 'Readiness, takes off up to 12.5', t: 'Only takes points off. Up to half a breath a minute above your normal takes off nothing, one breath takes off 4 and two take off 10.', src: 'Lumen, from wearable illness studies' },
+    { k: 'Body temperature', w: 'Readiness, up to −12.5', t: 'Only takes points off. Night skin temperature up to 0.3 °C (0.5 °F) above your normal takes off nothing; 0.5 °C (0.9 °F) above takes off 3 and is flagged, and 1 °C (1.8 °F) takes off 10. A cooler night costs nothing: a cool room does that, and only warmth goes with illness.', src: 'Mason et al., 2022; Phipps et al., 2024 (wearable temperature and illness)' },
+    { k: 'Breathing rate', w: 'Readiness, up to −12.5', t: 'Only takes points off. Up to half a breath a minute above your normal takes off nothing, one breath takes off 4 and two take off 10.', src: 'Lumen, from wearable illness studies' },
     { k: 'Across a cycle', w: 'Readiness', t: 'With cycle tracking on, heart rate, HRV, temperature and breathing are compared with earlier nights from the same half of the cycle, once there are 7. The body runs warmer and the heart 2 to 4 beats faster after ovulation, and that is normal.', src: 'Goodale et al., 2019; Alzueta et al., 2022' },
     { k: 'Short sleep', w: 'Readiness limit', t: 'Under 6 h 30 min of sleep, naps included, readiness stops at a limit: 85 after 6 h, 55 after 5 h and 45 after 4 h. HRV barely notices a short night, but attention and reaction time do.', src: 'Van Dongen et al., 2003 (short sleep and attention). The limits are Lumen\'s own' },
     { k: 'Two warning signs', w: 'Readiness limit', t: 'When two of temperature, breathing, heart rate and HRV point to illness on the same night, and one of them is temperature or breathing, readiness stops at 40. Heart rate and HRV alone move together on many healthy nights, so they never do that. Drinks the evening before are mentioned, but do not lift the limit.', src: 'Mason et al., 2022 (temperature and breathing lead). The limit is Lumen\'s own' },
@@ -168,7 +168,7 @@
     if (f === 'lnHrv') return signal(r,'hrv') ? Math.log(r.hrv) : null;
     if (f === 'hrv' || f === 'hrAvg') return signal(r,f);
     if (f === 'activeCal' && r.activityHours < 16) return null;
-    if (f === 'mid') return midpoint(r);
+    if (f === 'mid') return r.nightCut ? null : midpoint(r);
     return r[f] !== undefined ? r[f] : null;
   }
 
@@ -179,8 +179,10 @@
   function midpoint(r) {
     if (!r.bedStart || !r.bedEnd) return null;
     var a = wallMin(r.bedStart); if (a === null) return null;
-    var len = (Date.parse(r.bedEnd) - Date.parse(r.bedStart)) / 60000;
+    var len = (Date.parse(r.bedEnd) - Date.parse(r.bedStart)) / 60000, b = wallMin(r.bedEnd), by = b === null ? len : (b - a + 1440) % 1440;
     if (!(len > 0 && len < 24 * 60)) return null;
+    // The night the clocks change is an hour longer or shorter than it reads. The bedtime kept its clock time, so its middle does too.
+    if (Math.abs(by - len) === 60) len = by;
     return (a + 6 * 60 + len / 2) % 1440;
   }
   // How far a is from b around the clock, in minutes: -720 to 720.
@@ -235,6 +237,18 @@
     if (isBefore(x)) return { flag: two && !x.drank, easy: false, signs: signs, drank: two && !!x.drank };
     return { flag: two && body, drank: two && !!(x && x.drank), easy: two && !body && (far === 2 || !again && illness(days, priorDay(day), x, true).signs.length >= 2), signs: signs };
   }
+  /* The nights that say when someone goes to bed now. Sleeping at night and then by day, as on a week of night shifts, leaves
+     two kinds of night over 4 hours apart, and the middle of both is a time nobody slept: a bedtime after the wake-up. So with
+     3 of each among the last 28, only one kind counts: the newest once it has held for 3 nights in a row and there are 5 of it to go by, else the more common.
+     Any other life gets its nights back as they came. */
+  function rhythm(days, keys) {
+    var L = keys.slice(-28).map(function (d) { return { d: d, m: days[d] ? midpoint(days[d]) : null }; }).filter(function (x) { return x.m !== null; });
+    if (L.length < 6) return keys;
+    var like = function (c) { return L.filter(function (x) { return Math.abs(clockGap(x.m, c)) <= 240; }); }, end = L.slice(-3), now = like(end[2].m), best = L.map(function (x) { return like(x.m); }).sort(function (a, b) { return b.length - a.length; })[0];
+    if (L.length - best.length < 3) return keys;
+    var got = now.length >= 5 && end.every(function (x) { return now.indexOf(x) >= 0; }) ? now : best, on = {};
+    got.forEach(function (x) { on[x.d] = 1; }); return keys.filter(function (d) { return on[d]; });
+  }
   // Hours on a clock that runs past midnight (1 AM is 25) when a night's sleep began, or null.
   function onsetHour(r) {
     var m = r.bedStart ? wallMin(r.bedStart) : null; if (m === null) return null;
@@ -259,8 +273,11 @@
     if (mid !== null && mids.length >= 5) {
       var diff = Math.abs(clockGap(mid, median(unwrap(mids))));
       usual = curve(diff, C.usual);
-      uv = diff <= 15 ? 'On your usual' : Math.round(diff) + ' min off';
-      if (diff > 60) notes.push('Your night was ' + Math.round(diff) + ' minutes off your usual timing.');
+      uv = diff <= 15 ? 'On your usual' : (diff < 90 ? Math.round(diff) + ' min' : hm(diff * 60)) + ' off';
+      // Nights and days of sleep mixed have no usual to be off.
+      var all = Object.keys(days).filter(function (d) { return d < day && d >= addDays(day, -14); }).sort(), mixed = diff > 60 && rhythm(days, all) !== all;
+      if (mixed) notes.push('Your sleep times moved a lot these two weeks.');
+      else if (diff > 60) notes.push('Your night was ' + (diff < 90 ? Math.round(diff) + ' minutes' : hm(diff * 60)) + ' off your usual timing.');
     }
     parts.push({ k: 'Usual time', w: old ? 25 : 30, score: usual, v: uv });
     var eff = Number.isFinite(r.efficiency) && r.efficiency >= 0 && r.efficiency <= 100 ? r.efficiency : null;
@@ -352,7 +369,9 @@
       var z = zOf(Math.log(hv), 0.05), m = mean(vBase), pct = Math.round(100 * (hv / Math.exp(m) - 1));
       nightS = curve(z, C.z);
       // Under one standard deviation is an ordinary day's wobble: said as a number, not as strain.
-      if (z < -0.5) notes.push('HRV is ' + Math.abs(pct) + '% below your normal' + (z < -1 ? ', a sign your body is under strain.' : '.'));
+      if (z < -0.5) notes.push('HRV is ' + Math.abs(pct) + '% below your normal' + (z >= -1 ? '.' :
+        // Until two cycles are known, both halves are in the normal, and the second one lowers HRV by itself.
+        goals && goals.side && !vInfo.half ? '. The second half of a cycle can do that by itself.' : ', a sign your body is under strain.'));
       else if (z > 0.5) notes.push('HRV is ' + pct + '% above your normal.');
       var wk = [Math.log(hv)].concat(history(days, day, 'lnHrv', 6));
       // An average of a week moves about half as much as one night, so its scale is half as wide.
@@ -407,7 +426,7 @@
         'Readiness compares tonight\'s heart readings with your own normal. It needs 7 earlier nights of them and has ' + have + ' so far.';
       return { score: null, parts: parts, notes: notes.concat(said), why: why, have: have, need: 7 };
     }
-    if (nightS === null || hrS === null) notes.push('Partial estimate · one heart signal has a baseline.');
+    if (nightS === null || hrS === null) notes.push('Partial estimate from one heart reading.');
     if (info.bridged) notes.push('Your normal includes nights from the ring maker\'s app until Lumen has a week of its own readings.');
     if (info.half) notes.push('Compared with the same half of your earlier cycles.');
     var value = checked(whole100(combine(parts), parts, ['Heart rate asleep', 'HRV last night', 'HRV over 7 days'].concat(old ? [] : ['Body temperature', 'Breathing rate'])));
@@ -422,10 +441,18 @@
      them, and the notes say so. A workout logged on a day without readings counts for what it is, but such a day never
      stands in for another: nobody logs the days they did nothing. */
   var MOVE_DAYS = 4;
+  /* A day the ring sent nothing for, though it was worn in the four weeks before. The phone's steps still count, but
+     nothing else of that day was noticed: no workouts is "not known" then, not "none". */
+  function worn(r) { return !!r && (r.activityHours >= 4 || r.sleepSource === 'ring' && r.total > 0); }
+  function ringGone(days, d) {
+    if (worn(days[d])) return false;
+    for (var i = 1, n = 0; i <= 28; i++) if (worn(days[addDays(d, -i)]) && ++n >= 3) return true;
+    return false;
+  }
   function movement(days, day, goals, frac) {
     goals = goals || {};
     var live = frac !== null, num = function (v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null; };
-    var mod = 0, vig = 0, str = 0, steps = 0, stepW = 0, seen = 0, had = 0, read = 0, any = false, short = 0, on7 = { eq: 0, vig: 0, str: 0 };
+    var mod = 0, vig = 0, str = 0, steps = 0, stepW = 0, seen = 0, had = 0, read = 0, gone = 0, any = false, short = 0, on7 = { eq: 0, vig: 0, str: 0 };
     for (var i = 0; i < (live ? 8 : 7); i++) {
       var d = addDays(day, -i), w = i === 7 ? 1 - frac : 1; if (!(w > 0)) continue;
       var r = days[d] || {}, t = goals.train ? goals.train(d) : null, s = num(r.steps), part = s !== null && !!(goals.stepsShort && goals.stepsShort(d)), rest = !!(goals.restOn && goals.restOn(d)), rd = s !== null || num(r.activeCal) !== null;
@@ -440,6 +467,7 @@
       else if (rd) had += w;
       if (i < 7 && (rd || t)) seen++;
       if (i < 7 && rd) read++;
+      if (i < 7 && !(i === 0 && live) && ringGone(days, d)) gone++;
     }
     // Nothing since the day before yesterday: old days are not shown as today's.
     if (!seen || !(days[day] || days[addDays(day, -1)])) return null;
@@ -458,7 +486,8 @@
     if (!on) return x;
     if (avg === null && !any) { notes.push('No steps and no workouts came in for these 7 days, so there is nothing to score.'); return x; }
     if (up > 1 && read < 7) notes.push('Only ' + read + ' of these 7 days have readings, so they stand in for the whole week. This is an early estimate.');
-    if (!any) notes.push('No workout is recorded in these 7 days. If you did one, log it and its points come in.');
+    if (gone >= 2) notes.push('The ring sent nothing for ' + gone + ' of these 7 days, so workouts it would have noticed are missing. Log what you did and its points come in.');
+    else if (!any) notes.push('No workout is recorded in these 7 days. If you did one, log it and its points come in.');
     if (short) notes.push((short === 1 ? 'One day\'s' : short + ' days\'') + ' steps are left out: your phone missed most of a walk, so the count is not the whole day.');
     if (avg === null && !short) notes.push('No step count came in, so the other parts share its points.');
     x.score = whole100(combine(parts), parts, ['Steps']);
@@ -514,6 +543,7 @@
      { at (0-1), afterMin, score, text } or null. */
   function recoveryIndex(r) {
     var c = r && r.hrNight;
+    if (r && r.nightCut) return null; // the ring stopped: the low may have come after
     if (!Array.isArray(c) || c.length < 12 || !(r.timeInBed > 3 * 3600)) return null;
     var half = 22.5 * 60 / r.timeInBed * 1000, best = null;
     c.forEach(function (p) {
@@ -552,13 +582,14 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  /* Oxygen dips an hour. Nights the ring read before unsteady readings were taken off read too high, so they never stand
-     beside newer ones. Another app's number counts as it is. */
+  /* Oxygen dips an hour. The ring's come from ringDips (ring.js); what was saved as bdi before that missed most of them on
+     clinic nights, so it stands beside nothing. Another app's number counts as it is. */
   /* 0.159: a breathing rate Lumen worked out from the heartbeats (ring.js, breaths). It is shown as an estimate, and no score,
      sign of illness or doctor note uses it until it has been checked against real nights. respRate: the rate those may use. */
   function breathEst(r) { return !!r && r.respSource === 'ring' && r.respHow === 'beats'; }
   function respRate(r) { return r && typeof r.resp === 'number' && !breathEst(r) ? r.resp : null; }
-  function dips(r) { return r.bdi === undefined || r.bdi === null || r.bdiSource === 'ring' && r.bdiHow !== 2 ? null : r.bdi; }
+  function dips(r) { return typeof r.ringDips === 'number' ? r.ringDips : r.bdi === undefined || r.bdi === null || r.bdiSource === 'ring' ? null : r.bdi; }
+  function dipsFrom(r) { return typeof r.ringDips === 'number' ? 'ring' : r.bdiSource; }
 
   /* Breathing at night over the 30 nights up to `end`: the middle night's oxygen dips, so one rough night doesn't name
      the month, and a word for it from the bands sleep clinics use (5 and 15 an hour). Nights from one source only,
@@ -568,15 +599,15 @@
     var v = [], src;
     for (var i = 0; i < 30; i++) {
       var r = days[addDays(end, -i)], x = r ? dips(r) : null; if (x === null) continue;
-      if (src === undefined) src = r.bdiSource;
-      if (r.bdiSource === src) v.push(x);
+      if (src === undefined) src = dipsFrom(r);
+      if (dipsFrom(r) === src) v.push(x);
     }
     if (!v.length) return null;
     var m = Math.round(median(v) * 10) / 10;
     return { n: v.length, mid: m, word: v.length < BREATH_N ? null : m < 5 ? 'Few' : m < 15 ? 'Some' : 'Many' };
   }
 
-  var api = { breathEst: breathEst, respRate: respRate, breathing: breathing, BREATH_N: BREATH_N, dips: dips, EST_MAX: EST_MAX, sleepHow: sleepHow, alike: alike, debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
+  var api = { ringGone: ringGone, rhythm: rhythm, breathEst: breathEst, respRate: respRate, breathing: breathing, BREATH_N: BREATH_N, dips: dips, EST_MAX: EST_MAX, sleepHow: sleepHow, alike: alike, debt: debt, sleepNeed: sleepNeed, slept: slept, recoveryIndex: recoveryIndex, illness: illness, sameRing: sameRing, family: family, source:source, signal:signal, to100: to100, curve: curve, CURVES: C, sleepSpan: sleepSpan, SPANW: SPANW, spread: spread, unwrap: unwrap, clockGap: clockGap, day: day, sleepScore: sleepScore, readiness: readiness, activity: activity, activityLive: activityLive, band: band, span: span, tempDiff: tempDiff, hm: hm, fmtNum: fmtNum, addDays: addDays, midpoint: midpoint, baseline: baseline, METHODS: METHODS, READY: READY, val: val };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenScore = api;
 })(this);

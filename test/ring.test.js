@@ -228,17 +228,24 @@ eq('breathing is the middle sample', 14, night12(L12.concat(B12)).resp);
 // blood oxygen: dips only inside unbroken readings, per hour of readings
 function ox12(f, gapAfter) { var o = []; for (var s = 0; s < 3 * 3600; s += 30) { var v = [0]; for (var z = 0; z < 30; z++) v.push(f(s + z)); o.push('E 6f ' + (S + 6000 + (s + 29 + (gapAfter && s >= gapAfter ? 3600 : 0)) * 10) + ' ' + hx(v)); } return o; }
 var o1 = night12(L12.concat(ox12(function (s) { return s % 600 >= 400 && s % 600 < 430 ? 90 : 96; })));
-near('oxygen: 6 dips an hour are counted', 6, o1.bdi, 0.3); eq('oxygen: the ring gave the number', undefined, o1.spo2Est);
+near('oxygen: 6 dips an hour are counted', 6, o1.ringDips, 0.3); eq('oxygen: the ring gave the number', undefined, o1.spo2Est);
 var o2 = night12(L12.concat(ox12(function (s) { return s < 5400 ? 96 : 92; }, 5400)));
-eq('oxygen: a lower stretch after a gap is no dip', 0, o2.bdi);
+eq('oxygen: a lower stretch after a gap is no dip', 0, o2.ringDips);
 var o3 = night12(L12.concat(ox12(function (s) { return s % 40 === 0 ? 85 : 96; })));
-eq('oxygen: single odd seconds are no dips', 0, o3.bdi);
-// an unsteady reading swings both ways; only what falls more often than it rises is breathing
+eq('oxygen: single odd seconds are no dips', 0, o3.ringDips);
 var SC12 = require('../assets/web/js/score.js');
-eq('oxygen: swings both ways are noise, not dips', [0, 2], (function (o) { return [o.bdi, o.bdiHow]; })(night12(L12.concat(ox12(function (s) { return 92 + (s % 1200 >= 500 && s % 1200 < 520 ? 4 : s % 1200 >= 1000 && s % 1200 < 1020 ? -4 : 0); })))));
-near('oxygen: a dip every minute is kept whole', 60, night12(L12.concat(ox12(function (s) { return s % 60 < 25 ? 88 : 96; }))).bdi, 2);
-eq('oxygen: nights from the older count stand beside no newer one', [null, 3, 6, null], [{ bdi: 8, bdiSource: 'ring' }, { bdi: 3, bdiSource: 'ring', bdiHow: 2 }, { bdi: 6, bdiSource: 'export' }, {}].map(SC12.dips));
-function month(list, src) { var D = {}; list.forEach(function (x, i) { D[SC12.addDays('2026-12-30', -i)] = { bdi: x, bdiSource: src || 'ring', bdiHow: 2 }; }); return SC12.breathing(D, '2026-12-30'); }
+near('oxygen: a dip every minute is kept whole', 60, night12(L12.concat(ox12(function (s) { return s % 60 < 25 ? 88 : 96; }))).ringDips, 2);
+// The light readings wobble by 2 points all the time. Made here as noise smoothed over a few seconds and over half a minute.
+function wob12(swing, seed) {
+  var x = seed, u = function () { x = x * 16807 % 2147483647; return x / 2147483647; }, g = function () { return Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u()); };
+  var a = 0, b = 0, l = []; for (var t = 0; t < 4 * 3600; t += 4) { var row = [0]; for (var j = 0; j < 4; j++) {
+    a = a * 0.8 + g() * 0.6; b = b * 0.85 + g() * 0.6; var pct = 94 + a + b - (swing && (t + j) % 45 < 22 ? swing : 0), r = (-5.1 + Math.sqrt(5.1 * 5.1 + 4 * 13.4 * (105.2 - pct))) / 26.8, v = Math.round(r * 16384);
+    row.push(v >> 8, v & 255, 200); } l.push('E 8b ' + (S + 6000 + (t + 3) * 10) + ' ' + hx(row)); }
+  return night12(L12.concat(l)).ringDips;
+}
+near('oxygen: a wobbling light signal alone is few dips', 0, Math.max(wob12(0, 7), wob12(0, 99)), 4); near('oxygen: breathing that keeps stopping shows through the wobble', 60, Math.min(wob12(5, 7), wob12(5, 99)), 20);
+eq('oxygen: nights from the older counts stand beside no newer one', [null, null, 3, 6, null], [{ bdi: 8, bdiSource: 'ring' }, { bdi: 3, bdiSource: 'ring', bdiHow: 2 }, { ringDips: 3 }, { bdi: 6, bdiSource: 'export' }, {}].map(SC12.dips));
+function month(list, src) { var D = {}; list.forEach(function (x, i) { D[SC12.addDays('2026-12-30', -i)] = src ? { bdi: x, bdiSource: src } : { ringDips: x }; }); return SC12.breathing(D, '2026-12-30'); }
 eq('breathing at night: 10 nights, the middle one, a word by 5 and 15', [[9, null], [10, 'Few'], [30, 'Some'], [12, 'Many'], null], [month(Array(9).fill(3)), month([40, 2, 3, 2, 3, 2, 3, 2, 3, 2]), month(Array(40).fill(7)), month(Array(12).fill(15)), month([])].map(function (x) { return x && [x.n, x.word]; }));
 // oxygen: a weak light signal reads high, so the strong readings set the level; weak ones alone still give one
 function sig12(f) { var l = []; for (var i = 0; i < 1500; i++) { var b = [0]; for (var j = 0; j < 4; j++) { var x = f(i); b.push(x[0] >> 8, x[0] & 255, x[1]); } l.push('E 8b ' + (S + 6000 + i * 40) + ' ' + hx(b)); } return night12(L12.concat(l)).spo2; }
@@ -263,6 +270,7 @@ var two = [{ ds: 0, unix: U12 }, { ds: 36000, unix: U12 + 36000 }];
 eq('before the restart: the earlier time', U12 + 2500, R.clock(two, [30000])(25000));
 eq('after the restart: the later time', U12 + 36000 - 500, R.clock(two, [30000])(31000));
 eq('between two restarts: not known', null, R.clock(two, [10000, 30000])(20000));
+eq('a restart that was never read: the earlier clock holds until the later one', U12 + 2500, R.clock(two, [])(25000));
 var F13 = parse13(); function parse13() { return R.parse('A 5000 ' + U12 + '\nE 41 4000 0400000032020c03010001020100\n'); }
 eq('restart events are read', [4000], F13.boots);
 
@@ -335,6 +343,14 @@ function sofa15(bpm, hours) {
 }
 eq('a sofa spell with the heart as fast as awake is no nap; a slower one is; too little of the day to tell stays', [0, 0, 1, 1], [sofa15(80, 12), sofa15(92, 12), sofa15(68, 12), sofa15(80, 0)]);
 // 40 minutes the ring took for sleep with a slow heart: the hand tells a chair from a bed
+// Asleep again after the ring closed its window at 7 hours: counted before the ring sends the longer one.
+function again15(b) { var l = [], a = S15 + 7 * 36000, h; for (h = a + 3000; h <= a + 54000; h += 3000) l.push('E 5d ' + h + ' ' + hx([60, 40])); if (b !== null) for (h = a; h <= a + 54000; h += 6000) l.push('E 6b ' + h + ' ' + hx([1, b, b, b, b, b])); return night15(7, function () { return 60; }, l).timeInBed / 3600; }
+eq('asleep again after the window closed: the night goes on', 8.5, again15(0)); eq('awake in bed after it, the hand moving: it does not', 7, again15(0x55)); eq('and not without movement readings', 7, again15(null));
+// No window from the ring yet: 70 minutes of heart blocks on the sofa with a busy hand, an hour and a half up, then 7 hours of sleep with 40 busy minutes at its end.
+function unsent15(b) { var l = ['E 42 ' + (S15 - 100) + ' ' + le32(U15 - 10) + '0000000000'], h, m = function (h) { return h < 2.7 * 36000 || h > 9 * 36000 ? b : 0; };
+  for (h = 3000; h <= 9.67 * 36000; h += 3000) if (h <= 42000 || h > 2.7 * 36000) l.push('E 5d ' + (S15 + h) + ' ' + hx([60, 40]));
+  for (h = 6000; h <= 9.7 * 36000; h += 6000) l.push('E 6b ' + (S15 + h) + ' ' + hx([1, m(h), m(h), m(h), m(h), m(h)])); return R.build(l.join('\n') + '\n', 80).days['2026-12-11'].timeInBed / 3600; }
+near('no window from the ring: the sofa and the time up are not the night', 6.5, unsent15(0x55), 0.35); near('a still hand all along: both belong to it', 9.6, unsent15(0), 0.2);
 function hand15(b) { var l = [beat15(12), beat15(20)], a = S15 + 17 * 36000, h; for (h = a + 3000; h <= a + 24000; h += 3000) l.push('E 5d ' + h + ' ' + hx([60, 40])); for (h = a + 6000; h <= a + 24000; h += 6000) l.push('E 6b ' + h + ' ' + hx([1, b, b, b, b, b])); return night15(8, function () { return 60; }, l).ringNaps.length; }
 eq('a nap with a still hand stays, one with a busy hand does not', [1, 1, 0], [hand15(0), hand15(0x40), hand15(0x50)]);
 var m15 = { '2026-12-11': { src: 'ring', naps: [{ start: '2026-12-11T14:00', end: '2026-12-11T14:12', min: 12, src: 'ring' }, { start: '2026-12-11T17:00', end: '2026-12-11T17:40', min: 40, src: 'export' }], napMin: 52 } };
