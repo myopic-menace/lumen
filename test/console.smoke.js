@@ -680,7 +680,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
     got.gearHistory[ago(3)]==='mvd' && got.foodComplete[ago(1)] && got.log.some(x=>x.id===removed.id && x.del), C);
   check('restoring it on another phone brings every entry and day back', JSON.stringify(got.log) === JSON.stringify(src.log) && JSON.stringify(got.days) === JSON.stringify(src.days) && JSON.stringify(got.items) === JSON.stringify(KEPT(src.items)) && got.past.habit[0].name === 'Evening walk', C);
   {
-    const norm = x => { const o = JSON.parse(JSON.stringify(x)); delete o.exportAuto; delete o.ghAuto; return o; };
+    const norm = x => { const o = JSON.parse(JSON.stringify(x)); delete o.exportAuto; delete o.ghAuto; delete o.copiesPaused; return o; };
     const a = norm(got), b = norm(JSON.parse(text).state), diff = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
     check('a restored backup equals the original except the automatic exports it pauses: ' + diff.join(','), !diff.length, C);
     check('and those exports are off after restoring', !got.exportAuto && !got.ghAuto, C);

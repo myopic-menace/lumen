@@ -20,6 +20,8 @@ import javax.crypto.spec.SecretKeySpec;
 /* The encrypted backup's file format, apart from Android so a desktop JVM test can check it (see Vault). */
 final class VaultCrypto {
     static final String MAGIC = "LUMENVAULT1";
+    // Rounds a file may ask for. The file says how many it was made with, so raising Vault.ITER never shuts out an older one.
+    static final int MIN_ITER = 1000, MAX_ITER = 5000000;
     private static final SecureRandom RNG = new SecureRandom();
     private VaultCrypto() { }
 
@@ -45,7 +47,9 @@ final class VaultCrypto {
         String[] p = text.split("\n");
         if (p.length < 3 || !MAGIC.equals(p[0].trim())) throw new IOException("That file is not a Lumen encrypted backup.");
         JSONObject head = new JSONObject(p[1]);
-        byte[] key = derive(pass, unhex(head.getString("salt")), head.getInt("iter"));
+        int iter = head.getInt("iter");
+        if (iter < MIN_ITER || iter > MAX_ITER) throw new IOException("That encrypted backup is damaged.");
+        byte[] key = derive(pass, unhex(head.getString("salt")), iter);
         Cipher ci = Cipher.getInstance("AES/GCM/NoPadding");
         ci.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, unhex(head.getString("iv"))));
         byte[] plain;

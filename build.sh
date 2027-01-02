@@ -47,6 +47,7 @@ for t in alike food health discover estcap; do TZ=America/Denver node test/math-
 node test/store.test.js | tail -1
 node test/past.test.js | tail -1
 TZ=America/Denver node test/onefile.smoke.js | tail -1
+TZ=America/Denver node test/backup-safe.smoke.js | tail -1
 node test/calm.test.js | tail -1
 TZ=America/Denver node test/morning-light.smoke.js | tail -1
 TZ=America/Denver node test/direction.test.js | tail -1
@@ -168,6 +169,11 @@ javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/FoodLookup.java src/com/ev/lu
 java -cp $B/gtest:$JC com.ev.lumen.FoodLookupTest 2>&1 | grep -v JAVA_TOOL | tail -1
 javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/VaultCrypto.java test/VaultTest.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 java -cp $B/gtest:$JC com.ev.lumen.VaultTest 2>&1 | grep -v JAVA_TOOL | tail -1
+
+echo "▸ Simulated backup (Java: the real Vault from one pretend phone to another)"
+mkdir -p $B/bsim
+javac -nowarn -cp $JC -d $B/bsim $(find test/ringsim/android test/backupsim -name '*.java') src/com/ev/lumen/{Vault,VaultCrypto,Keep,StateDisk,App,RingLink,RingProto}.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
+java -cp $B/bsim:$JC com.ev.lumen.BackupSim 2>/dev/null
 
 echo "▸ Simulated chest strap (Java: the real Live against a pretend strap and ring)"
 mkdir -p $B/ssim

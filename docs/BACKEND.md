@@ -98,6 +98,11 @@ whole saved state, so nothing can be left out of it. `daily` is the day table wi
 Lumen; Restore ignores it and works those numbers out again. Older versions restore the file too. What is not in it: the
 ring's key and the food search keys, which only the encrypted backup holds.
 
+**Keeping copies.** A file already in the folder is first copied to `<name>-before-<date>` (`Keep.java`) when the folder was
+just chosen, or when the records here were deleted or replaced since the last write (`keepExport`). That covers the
+sealed copy too. Restoring pauses automatic copies (`copiesPaused`); the next copy saved by hand turns them on again.
+`test/backup-safe.smoke.js` and `test/backupsim` check all of it. Any change to the sealed file must still open the old ones.
+
 Before 0.150 the folder also got the files below, each rewritten after every change. They are all worked out from the
 state (`test/onefile.smoke.js` restores the one file on an empty phone and compares every one of them), so they are now
 made only when asked for: Settings, Export and backup, Save spreadsheets, as one ZIP. Lumen never deletes the old ones.

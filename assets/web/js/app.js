@@ -181,6 +181,7 @@
         '<p>Saving and sync are paused. Check free space or update Lumen, then retry.</p>' +
         '<button class="btn" data-act="retry-load">Retry</button>' +
         '<button class="btn ghost" data-act="recover-backup">Restore a backup</button>' +
+        '<details class="more"><summary>Restore an encrypted backup</summary>' + fld('Passphrase', '<input id="vb-open" type="password" autocomplete="off">') + '<button class="btn ghost" data-act="recover-vault">Pick the file</button></details>' +
         '<p class="small muted">Lumen will keep a local copy of the original file before replacing it.</p></div>';
       return;
     }
@@ -214,9 +215,10 @@
     if (!blocked || recovering) return;
     recovering = true;
     try {
-      candidate.exportAuto = candidate.ghAuto = false;
+      pauseCopies(candidate);
       const raw = JSON.stringify(candidate);
       if (hasNative()) {
+        keepExport();
         if (!call('preserveState')?.ok || !call('saveState', {state:raw})?.ok) throw Error();
       } else {
         const original = localStorage.getItem('lumen.state');
@@ -1007,7 +1009,7 @@
     return { name: p.sets ? p.exercise + (p.variant ? ' (' + p.variant + ')' : '') : p.activity, word: ACTION_WORD[next.action], plan: planText(p), n: list.length };
   }
   function moreLine(act, id, icon, color, title, sub) {
-    return '<button class="line" data-act="' + act + '"' + (id ? ' data-id="' + id + '"' : '') + '>' + badge(icon, color, true) + '<span class="k"><b>' + esc(title) + '</b><i>' + esc(sub) + '</i></span>' + CHEV + '</button>';
+    return '<button class="line" data-act="' + act + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + '>' + badge(icon, color, true) + '<span class="k"><b>' + esc(title) + '</b><i>' + esc(sub) + '</i></span>' + CHEV + '</button>';
   }
   function trainingDue() {
     if (S.workout || gymOn() || dayMode() === 'mvd' || S.quizDone?.evening === HB.today(S)) return null;
@@ -12254,11 +12256,13 @@
     return callAsync('exportFolder', { files: auto ? changed : all, auto: !!auto }).then(function (o) {
       exportBusy = false;
       if (exportAgain) { exportAgain = false; setTimeout(function () { writeFolder(true); }, 0); }
-      if (o && o.ok) { (auto ? changed : all).forEach(function (f) { written[f.name] = f.text; }); S.exportError = ''; S.backedUp = today(); }
+      if (o && o.ok) { (auto ? changed : all).forEach(function (f) { written[f.name] = f.text; }); S.exportError = ''; S.backedUp = today(); vaultNote(o); }
       else if (auto && o && o.error) { S.exportError = o.error; }
       return o;
     });
   }
+  // The sealed copy is written along with the folder. One that failed is said, never passed over.
+  function vaultNote(o) { if (o.vaultError) S.vaultError = o.vaultError; else delete S.vaultError; }
   document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if ((needsWrite() || !blocked && S && S.workout && !S.workout.endAt) && !saveNow()) return; if (exportTimer) writeFolder(true); });
   window.addEventListener('pagehide', function () { writeLogDraft(); if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;
@@ -12304,8 +12308,10 @@
     var h = '<div class="glass card" id="vault"><h2>Encrypted backup</h2>';
     if (!hasNative()) return h + '<p class="muted small">Available in the app on the phone.</p></div>';
     var on = false; try { on = !!(call('vaultStatus') || {}).set; } catch (e) { on = false; }
-    h += '<p class="muted small">Everything in one file, sealed with a passphrase you choose.</p>' + why('It also holds the ring\'s key and your USDA and FatSecret keys, which the plain backup leaves out. On a new or wiped phone it brings everything back, and Lumen keeps reading the same ring with no reset.') +
+    h += '<p class="muted small">Everything in one file, sealed with a passphrase you choose.</p>' + why('It also holds the ring\'s key and your USDA and FatSecret keys, which the plain backup leaves out. On a new or wiped phone it brings everything back, and Lumen keeps reading the same ring with no reset. Only the ring\'s raw readings older than two weeks stay behind; no score uses them.') +
       '<div class="rnote warn">' + ic('alert') + '<p>Without the passphrase nobody can open it, you included. Write it down somewhere safe.</p></div>';
+    if (!on && S.vaultOn) h += '<p class="hint">It was on before, but this phone doesn\'t have the passphrase. Set it again to go on making sealed copies.</p>';
+    if (on && S.vaultError) h += '<p class="hint bad">The last sealed copy failed: ' + esc(S.vaultError) + '</p>';
     if (on) {
       h += '<p class="small"><span class="pill ok">On</span> ' + (gh && gh.folder ? 'A sealed copy is written to ' + esc(gh.folder) + ' each time the folder is saved.' : 'Choose a folder under Export to keep a sealed copy up to date by itself.') + '</p>';
       h += '<button class="btn ghost" data-act="xvsave">' + ic('key') + 'Save an encrypted backup now</button>';
@@ -12340,26 +12346,27 @@
       return true;
     }
     if (a === 'xvclear') { call('vaultClear'); S.vaultOn = false; save(); render(); toast('Encrypted backup off. Files already written stay where they are.'); return true; }
-    if (a === 'xvopen') {
-      var pw = (document.getElementById('vb-open') || {}).value || '';
-      if (!pw) { toast('Type the passphrase first'); return true; }
-      callAsync('vaultOpen', { pass: pw }).then(function (o) {
-        if (!(o && o.ok)) { if (!(o && o.cancelled)) toast(o && o.error || 'Could not open'); return; }
-        var st; try { st = JSON.parse(o.text); } catch (e) { toast('That backup is damaged'); return; }
-        if (o.ring === 'restored') toast('Ring key restored. Checking the data next.');
-        else if (o.ring === 'kept') toast('This phone already has a ring, so its key was kept.');
-        else if (o.food === 'restored') toast('Food search keys restored.');
-        if (o.food === 'restored') foodKeys = null;
-        restoreText(JSON.stringify({ lumenBackup: 1, at: o.at, state: st }), false);
-      });
-      return true;
-    }
+    if (a === 'xvopen') { vaultOpen(false); return true; }
     return false;
+  }
+  function vaultOpen(recovery) {
+    var pw = (document.getElementById('vb-open') || {}).value || '';
+    if (!pw) { toast('Type the passphrase first'); return; }
+    callAsync('vaultOpen', { pass: pw }).then(function (o) {
+      if (!(o && o.ok)) { if (!(o && o.cancelled)) toast(o && o.error || 'Could not open'); return; }
+      var st; try { st = JSON.parse(o.text); } catch (e) { toast('That backup is damaged'); return; }
+      if (o.ring === 'restored') toast('Ring key restored. Checking the data next.');
+      else if (o.ring === 'kept') toast('This phone already has a ring, so its key was kept.');
+      else if (o.food === 'restored') toast('Food search keys restored.');
+      if (o.food === 'restored') foodKeys = null;
+      restoreText(JSON.stringify({ lumenBackup: 1, at: o.at, state: st }), recovery);
+    });
   }
   function exportCard() {
     var h = '<div class="glass card" id="export"><h2>Export</h2><p class="muted small">Everything in one file, ' + LS.FULL + '. Restore can read it.</p>';
     if (!hasNative()) return h + '<button class="btn ghost" data-act="dlcsv">Download CSV</button></div>';
     if (gh && gh.folder) h += '<p class="small">Saves to ' + esc(gh.folder) + '.</p>';
+    if (S.copiesPaused && S.copiesPaused.f) h += '<p class="hint">Automatic saving is paused since the restore. Save once to turn it back on.</p>';
     h += '<button class="btn ghost" data-act="exfolder">' + (gh && gh.folder ? 'Save the export now' : 'Choose a folder on this phone') + '</button>';
     if (gh && gh.folder) {
       h += '<button class="btn ghost" data-act="exfolderpick">Choose another folder</button>';
@@ -12479,6 +12486,7 @@
   /* A Lumen backup opened from another app, or picked under Import, is asked about like one picked in Settings. So is the
      whole folder of separate files an older Lumen wrote: the full file among them holds all the others. */
   function takeFiles(files, unread) {
+    if (files.some(function (f) { return /^\s*LUMENVAULT1/.test(f.text); })) { toast(SEALED); return; }
     var full = files.filter(function (f) { return /^\s*\{\s*"lumenBackup"\s*:/.test(f.text); }), own = files.every(function (f) { return full.indexOf(f) >= 0 || /^lumen-[a-z]+( ?\(\d+\))?\.(csv|md|json)$/i.test(f.name); });
     if (full.length === 1 && own) { restoreText(full[0].text, false); return; }
     if (full.length > 1) { toast('Pick one Lumen backup at a time'); return; }
@@ -12537,6 +12545,7 @@
         // Only discard taps present at confirmation. Later taps have their own IDs.
         next.widgetApplied = pending.items.map(a => a.actionId);
       }
+      keepExport();
       persistState(next);
     } catch (e) {
       toast('Could not delete records. '+e.message); return;
@@ -12549,23 +12558,39 @@
     undoRestore = quiz = hcPending = cur = logEdit = logType = null;
     written = {}; foodCache = {}; logDay = today();
     clearReviewDrafts(); clearLogDraft(); noteDraft('');
+    if (hasNative()) try { call('shareFileClear'); call('clearImport'); } catch (e) { }
     const acknowledged = acknowledgeActions();
     phoneFresh(); syncPhone(); go('today');
     toast(acknowledged ? 'Lumen records deleted' : 'Records deleted. Reopen Lumen to refresh widgets.');
   }
+  /* Restoring stops the automatic copies, so a wrong backup can't replace a good one by itself. copiesPaused holds which
+     of them were on; the next copy saved by hand turns those on again (copiesBack), so a new phone isn't left without. */
+  function pauseCopies(s) {
+    const was=s.copiesPaused || {}, on={f:s.exportAuto!==false || !!was.f, g:!!s.ghAuto || !!was.g};
+    s.exportAuto=s.ghAuto=false; s.copiesPaused=on;
+  }
+  function copiesBack(k) {
+    const p=S.copiesPaused; if (!p) return false;
+    const on=!!p[k]; delete p[k]; if (!p.f && !p.g) delete S.copiesPaused;
+    if (on) S[k==='f' ? 'exportAuto' : 'ghAuto']=true;
+    return on;
+  }
+  // What the folder holds now is kept beside the file that replaces it next.
+  function keepExport() { if (hasNative()) try { call('keepExport'); } catch (e) { } }
   var undoRestore=null;
   function replaceState(next) {
     if (ringBusy || hcReading || hcBusy || ghBusy || exportBusy) { toast('Wait for sync to finish before restoring'); return false; }
     if (!saveNow()) return false;
     const old=S;
     clearTimeout(exportTimer); exportTimer=null;
-    S=next; cache={}; S.exportAuto=false; S.ghAuto=false;
+    S=next; cache={}; pauseCopies(S); keepExport();
     // What this phone's Health Connect holds is this phone's fact, not the backup's.
     if (S.hcw || old.hcw) { const W=HW.state(old); S.hcw={...S.hcw,done:{...W.done},days:{...W.days},ask:W.ask,look:W.look}; hcFull=true; }
     if (!saveNow(true)) { S=old; cache={}; return false; }
     clearReviewDrafts(); clearLogDraft(); noteDraft(''); undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
     go('today'); return true;
   }
+  const SEALED='That backup is encrypted. Open it with its passphrase, under Encrypted backup.';
   function restoreText(t, recovery) {
     if (!!recovery !== blocked) return;
     try {
@@ -12598,10 +12623,10 @@
         ask('Replace unreadable records with this backup?', Object.keys(candidate.days).length+' days and '+candidate.log.filter(e=>!e.del).length+' entries. The original file will be preserved on this device.', 'Replace', function () { recoverState(candidate); });
         return;
       }
-      ask((o.at ? 'Replace current records with backup '+String(o.at).slice(0,10) : 'Replace current records with this backup')+'?', Object.keys(candidate.days).length+' health days and '+candidate.log.filter(e=>!e.del).length+' entries. Automatic exports will be off. Undo is available in Settings until Lumen closes.', 'Replace', function () {
+      ask((o.at ? 'Replace current records with backup '+String(o.at).slice(0,10) : 'Replace current records with this backup')+'?', Object.keys(candidate.days).length+' health days and '+candidate.log.filter(e=>!e.del).length+' entries. Automatic copies pause until you save one. Undo is available in Settings until Lumen closes.', 'Replace', function () {
         if (replaceState(candidate)) toast('Backup restored. Automatic exports paused.');
       }, true);
-    } catch(e) { toast('That file is not a readable Lumen backup'); }
+    } catch(e) { toast(/^\s*LUMENVAULT1/.test(t) ? SEALED : 'That file is not a readable Lumen backup'); }
   }
   function restore(recovery) {
     if (hasNative()) { callAsync('openBackup').then(function (o) { if (o && o.ok) restoreText(o.text, recovery); else if (o && !o.cancelled) toast(o.error || 'Could not open'); }); return; }
@@ -14368,6 +14393,7 @@
     if (blocked) {
       if (feel === 'retry-load') boot();
       if (feel === 'recover-backup') restore(true);
+      if (feel === 'recover-vault') vaultOpen(true);
       return;
     }
     if (/^(feelsleep|feelmood|feelclear|fcitag)$/.test(feel)) { feelAct(feel,b.getAttribute('data-id')); return; }
@@ -14490,7 +14516,7 @@
       if (S.sample || (!days.length && !LS.days(S).length)) { toast('Bring in your own data first'); return; }
       var all = exportFiles();
       callAsync('exportFolder', { files: all, pick: a === 'exfolderpick' }).then(function (o) {
-        if (o && o.ok) { all.forEach(function (x) { written[x.name] = x.text; }); S.exportError = ''; S.backedUp = today(); save(); refreshNative(); toast('Saved to ' + o.folder + (o.kept ? '. The Lumen file already there is now ' + o.kept : '')); render(); } else if (o && !o.cancelled) toast(o.error || 'Could not save');
+        if (o && o.ok) { all.forEach(function (x) { written[x.name] = x.text; }); S.exportError = ''; S.backedUp = today(); vaultNote(o); var back = copiesBack('f'); save(); refreshNative(); toast('Saved to ' + o.folder + (o.kept ? '. The Lumen file already there is now ' + o.kept : '') + (back ? '. Automatic saving is on again' : '')); render(); } else if (o && !o.cancelled) toast(o.error || 'Could not save');
       });
     }
     else if (a === 'exsheets') {
@@ -14516,18 +14542,19 @@
       ghBusy=true;
       toast('Pushing to GitHub…');
       callAsync('githubPush', { files: exportFiles(), message: 'Lumen export ' + today() }).then(function (o) {
-        ghBusy=false; if (o && o.ok) { S.ghLast = today(); S.ghError = ''; save(); toast(o.unchanged ? 'GitHub already has this data' : 'Pushed to ' + o.repo); } else toast((o && o.error) || 'GitHub push failed');
+        ghBusy=false; if (o && o.ok) { S.ghLast = today(); S.ghError = ''; copiesBack('g'); save(); toast(o.unchanged ? 'GitHub already has this data' : 'Pushed to ' + o.repo); } else toast((o && o.error) || 'GitHub push failed');
       });
     }
     else if (a === 'aishareon') aiToggle();
     else if (a === 'aishare') aiStart();
     else if (a === 'aisharenow') aiDone();
     else if (a === 'exauto') {
-      S.exportAuto = !S.exportAuto; S.exportError = '';
+      var autoWas = S.exportAuto;
+      copiesBack('f'); S.exportAuto = !autoWas; S.exportError = '';
       if (!S.exportAuto) { clearTimeout(exportTimer); exportTimer = null; exportAgain = false; }
       save(); if (S.exportAuto) writeFolder(true); render();
     }
-    else if (a === 'ghauto') { S.ghAuto = !S.ghAuto; save(); render(); if (S.ghAuto) autoGitHub(); }
+    else if (a === 'ghauto') { var ghWas = S.ghAuto; copiesBack('g'); S.ghAuto = !ghWas; save(); render(); if (S.ghAuto) autoGitHub(); }
     else if (a === 'units') { S.units = S.units === 'us' ? 'metric' : 'us'; save(); render(); }
     else if (a === 'restore') restore();
     else if (a==='restore-undo' && undoRestore) {
