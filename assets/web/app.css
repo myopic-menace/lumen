@@ -2797,7 +2797,7 @@ input::placeholder, input { text-overflow: ellipsis; }
 
 /* ===== 0.134: food logged roughly ===== */
 .typedrow { align-items: center; gap: 12px; } .typedrow .k { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; min-height: 48px; }
-.typedrow .k b, .typedrow .k i { display: block; white-space: normal; overflow: visible; -webkit-line-clamp: none; } .typedrow .btn { width: auto; flex: none; margin: 0; min-width: 76px; }
+.typedrow .k b, .typedrow .k i { display: block; white-space: normal; overflow: visible; -webkit-line-clamp: none; } .typedrow .k i + b { margin-top: 10px; } .typedrow .btn { width: auto; flex: none; margin: 0; min-width: 76px; }
 .view .chips.vsize, .view .chips.mealpick { flex-wrap: wrap; margin: 6px 0 12px; } .vlike { margin: 6px 0 0; }
 .fd-just { margin: 12px 0 4px; } .fd-just p { margin: 0 2px 8px; }
 .fd-next .linkbtn { display: block; margin: 8px 0 0; } .fd-leave { width: 100%; margin: 4px 0 12px; }

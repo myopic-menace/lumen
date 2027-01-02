@@ -392,7 +392,7 @@
         else return null;
         own = !G[bu];
       }
-      else if (u === bu) f = n / bq;
+      else if (u === bu || bu === 'slice' && /^(?:strip|rasher|piece)$/.test(u) && one === null) f = n / bq;
       else if (one !== null) { f = n * one; own = true; }
       else if (MEASURE[u] && fluid(x.unit)) { f = n * ML[u] / 29.57 / fluid(x.unit) / bq; own = true; }
       else if (ML[u] && ML[bu]) { f = n * ML[u] / ML[bu] / bq; own = true; }
