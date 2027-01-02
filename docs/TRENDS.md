@@ -51,6 +51,8 @@ Since Jan 2027, on every screen outside Log and the roadmap:
   too, and how long a usual stays is under Settings, Food.
 - Everything setup asks can be changed on its own: sleep times under Goals and units, the morning check-in and evening
   review under Reminders and nudges, the floor under Daily floor. The first screen offers Restore a backup.
+- Every fold ends in the same small arrow, never in the words Show or Hide. How scores work has one card per score, with
+  each part's share at the end of its line. A number has the name from its own page wherever it appears.
 - A number taken now and then opens on the shortest range with a chart, or else the one that holds its only reading.
 - Search: two or three letters match only the start of a word, and a settings page typed by its name comes first.
 - At large text a word is never cut in two; look-check.mjs reports it as CUT WORD.

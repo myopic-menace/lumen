@@ -107,7 +107,7 @@ check('90-day range shows', /data-range="90"[^>]*aria-pressed="true"|class="[^"]
 // 0.9: the monthly look-back
 click({ 'data-act': 'vback' }); click({ 'data-range': 'month' });
 var monA = (html().match(/(\w+) look-back<\/h1>/) || [])[1];
-check('Month shows a look-back against the month before', !!monA && /against/.test(html()) && /Best night: /.test(html()) && /class="row monrow"/.test(html()) && /not medical advice/.test(html()));
+check('Month shows a look-back against the month before', !!monA && /against/i.test(html()) && /Best night: /.test(html()) && /class="row monrow"/.test(html()) && /not medical advice/.test(html()));
 click({ 'data-act': 'xmon', 'data-id': '-1' });
 var monB = (html().match(/(\w+) look-back<\/h1>/) || [])[1];
 check('the arrows step back a month', !!monB && monB !== monA && /data-act="xmon" data-id="1"/.test(html()));

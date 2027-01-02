@@ -3599,7 +3599,7 @@
   function viewMonth() {
     var t = today(), mon = monSel || LB.defaultMonth(t);
     var R = LB.month(S, mon, t, { sleep: function (d) { return scores(d).sleep.score; }, readiness: function (d) { return scores(d).readiness.score; } });
-    var h = '<div class="hdr"><button class="iconbtn" data-range="7" aria-label="Back to Health">' + ic('back') + '</button><h1><span class="sub">' + (S.sample ? 'Sample data · ' : '') + esc(R.name + (R.soFar ? ' so far' : '') + ' against ' + R.prevName) + '</span>' + esc(R.name) + ' look-back</h1>' + gearBtn() + '</div>';
+    var h = '<div class="hdr"><button class="iconbtn" data-range="7" aria-label="Back to Health">' + ic('back') + '</button><h1><span class="sub">' + (S.sample ? 'Sample data · ' : '') + esc((R.soFar ? 'So far, against ' : 'Against ') + R.prevName) + '</span>' + esc(R.name) + ' look-back</h1>' + gearBtn() + '</div>';
     h += '<div class="row2 monnav"><button class="btn ghost" data-act="xmon" data-id="-1">' + esc(LB.name(LB.shift(mon, -1))) + '</button>' +
       (mon < t.slice(0, 7) ? '<button class="btn ghost" data-act="xmon" data-id="1">' + esc(LB.name(LB.shift(mon, 1))) + '</button>' : '') + '</div>';
     if (!R.rows.length) return h + '<div class="glass card"><p class="muted">Not enough data in ' + esc(R.name) + ' yet. Each number needs at least ' + LB.MIN_DAYS + ' days.</p></div>';
@@ -4833,9 +4833,8 @@
     return (C.shown || C.none) + C.good;
   }
   function viewBack() {
-    return '<div class="glass sk-list">' + weekLink('vusual', '', 'This week', 'Against your usual', badge('cal', 'teal')) + (hasWeek() ? weekLink('vlastweek', '', 'Last week', 'Against the week before', badge('cal', 'violet')) : '') +
-      '<button class="simple-row" data-range="month">' + badge('cal', 'aqua') + '<span><b>By month</b><small>Against the month before</small></span>' + CHEV + '</button>' +
-      weekLink('au-week', '', 'Workouts', 'The last 8 weeks', badge('lift', 'peri')) + '</div>';
+    return quietCard([quietRow('vusual', '', 'This week', '', { icon: 'cal' }), hasWeek() && quietRow('vlastweek', '', 'Last week', '', { icon: 'cal' }),
+      quietRow('bymonth', '', 'By month', '', { icon: 'cal' }).replace('data-act="bymonth"', 'data-range="month"'), quietRow('au-week', '', 'Workouts', '', { icon: 'lift' })]);
   }
 
   /* One subject on one page. */
@@ -5350,12 +5349,12 @@
       quietFold('goal:more','Optional targets',rest.filter(k=>g[k]).length ? rest.filter(k=>g[k]).length+' on' : '','<p>Leave one blank to keep it off.</p><div class="grid2">'+rest.map(field).join('')+'</div>')+'</div>'+
       '<button class="btn plan-save" data-act="plan-save">Save goals</button>';
   }
-  // The weight ring calories are worked out with, and where it came from.
   // The usual wake and bed times from setup: the check-ins and the bedtime advice go by them.
   function sleepTimesFold() {
     const P=QZ.profile(S), m=v=>v ? clockMin(+v.slice(0,2)*60 + +v.slice(3)) : '–';
-    return quietFold('goal:sleep','Sleep times',esc(m(P.wake)+' and '+m(P.bed)),'<div class="pairrow">'+fld('Wake-up','<input id="st-wake" type="time" value="'+esc(P.wake || '')+'">')+fld('Bedtime','<input id="st-bed" type="time" value="'+esc(P.bed || '')+'">')+'</div><button class="btn ghost slim" data-act="xsleeptimes">Save times</button>');
+    return quietFold('goal:sleep','Sleep times',esc((m(P.bed)+' to '+m(P.wake)).replace(/:00/g,'')),'<div class="pairrow">'+fld('Wake-up','<input id="st-wake" type="time" value="'+esc(P.wake || '')+'">')+fld('Bedtime','<input id="st-bed" type="time" value="'+esc(P.bed || '')+'">')+'</div><button class="btn ghost slim" data-act="xsleeptimes">Save times</button>');
   }
+  // The weight ring calories are worked out with, and where it came from.
   function weightFold() {
     const cw=calWeight();
     return quietFold('goal:kg','Weight for ring calories',esc(wShown(cw.kg)),'<p>'+esc(
@@ -5864,7 +5863,7 @@
     if (r && r.paired && r.keySaved && !ringError && !r.pendingTransfer) return '<div class="glass card ql rline"><div class="sqr"><button class="qr" data-act="xset" data-id="ring">' + ic('ringi') + '<b>Ring</b><i>' +
       esc([ringBusy ? ringMsg || 'Syncing' : r.lastSync ? ago(r.lastSync) : 'Not synced yet', b === null ? '' : b + '%'].filter(Boolean).join(', ')) + '</i></button><button class="addb" data-act="ringsync" aria-label="Sync now"' + (ringBusy ? ' disabled' : '') + '>' + ic('sync') + '</button></div></div>';
     if (r && r.paired) return '<div class="glass card rtop"><button class="rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring</b><i>' +
-      esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? ringWhy().title : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span>' + tag('Paired', 'ok') + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</button>' +
+      esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? ringWhy().title : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span>' + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</button>' +
       (!ringBusy && ringError && ringWhy().blocked ? '<div>' : '<div class="row2">') + ringMainBtn('') + // a longer label gets the full width
       (r.keySaved ? '' : '<button class="btn ghost warnb" data-act="ringkeysave">' + ic('key') + 'Save ring key</button>') + '</div></div>';
     var paused = r && r.pendingPair, st = S.ringSetup ? rsetup().step : 0;
@@ -6173,11 +6172,15 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     } else if (k === 'scorecmp') {
       h += scoreCompare();
     } else if (k === 'about') {
-      h += '<div class="glass sk-list lines">' + moreLine('xset', 'scorecmp', 'bars', 'teal', 'Scores, before and now', 'Your last two weeks under the old and the new scoring') + '</div>';
-      h += '<div class="glass card methods"><p class="small muted">From published sleep and recovery research. For your own tracking, not medical advice.</p>' +
-        why('They are close to the ring maker\'s idea but not the same numbers. Each part\'s share of its score is shown beside it. A part with no reading that night is left out, and the others share its weight.');
-      SC.METHODS.forEach(function (m) { h += '<details class="more" data-fold="how:' + esc(m.k) + '"><summary>' + esc(m.k) + ' · ' + esc(m.w) + '</summary><div class="method">' + esc(m.t) + '<i>' + esc(m.src) + '</i></div></details>'; });
-      h += '</div>';
+      h = headWhy(h, 'From published sleep and recovery research. For your own tracking, not medical advice. The scores are close to the ring maker\'s idea but not the same numbers. A part with no reading that night is left out, and the others share its weight.');
+      // One card per score, and each part's share at the end of its line. A part without points sits with the score it was considered for.
+      var HOW = [], grp = null;
+      SC.METHODS.forEach(function (m) {
+        var x = /^(Sleep|Readiness|Movement)\b,? ?(.*)$/.exec(m.w);
+        if (x && (!grp || grp.n !== x[1])) HOW.push(grp = { n: x[1], rows: [] });
+        grp.rows.push(quietFold('how:' + m.k, m.k, esc(x ? cap(x[2]) : m.w), '<div class="method">' + esc(m.t) + '<i>' + esc(m.src) + '</i></div>'));
+      });
+      h += quietCard([quietRow('xset', 'scorecmp', 'Scores, before and now')]) + HOW.map(function (g) { return kick(g.n) + quietCard(g.rows); }).join('');
     }
     return h;
   }
@@ -12371,7 +12374,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (!on && S.vaultOn) h += '<p class="hint">It was on before, but this phone doesn\'t have the passphrase. Set it again to go on making sealed copies.</p>';
     if (on && S.vaultError) h += '<p class="hint bad">The last sealed copy failed: ' + esc(S.vaultError) + '</p>';
     if (on) {
-      h += '<p class="small"><span class="pill ok">On</span> ' + (gh && gh.folder ? 'A sealed copy is written to ' + esc(gh.folder) + ' each time the folder is saved.' : 'Choose a folder under Export to keep a sealed copy up to date by itself.') + '</p>';
+      h += '<p class="small"><span class="pill ok">On</span> ' + (gh && gh.folder ? 'A sealed copy is written to ' + esc(gh.folder) + ' each time the folder is saved.' : 'Choose a folder below to keep a sealed copy up to date by itself.') + '</p>';
       h += '<button class="btn ghost" data-act="xvsave">' + ic('key') + 'Save an encrypted backup now</button>';
       h += '<details class="more"><summary>Change the passphrase</summary>' + vaultPassFields() + '<button class="btn ghost" data-act="xvset">Use the new passphrase</button></details>';
       h += '<button class="btn ghost" data-act="xvclear">Turn off encrypted backup</button>';
@@ -12421,11 +12424,10 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     });
   }
   function exportCard() {
-    var h = '<div class="glass card" id="export"><h2>Export</h2><p class="muted small">Everything in one file, ' + LS.FULL + '. Restore can read it.</p>';
+    var h = '<div class="glass card" id="export"><h2>Copy in your folder</h2><p class="muted small">Everything in one file, ' + LS.FULL + (gh && gh.folder ? ', in ' + esc(gh.folder) : '') + '. Restore can read it.</p>';
     if (!hasNative()) return h + '<button class="btn ghost" data-act="dlcsv">Download CSV</button></div>';
-    if (gh && gh.folder) h += '<p class="small">Saves to ' + esc(gh.folder) + '.</p>';
     if (S.copiesPaused && S.copiesPaused.f) h += '<p class="hint">Automatic saving is paused since the restore. Save once to turn it back on.</p>';
-    h += '<button class="btn ghost" data-act="exfolder">' + (gh && gh.folder ? 'Save the export now' : 'Choose a folder on this phone') + '</button>';
+    h += '<button class="btn ghost" data-act="exfolder">' + (gh && gh.folder ? 'Save now' : 'Choose a folder on this phone') + '</button>';
     if (gh && gh.folder) {
       h += '<button class="btn ghost" data-act="exfolderpick">Choose another folder</button>';
       h += toggle('exauto', S.exportAuto, 'Keep the folder up to date', 'Rewrites the file after each change.');
@@ -14077,6 +14079,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (k === 'fit' && !S.sample && !(S.hrAge && S.sex)) h += '<div class="glass card">' + ageSexAsk() + '</div>';
     // What to do is one line with its reason under it. It stands open while there is no rating yet, and when it sends someone to a doctor.
     var road = d.id === 'roadmap', btn = d.btn && !road && !(d.act === 'mwhopen' && d.id === k) ? '<button class="btn ghost" data-act="' + d.act + '" data-id="' + esc(d.id) + '">' + esc(d.btn) + '</button>' : '';
+    // A step that is the form above it is not said again.
+    if (k === 'fit' && d.act === 'mwhopen' && d.id === k) return h;
     return h + quietCard([quietFold('raise:' + k, d.title, a.state === null ? 'First rating' : a.state === 2 ? 'Keeps it' : 'Raises it', '<p>' + esc(d.text) + '</p>' + btn, a.state === null || /doctor|therapist/i.test(d.title + ' ' + d.text)), road ? quietRow('mopen', 'roadmap', 'Roadmap') : '']);
   }
   // Read on a Sunday, the notification for that Sunday has nothing left to say.

@@ -18,7 +18,7 @@ A.click('xalquiz', 'evening'); check('a switch turns on only its own reminder', 
 A.click('xalquiz', 'evening'); check('and off again', P().remind.evening === false);
 
 A = open(done); A.click('settings'); A.click('xset', 'you');
-check('Sleep times stands under Goals and units', /Sleep times<\/b><i>7:00 AM and 10:30 PM/.test(A.html()), A.text());
+check('Sleep times stands under Goals and units', /Sleep times<\/b><i>10:30 PM to 7 AM/.test(A.html()), A.text());
 A.field('st-wake', '06:15'); A.field('st-bed', '23:45'); A.click('xsleeptimes');
 check('new sleep times are saved, and setup stays done', P().wake === '06:15' && P().bed === '23:45' && P().setupAt === '2026-12-01', JSON.stringify(P()));
 A.field('st-wake', ''); A.field('st-bed', '23:00'); A.click('xsleeptimes'); check('an empty time changes nothing', P().wake === '06:15' && P().bed === '23:45');
