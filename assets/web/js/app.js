@@ -8122,10 +8122,11 @@
   var fdOpen = null, foodSlot = null;
   function fdNow() { return LS.localStamp(new Date()); }
   // The time is there when the same food stands on the day more than once.
+  // The short name, and the time once a food is there twice. A tap has the full name.
   function fdEntryRow(e) {
-    const w = foodWhole(e), twice = LS.forDay(S, e.day).some(o => o.type === 'food' && o.id !== e.id && foodWhole(o) === w);
-    const k = Number.isFinite(e.kcal) ? kcalWords(e) : '–';
-    return '<button class="qr" data-act="llfix" data-id="'+esc(e.id)+'" aria-label="'+esc([e.name, clock(e.at.slice(11)), foodAmount(e), k].filter(Boolean).join(', '))+'"><b>'+esc(foodWhole(e))+'</b><i>'+(twice ? esc(clock(e.at.slice(11)))+' · ' : '')+(e.backfilled ? 'Review · ' : '')+k+'</i></button>';
+    const day = LS.forDay(S, e.day).filter(o => o.type === 'food'), n = foodShort(e), at = clock(e.at.slice(11)), k = Number.isFinite(e.kcal) ? kcalWords(e) : '–';
+    return '<button class="qr" data-act="llfix" data-id="'+esc(e.id)+'" aria-label="'+esc([e.name, at, foodAmount(e), k].filter(Boolean).join(', '))+'"><b>'+esc(n)+'</b><i>'+
+      esc([day.some(o => o.id !== e.id && foodShort(o) === n) && at, e.backfilled && 'Review'].filter(Boolean).map(x => x + ' · ').join(''))+k+'</i></button>';
   }
   function fdMeal(d, m, foods) {
     const entries = foods.filter(e => (MEALS.includes(e.meal) ? e.meal : LS.mealFor(+e.at.slice(11,13))) === m);
