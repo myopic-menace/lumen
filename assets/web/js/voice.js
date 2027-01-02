@@ -756,7 +756,7 @@
         var sm = p.replace(/\bgrams?\b/g, 'g').match(/\b(\d[\d.]*)\s*(mg|mcg|g|iu|ml)\b/), sq = sm ? leadQty(p.replace(/\bgrams?\b/g, 'g').replace(sm[0], ' ').replace(/\s+/g, ' ').trim()).q : q;
         if (/^\d/.test(sp.name) && matchItem([sp], p) && toks(p).join(' ').indexOf(toks(sp.name).join(' ')) === 0) sq = null; // 5-HTP: the number is its name
         if (dx && sp.dose !== undefined) sfld.dose = sp.dose * +dx[1]; // "half a dose" is half of what one dose is
-        else if (sm && toks(sp.name).join(' ').indexOf(toks(sm[0]).join(' ')) < 0) { sfld.dose = +sm[1] * (sq || 1); sfld.unit = { iu: 'IU', ml: 'mL' }[sm[2]] || sm[2]; }
+        else if (sm && toks(sp.name).join(' ').indexOf(toks(sm[0]).join(' ')) < 0 && sp.name.replace(/,/g, '').split(/\D+/).indexOf(sm[1]) < 0) { sfld.dose = +sm[1] * (sq || 1); sfld.unit = { iu: 'IU', ml: 'mL' }[sm[2]] || sm[2]; }
         else if (sq !== null && sp.dose !== undefined) sfld.dose = /^(mg|mcg|g|iu|ml)$/i.test(sp.unit || '') ? sq * sp.dose : sq;
         put({ type: 'supplement', fields: sfld, label: 'Supplement', detail: sp.name + (sp.dose !== undefined ? ', ' + LS.doseWords(sfld.dose, sfld.unit) : ''), itemId: sp.id });
         return;
