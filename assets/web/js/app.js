@@ -4123,7 +4123,7 @@
     return '<div class="glass card ql pin-list">' + P.map(k => {
       const A = areaFor(k), m = TM[k], X = mstat(k, end), unit = unitOf(k);
       const value = X.a.n ? m.fmt(X.a.avg) : X.lt ? m.fmt(X.lt.v) : null;
-      const note = X.lt ? 'Latest · ' + nice(X.lt.d, true) : !X.a.n ? 'No readings' : m.median ? 'Median' : X.a.n === 1 ? 'One reading' : '';
+      const note = X.lt ? 'Latest · ' + nice(X.lt.d, true) : m.median ? 'Median' : X.a.n === 1 ? 'One reading' : '';
       return '<button class="qr pn" data-act="vopen" data-id="' + esc(A[0] + ':' + k) + '"><span><b>' + esc(m.name) + '</b>' + (note ? '<small>' + esc(note) + '</small>' : '') + '</span>' +
         (X.a.n > 1 ? pinChart(X.a.pts, A[3]) : '') + '<i>' + (value === null ? '–' : esc(withUnit(value, unit))) + '</i></button>';
     }).join('') + '</div>';
