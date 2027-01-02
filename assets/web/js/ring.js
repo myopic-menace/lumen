@@ -221,8 +221,21 @@
     // A ring that leaves sleep analysis to the phone may send no bedtime period for a night. Its 5-minute HRV blocks
     // are written while it sees sleep, so a long run of them still marks the night well enough to date its heart rate,
     // HRV and temperature. Only where there is no bedtime period, and always flagged as estimated.
+    /* The ring's own window starts and ends where the hand goes quiet; its heart blocks also come from a quiet evening
+       on the sofa and the first while awake in the morning. So a run loses each end where the hand moves in over half of a half
+       hour, and a part that stays that busy all through is no sleep. Beside a window the ring did send (`beside`) it stays as it is:
+       lying awake between two parts of a night belongs to the night. */
+    function beside(r) { return parts.some(function (p) { return !p.est && p.start - r.end < 5 * 36000 && r.start - p.end < 5 * 36000; }); }
+    var hands = ev.filter(function (e) { return e.level; });
+    function settle(r) {
+      var near = hands.filter(function (e) { return e.ts > r.start - 3000 && e.ts < r.end + 3000; }), m = marks.filter(function (t) { return t > r.start && t <= r.end; }), a = 0, b = m.length - 1;
+      while (a < b && restless(near, m[a] - 3000, m[a] + 15000) > 0.5) a++;
+      while (b > a && restless(near, m[b] - 18000, m[b]) > 0.5) b--;
+      if (m[b] - m[a] + 3000 < PART || restless(near, m[a] - 3000, m[b]) > 0.45) return false;
+      r.start = m[a] - 3000; r.end = m[b]; return true;
+    }
     sleepRuns(ev, PART).forEach(function (r) {
-      if (!clash(r)) return part(r, true);
+      if (!clash(r)) return (beside(r) || settle(r)) && part(r, true);
       /* Asleep again after the ring had closed its window: it sends a longer one once that sleep is over, often an hour
          after getting up. Until then the night goes on for as long as the hand stays still. */
       var end = parts.reduce(function (m, p) { return p.start < r.end && p.end > r.start ? Math.max(m, p.end) : m; }, 0), to = 0;

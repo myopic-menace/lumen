@@ -346,6 +346,11 @@ eq('a sofa spell with the heart as fast as awake is no nap; a slower one is; too
 // Asleep again after the ring closed its window at 7 hours: counted before the ring sends the longer one.
 function again15(b) { var l = [], a = S15 + 7 * 36000, h; for (h = a + 3000; h <= a + 54000; h += 3000) l.push('E 5d ' + h + ' ' + hx([60, 40])); if (b !== null) for (h = a; h <= a + 54000; h += 6000) l.push('E 6b ' + h + ' ' + hx([1, b, b, b, b, b])); return night15(7, function () { return 60; }, l).timeInBed / 3600; }
 eq('asleep again after the window closed: the night goes on', 8.5, again15(0)); eq('awake in bed after it, the hand moving: it does not', 7, again15(0x55)); eq('and not without movement readings', 7, again15(null));
+// No window from the ring yet: 70 minutes of heart blocks on the sofa with a busy hand, an hour and a half up, then 7 hours of sleep with 40 busy minutes at its end.
+function unsent15(b) { var l = ['E 42 ' + (S15 - 100) + ' ' + le32(U15 - 10) + '0000000000'], h, m = function (h) { return h < 2.7 * 36000 || h > 9 * 36000 ? b : 0; };
+  for (h = 3000; h <= 9.67 * 36000; h += 3000) if (h <= 42000 || h > 2.7 * 36000) l.push('E 5d ' + (S15 + h) + ' ' + hx([60, 40]));
+  for (h = 6000; h <= 9.7 * 36000; h += 6000) l.push('E 6b ' + (S15 + h) + ' ' + hx([1, m(h), m(h), m(h), m(h), m(h)])); return R.build(l.join('\n') + '\n', 80).days['2026-12-11'].timeInBed / 3600; }
+near('no window from the ring: the sofa and the time up are not the night', 6.5, unsent15(0x55), 0.35); near('a still hand all along: both belong to it', 9.6, unsent15(0), 0.2);
 function hand15(b) { var l = [beat15(12), beat15(20)], a = S15 + 17 * 36000, h; for (h = a + 3000; h <= a + 24000; h += 3000) l.push('E 5d ' + h + ' ' + hx([60, 40])); for (h = a + 6000; h <= a + 24000; h += 6000) l.push('E 6b ' + h + ' ' + hx([1, b, b, b, b, b])); return night15(8, function () { return 60; }, l).ringNaps.length; }
 eq('a nap with a still hand stays, one with a busy hand does not', [1, 1, 0], [hand15(0), hand15(0x40), hand15(0x50)]);
 var m15 = { '2026-12-11': { src: 'ring', naps: [{ start: '2026-12-11T14:00', end: '2026-12-11T14:12', min: 12, src: 'ring' }, { start: '2026-12-11T17:00', end: '2026-12-11T17:40', min: 40, src: 'export' }], napMin: 52 } };
