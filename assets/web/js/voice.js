@@ -772,7 +772,7 @@
       for (var j = 0; j < CARDIO.length; j++) if (CARDIO[j][0].test(p) && /\b(\d|minute|min|hour|hr|mile|km|kilomet)/.test(p) || CARDIO[j][0].test(p) && /^(?:i )?(?:walked|jogged|biked|hiked|swam|rowed|rucked)\b/.test(p0.trim()) || CARDIO[j][0].test(p) && /^(went |a )?(for )?(a )?(run|walk|jog|bike ride|swim|hike)\b/.test(p0.replace(/^(i |i've |i )?(went|did|had)\s+/, '')) || CARDIO[j][0].test(p) && /^(?:i )?(?:(?:went|did|rode|used|had|took) )?(?:(?:for|on) )?(?:(?:a|an|the|my|some) )?(?:ran|run|running|jog|jogging|walk|bike|bike ride|cycling|spin|spin class|swim|hike|row|rowing|rower|elliptical|treadmill|stairs|stair ?master|stair climber)$/.test(p0.trim())) {
         var min = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:-\s*)?(?:minutes?|mins?)\b/), hrs = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+|half an?)\s*(?:hours?|hrs?)\b/);
         if (/half an hour/.test(p)) hrs = 0.5;
-        var mi = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:miles?|mi)\b/), km = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:km|kilomet(?:er|re)s?|k)\b(?! steps)/);
+        var mi = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:miles?|mi)\b/), km = anyNum(p, /(\d+(?:\.\d+)?|\b[a-z]+(?=\s))\s*(?:km|kilomet(?:er|re)s?|k)\b(?! steps)/);
         var f = { activity: CARDIO[j][1] }, mins = (min || 0) + (hrs || 0) * 60;
         // "Walk 30", "elliptical 25": a number alone is the minutes; a small one could be miles.
         var lone = !mins && !mi && !km && /^(?:a |the )?[a-z]+(?: [a-z]+)? (\d{2,3})$/.exec(p); if (lone && +lone[1] >= 10 && +lone[1] <= 300) mins = +lone[1];

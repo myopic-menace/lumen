@@ -32,5 +32,21 @@ for(const w of [150.5,181,203.4])for(const q of [`weight ${w}`,`${w} lbs`,`weigh
 for(const [a,b] of [[118,76],[132,85]])for(const q of [`${a}/${b}`,`bp ${a}/${b}`,`${a} over ${b}`,`bp ${a} ${b}`,`blood pressure ${a} over ${b}`,`my bp was ${a}/${b}`,`blood pressure: ${a}/${b} at 8am`,`bp ${a}-${b}`])t(q,new RegExp(a+' over '+b));
 for(const o of [8,12,20,32])for(const q of [`${o} oz water`,`water ${o} oz`,`water ${o}`,`drank ${o} ounces of water`,`${o}oz of water at noon`,`had ${o} oz of water`])t(q,new RegExp('Water '+o+' oz'));
 }
+{ // How long and how far, in words and in numbers.
+const t = (q, ...res) => { n++; const i = show(q).i, h = i.join(' | '); if (i.length !== 1 || !res.every(r => r.test(h))) miss(q, h); };
+const ACT={Run:['ran','run','jogged','went for a run'],Walk:['walked','walk','went for a walk'],Bike:['biked','bike ride','cycled','rode my bike']};
+for(const k in ACT)for(const a of ACT[k]){const K=new RegExp({Run:'Run|Jog',Walk:'Walk',Bike:'Cycl|Bik|Ride'}[k],'i');
+ for(const [w,m] of [['an hour',60],['1 hour',60],['an hour and a half',90],['1.5 hours',90],['1h 15m',75],['1:15',75],['1 hr 20 min',80],['half an hour',30],['half hour',30],['45 min',45],['45 minutes',45],['90 min',90],['two hours',120],['2h',120],['three quarters of an hour',45],['20-25 minutes',null],['about 40 minutes',40],['forty five minutes',45],['an hour 10',70],['1 hour and 10 minutes',70]])if(m)t(a+(/^\d+:/.test(w)||1?' for ':' ')+w,K,new RegExp('\\b'+m+' min'));
+ for(const d of ['3 miles','3.5 mi','3.5 miles','5k','5 km','10 k','half a mile','a mile and a half','1.5 miles','2 and a half miles']){const e={'3 miles':'3 mi','3.5 mi':'3.5 mi','3.5 miles':'3.5 mi','5k':'5 km|3.1 mi','5 km':'5 km|3.1 mi','10 k':'10 km|6.2 mi','half a mile':'0.5 mi','a mile and a half':'1.5 mi','1.5 miles':'1.5 mi','2 and a half miles':'2.5 mi'}[d];
+  t(a+' '+d+' in 50 minutes',K,/\b50 min/,new RegExp(e));t(a+' '+d+', 50 min',K,/\b50 min/,new RegExp(e));t('50 minute '+d+' '+a.replace(/^(went for a |rode my )/,''),K,/\b50 min/);}}
+for(const [q,m] of [['nap 20 min',20],['napped for an hour',60],['napped 1.5 hours',90],['took a 45 minute nap',45],['nap from 1 to 2:30',90],['napped 2-2:30',30],['sauna half an hour',30],['yoga for an hour',60],['stretched for 5 min',5],['swam 30 laps in 40 min',40],['treadmill 35 min incline 8',35],['elliptical for 25',25],['stairmaster 15 min',15],['hiked for 3 hours',180],['tennis 2 hours',120],['basketball for an hour',60],['rowed 20 minutes',20],['lifted weights for 50 min',50]])t(q,new RegExp('\\b'+m+' min'));
+}
+{ // Lifts: weight, sets and reps in every order.
+const t = (q, re, k) => { n++; const i = show(q).i, h = i.join(' | '); if (i.length !== (k || 1) || !re.test(h)) miss(q, h); };
+for(const [l,L] of [['bench','Bench'],['bench press','Bench'],['squat','Squat'],['squats','Squat'],['deadlift','Deadlift'],['overhead press','Overhead'],['ohp','Overhead'],['barbell row','Row'],['leg press','Leg press'],['lat pulldown','pulldown'],['bicep curls','curl'],['rdl','Romanian|RDL'],['incline bench','Incline'],['hip thrust','thrust'],['goblet squat','Goblet'],['leg curl','Leg curl'],['tricep pushdown','pushdown|tricep']])
+ for(const [w,s,r] of [[135,3,10],[185,5,5],[225,3,5],[45,4,8]])for(const q of [`${l} ${w} ${s}x${r}`,`${l} ${s}x${r} ${w}`,`${l} ${s}x${r} at ${w}`,`${l} ${s} x ${r} @ ${w} lbs`,`${l} ${w} lb ${s} sets of ${r}`,`${l} ${s} sets of ${r} at ${w}`,`${l} ${w}x${r}x${s}`.replace(`x${r}x${s}`,`x${r}x${s}`),`${s} sets of ${r} ${l} at ${w}`,`${s}x${r} ${l} ${w}`,`did ${l} ${s} sets ${r} reps ${w} pounds`,`${l}: ${s}x${r} @${w}`,`${l} ${w} for ${s} sets of ${r}`])t(q,new RegExp('(?:'+L+').*'+s+' × '+r+' at '+w,'i'));
+for(const [b,B] of [['push ups','Push-up'],['pushups','Push-up'],['pull ups','Pull-up'],['dips','Dip'],['sit ups','Sit-up'],['burpees','Burpee'],['lunges','Lunge']])for(const q of [`3x12 ${b}`,`3 sets of 12 ${b}`,`${b} 3x12`,`${b} 3 sets of 12`])t(q,new RegExp(B+'.*3 × 12','i'));
+t('dumbbell press 50s 3x8',/3 × 8 at 50/);t('curls 25 each arm 3x10',/3 × 10 at 25/);t('bench 135x10, 155x8, 175x5',/135.*155.*175/,3);t('squat 225x5x3',/3 × 5|5 × 3/);t('bench 62.5 kg 3x5',/3 × 5 at 62.5 kg/);t('bench 100kg 5x5',/5 × 5 at 100 kg/);t('plank 3x60 sec',/Plank.*1:00|60/);
+}
 console.log((n - bad) + ' of ' + n + ' ways of saying it come back the same');
 if (bad) process.exit(1);
