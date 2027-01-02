@@ -97,4 +97,7 @@ assert.ok(/T20:00|T08:00/.test(hear('tylenol 8')[0][3])); assert.strictEqual(hea
 // Symptoms, the bathroom and lifts in the words people use.
 [['numb hand', 'Numb hand'], ['my ankle is swollen', 'Swollen ankle'], ['tight chest', 'Chest pain'], ['dizzy when standing', 'Dizziness'], ['pain 6 in my knee', 'Knee pain'], ['burning eyes', 'Irritated eyes'], ['no appetite', 'Low appetite']].forEach(x => { const i = V.parse(x[0], shelf(), now2).items; assert.ok(i.length === 1 && i[0].type === 'symptom' && i[0].fields.name === x[1], x[0]); });
 [['dark pee', 'urine', 'color', 7], ['bm 4', 'stool', 'bristol', 4], ['8/10 day', 'mood', 'score', 4], ['deadlift 1rm 315', 'strength', 'exercise', 'Deadlift'], ['squat bodyweight 20', 'strength', 'exercise', 'Bodyweight squat']].forEach(x => { const i = V.parse(x[0], shelf(), now2).items[0]; assert.ok(i && i.type === x[1] && i.fields[x[2]] === x[3], x[0]); });
+// A number in a food's own name is no count, and egg whites are counted one by one.
+[['5 guys burger', 1], ['3 bean salad', 1], ['4 cheese pizza', 2], ['3 musketeers', 1], ['5 alarm chili', 1]].forEach(x => assert.strictEqual(V.parse(x[0], shelf(), now2).items[0].fields.qty, x[1], x[0]));
+assert.ok(V.parse('3 egg whites', shelf(), now2).items[0].fields.kcal < 60); assert.strictEqual(V.parse('coffee 2 cups', shelf(), now2).items[0].fields.mg, 190);
 console.log('saidmore: ok');
