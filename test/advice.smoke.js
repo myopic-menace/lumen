@@ -59,3 +59,38 @@ assert.match(open(s, '12:00', x => { x.tab('trends'); x.click('mopen', 'lastweek
 for (const d of ['2026-08-01', '2026-12-22']) LS.add(s, 'supplement', { name: 'Zinc' }, { at: d + 'T08:00' }); LS.add(s, 'supplement', { name: 'NAC' }, { at: '2026-12-22T08:00' });
 const lw = open(s, '12:00', x => { x.tab('trends'); x.click('mopen', 'lastweek'); }); assert.match(lw, /First logged NAC/); assert.doesNotMatch(lw, /Started|Zinc/);
 console.log('advice: ok');
+
+// 8. The roadmap's card promises what that session adds, not what an hour would. Little cardio lately never brings a demand for an hour.
+const few = state(), ht = x => { help(x); }; few.longPlan = { ask: { heart: 'n', signs: 'n' } };
+const noon = open(few, '12:00', ht), eve = open(few, '21:20', ht); assert.doesNotMatch(noon + eve, /\b60 minutes of cardio/);
+// 9. A rise that is over is no longer a reason to tell a doctor; one still there is.
+const hr = a => HE.doctor('Heart rate asleep', { hr: a, resp: [], temp: [], hrUsual: 56, age: 40 });
+assert.equal(hr([69, 69, 70, 69, 57, 56, 56]), null); assert.match(hr([56, 57, 56, 69, 69, 70, 69]).say, /doctor/);
+// 10. A reminder names the day it rings: an early one tomorrow isn't "today", for someone who sleeps by day.
+const nights = state(60, (i, d) => ({ bedStart: d + 'T08:30:00-07:00', bedEnd: d + 'T16:20:00-07:00' })); nights.profile.wake = '16:20';
+assert.doesNotMatch(open(nights, '20:00', ht), /Today, \d+:\d\d AM/);
+// 11. Unwell: rest is said once on the Movement sheet, and the widget asks for no walk.
+s = state(60, sickNight); a = app(s, Object.assign(at('16:00'), { native: true })); a.tab('trends'); a.click('vpts', 'activity'); assert.equal((a.text().match(/Rest first/g) || []).length, 1); assert.deepEqual(a.errors, []);
+// 12. The wind-down nudge never offers a bedtime that has already gone by when it rings.
+const QZ = require('../assets/web/js/quiz.js'), w0 = { target: 1320, at: 1290, wake: 360, need: 8 * 3600, expected: 7 * 3600, windowSec: 8 * 3600, goal: true };
+assert.doesNotMatch(QZ.windText(Object.assign({ forNeed: 1270 }, w0)), /would meet it/); assert.match(QZ.windText(Object.assign({ forNeed: 1305 }, w0)), /Bed by 9:45 PM would meet it/);
+// 13. A week's HRV a little off the one before is about the same.
+const LB = require('../assets/web/js/lookback.js'), wk = LS.migrate({ days: days(21, i => ({ hrv: i < 11 ? 52 : 49 })) }), rows = LB.week(wk, '2026-12-27', { sleep: () => 80, readiness: () => 80 }).rows;
+assert.equal(rows.filter(r => r.k === 'hrv')[0].change, 'about the same');
+// 14. Points lost to an illness that is over are not blamed on dinner: What would help leaves those days out, and the sheet says so.
+const over = state(60, i => i >= 2 && i <= 6 ? { hrAvg: 69, hrv: 22, tempDev: 1.5 } : {}); for (const i of [3, 4, 5]) LS.add(over, 'symptom', { name: 'Sick', severity: 2 }, { at: SC.addDays(T, -i) + 'T09:00' });
+assert.doesNotMatch(open(over, '12:00', help), /Readiness/); assert.match(open(over, '12:00', x => { x.tab('trends'); x.click('vpts', 'readiness'); }), /Mostly from the days you were unwell/);
+console.log('advice: round two ok');
+
+// 15. A heart that climbed for two months and is back for two weeks is not climbing. One week down isn't enough to say so.
+const PK = require('../assets/web/js/longpick.js'), line = a => a.map(v => ({ bpm: v, src: 'ring' })), up = [60, 60, 60, 60, 60, 60, 60, 60, 61, 61, 67, 67, 67];
+assert.ok(PK.slide(line(up))); assert.ok(PK.slide(line(up.concat(67, 61)))); assert.equal(PK.slide(line(up.slice(1).concat(61, 61))), null);
+// 16. A timed run waits on Fitness too when the roadmap holds it back for a blood pressure.
+const held = state(190, i => ({ hrAvg: i < 35 ? 66 : 55, rhr: i < 35 ? 62 : 51 })), fit = open(held, '12:00', x => { x.tab('trends'); x.click('vtopic', 'fit'); });
+assert.match(fit, /waits until you have 3 days of blood pressure/); assert.doesNotMatch(fit, /1\.5 mile run/);
+assert.match(open(held, '12:00', x => { x.tab('trends'); x.click('vtopic', 'heart'); }), /Asleep, up 11 bpm in \d months/);
+console.log('advice: round three ok');
+// 17. The push-up check names the best set already in the log.
+const pu = train(state(), '08:00', 50); pu.heightCm = 178; pu.goals = { weightLb: 170 }; pu.smoking = [{ day: '2026-06-01', v: 'n' }]; for (const i of [13, 14, 15]) { LS.add(pu, 'metric', { name: 'Systolic blood pressure', value: 112, unit: 'mmHg' }, { at: SC.addDays(T, -i) + 'T08:00' }); LS.add(pu, 'metric', { name: 'Diastolic blood pressure', value: 70, unit: 'mmHg' }, { at: SC.addDays(T, -i) + 'T08:00' }); }
+LS.add(pu, 'strength', { exercise: 'Push-up', sets: [{ reps: 12 }, { reps: 20 }] }, { at: '2026-12-16T12:00' });
+const px = open(pu, '12:00', x => x.click('mopen', 'roadmap')); assert.match(px, /Count your push-ups in one set You did 20 in a set on Dec 16/);

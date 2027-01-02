@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.162.0}"
-CODE="${CODE:-222}"
+VERSION="${VERSION:-0.163.0}"
+CODE="${CODE:-223}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -114,7 +114,7 @@ TZ=America/Denver node test/longlife.smoke.js | tail -1
 node test/longgoal.test.js | tail -1
 node test/longturn.test.js | tail -1
 node test/longpick.test.js | tail -1
-node test/longfront.smoke.js | tail -1
+TZ=America/Denver node test/longfront.smoke.js | tail -1
 node test/roadone.test.js | tail -1
 node test/longday.test.js | tail -1
 TZ=America/Denver node test/longroad.smoke.js | tail -1
@@ -140,6 +140,7 @@ TZ=America/Denver node test/ringwhy.test.js | tail -1
 TZ=America/Denver node test/ringwhy.smoke.js | tail -1
 node test/longstress.test.js | tail -1
 TZ=America/Denver node test/strapring.smoke.js | tail -1
+tools/more-tests.sh
 
 echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest
@@ -178,7 +179,10 @@ java -cp $B/bsim:$JC com.ev.lumen.BackupSim 2>/dev/null
 echo "▸ Simulated chest strap (Java: the real Live against a pretend strap and ring)"
 mkdir -p $B/ssim
 javac -nowarn -cp $JC -d $B/ssim $(find test/ringsim test/strapsim -name '*.java') src/com/ev/lumen/{RingLink,RingProto,Strap,StrapProto,Live}.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
-java -cp $B/ssim:$JC com.ev.lumen.StrapSim 2>/dev/null
+pids=()
+for part in 1 2 3; do java -cp $B/ssim:$JC com.ev.lumen.StrapSim $part > $B/ssim/$part.log 2>/dev/null & pids+=($!); done
+for pid in "${pids[@]}"; do wait "$pid" || { cat $B/ssim/*.log; exit 1; }; done
+grep -h "tests passed" $B/ssim/*.log
 
 echo "▸ Resources"
 $AAPT2 compile --dir res -o $B/res/compiled.zip

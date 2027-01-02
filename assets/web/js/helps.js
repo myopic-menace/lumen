@@ -90,7 +90,8 @@
       var h = l(r.hr), h3 = last(r.hr, 3);
       if (over(h3, 100) >= 2) return { say: 'Call your doctor today', why: 'Your heart averaged over 100 on ' + over(h3, 100) + ' of the last 3 nights. That is above the normal range for sleep.' + WARN };
       if (h.length >= 4 && mean(h) >= 90) return { say: 'Show your doctor this week', why: 'Your heart averaged ' + Math.round(mean(h)) + ' asleep this week. Most adults are between 50 and 75.' + WARN };
-      if (num(r.hrUsual) && h.length >= 4 && over(h, r.hrUsual + 10) >= 4) return { say: 'Tell your doctor this week', why: 'Your heart ran 10 beats or more above your usual ' + Math.round(r.hrUsual) + ' on ' + over(h, r.hrUsual + 10) + ' nights this week. An illness can do that, but it is worth asking.' + WARN };
+      // Back to usual for two nights: whatever it was has passed.
+      if (num(r.hrUsual) && h.length >= 4 && over(h, r.hrUsual + 10) >= 4 && over(last(r.hr, 2), r.hrUsual + 10)) return { say: 'Tell your doctor this week', why: 'Your heart ran 10 beats or more above your usual ' + Math.round(r.hrUsual) + ' on ' + over(h, r.hrUsual + 10) + ' nights this week. An illness can do that, but it is worth asking.' + WARN };
     }
     if (k === 'Breathing rate') {
       var b3 = last(r.resp, 3), top = r.age >= 60 ? 29 : 25;

@@ -74,3 +74,12 @@ Every page that says what to do asks the same few functions, so none of them con
 - **The heart rate that climbs** is read in whole weeks, so its numbers stay the same from Monday to Sunday.
 - **Whole health** repeats what tops the roadmap. **Last week** counts cardio as Targets does (`aeroMin`), and "First logged" is the
   first time in the whole log, which says nothing about when someone began taking it.
+- **Points** are only promised where the step earns them: the session the card names, or the bedtime. A studied idea for the heart,
+  temperature or breathing says which score it is for, without a number.
+- **After an illness** the unwell days are left out of Readiness's advice (`wellWeek()`), and its sheet says those points come back
+  by themselves. A rise that has been back to usual for two nights no longer sends anyone to a doctor.
+- **Reminders**: one names the day it rings, a kept walk is not asked for while unwell, and the wind-down nudge never offers a
+  bedtime that has gone by.
+- **A smaller week** (busy, away or after an illness) never calls a target "Behind", and the gym page offers ten minutes anywhere
+  instead of calling the day free.
+- **A timed run** waits while `testHeld()`: three days of blood pressure or a doctor's word come first. Fitness says so too.

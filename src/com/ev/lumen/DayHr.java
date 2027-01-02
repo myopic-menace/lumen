@@ -31,6 +31,24 @@ final class DayHr {
             try { long ds = Long.parseLong(f[1]), u = Long.parseLong(f[2]); if (ds > aDs) { aDs = ds; aUnix = u; } } catch (NumberFormatException ignored) { }
         }
         if (aDs < 0) return -1;
+        // A ring that lay off the finger gave nothing new, so the phone paired "now" with a reading hours old. The ring's
+        // own clock before it, with no restart in between, says so (onTime in ring.js).
+        long ownDs = -1, ownUnix = 0, boot = -1;
+        for (String l : lines) {
+            boolean clock = l.startsWith("E 42 ") || l.startsWith("E 85 ");
+            if (!clock && !l.startsWith("E 41 ")) continue;
+            String[] f = l.trim().split(" ");
+            try {
+                long ds = Long.parseLong(f[2]);
+                if (ds > aDs) continue;
+                if (!clock) { boot = Math.max(boot, ds); continue; }
+                byte[] b = f.length > 3 ? RingProto.unhex(f[3]) : null;
+                if (b == null || b.length < 4 || ds < ownDs) continue;
+                long u = (b[0] & 0xffL) | (b[1] & 0xffL) << 8 | (b[2] & 0xffL) << 16 | (b[3] & 0xffL) << 24;
+                if (u > 1577836800L) { ownDs = ds; ownUnix = u; }
+            } catch (RuntimeException ignored) { }
+        }
+        if (ownDs > boot && aUnix > ownUnix + (aDs - ownDs) / 10 + 3600) { aDs = ownDs; aUnix = ownUnix; }
         List<double[]> beats = new ArrayList<double[]>(); // [unix, ibi]
         List<double[]> met = new ArrayList<double[]>();   // [unix, MET]
         for (String l : lines) {

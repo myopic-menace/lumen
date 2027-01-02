@@ -164,7 +164,7 @@
   }
 
   var WHY = {
-    gps: 'The GPS signal dropped out', hr: 'The ring did not get a steady heart rate', rest: 'It needs five nights of resting heart rate first', max: 'It needs your age or your max heart rate',
+    gps: 'The GPS signal dropped out', hr: 'There was no steady heart rate', rest: 'It needs five nights of resting heart rate first', max: 'It needs your age or your max heart rate',
     kg: 'It needs your weight', age: 'It needs your age', sex: 'It needs your sex', stop: 'There were stops along the way', hill: 'The route was too hilly', pace: 'It was between a walk and a run',
     slow: 'The mile took over 25 minutes', easy: 'The pace was too gentle to tell', hard: 'It was close to all out, which this can’t read', 'short': 'It was too short'
   };

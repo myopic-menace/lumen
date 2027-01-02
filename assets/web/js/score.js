@@ -371,7 +371,8 @@
     parts.push({ k: 'Breathing rate', w: 12.5, off: !old, score: up === null ? null : curve(Math.max(0, up), C.resp), v: typeof r.resp === 'number' && r.resp > 0 ? (breathEst(r) ? 'About ' : '') + Math.round(r.resp * 10) / 10 + ' a minute' : '–' });
     // Context without points: sleep has its own score, and yesterday's effort shows up in the heart readings.
     var y = days[addDays(day, -1)], lb = y && val(y, 'activeCal') != null ? history(days, addDays(day, -1), 'activeCal', 14) : [], med = median(lb);
-    if (med && lb.length >= 5 && y.activeCal / med > 1.6) notes.push('Yesterday was much more active than usual; take it easier if you feel it.');
+    // Someone who trains every other day has a median of quiet days: a usual session is not news, so it has to beat the third most active day too.
+    if (med && lb.length >= 5 && y.activeCal / med > 1.6 && y.activeCal > 1.2 * lb.slice().sort(function (a, b) { return b - a; })[2]) notes.push('Yesterday was much more active than usual; take it easier if you feel it.');
     // HRV hardly drops after a short night, but the person does. Naps count, and a night that was only guessed at says nothing.
     var got = slept(r), most = old || got === null ? 100 : Math.round(curve(got / 60, C.short));
     var limit = function (v) { if (v <= most) return v; notes.unshift('Only ' + span(got * 60) + ' of sleep, so readiness stops at ' + most + '.'); return most; };
