@@ -958,7 +958,7 @@
     var it = foodCalled(S, e.name), back = it && /,@([\d.]+)=(.+)$/.exec(it.portions || '');
     if (!it || !it.portions) return;
     if (back && back[2] === e.id) timesFood(it, +back[1]);
-    it.portions = it.portions.replace(/,@.*$/, back && back[2] !== e.id ? '$&' : '').replace(/,\^[\d.]+$/, back && back[2] === e.id && /,\^/.test(it.portions) && +(/,\^([\d.]+)/.exec(it.portions)[1]) === +back[1] ? '' : '$&').split(',').map(function (p) { var a = p.split(':'); return +a[0] === +e.qty && a[1] > 1 ? a[0] + ':' + (a[1] - 1) : p; }).join(',');
+    it.portions = it.portions.replace(/,@.*$/, back && back[2] !== e.id ? '$&' : '').replace(/,\^[\d.]+$/, back && back[2] === e.id && /,\^/.test(it.portions) && +(/,\^([\d.]+)/.exec(it.portions)[1]) === +back[1] ? '' : '$&').split(',').map(function (p) { var a = p.split(':'); return +a[0] !== +e.qty ? p : a[1] > 1 ? a[0] + ':' + (a[1] - 1) : +e.qty === +it.qty ? p : ''; }).filter(Boolean).join(',');
   }
 
   /* ---------- meal combos: several saved foods logged as one ---------- */
