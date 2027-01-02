@@ -3053,7 +3053,7 @@
       if (nightMissed()) return 'No sleep recorded';
       return ri.lastSync > wake ? 'Ring sent no night yet' : 'Sync to bring in last night';
     }
-    return hcWasOn() ? 'Not in Health Connect yet' : 'No night yet today';
+    return hcNights() ? 'Not in Health Connect yet' : hcWasOn() ? 'No night recorded' : 'No night yet today';
   }
   /* From midday, a ring that has synced since late morning without a night has none to send (it was off, or flat). A few
      hours of waiting come first, for a night that ended late. */
@@ -3158,7 +3158,7 @@
     var ri = ringInfo || {}, w = ri.paired && !ringBusy ? ringWhy() : null;
     var t = ringBusy ? 'Reading the ring now.' : nightOpen() ? 'The score comes once the night is over.' : w ? w.title + '. ' + w.text :
       nightMissed() ? 'The ring has synced since you woke and had no sleep to send. It may have been off or flat.' :
-      ri.paired ? 'The score comes with last night. A ring often has it ready a little after you get up.' : hcWasOn() ? 'The score comes when last night reaches Health Connect.' : 'The score needs a night from a ring or Health Connect.';
+      ri.paired ? 'The score comes with last night. A ring often has it ready a little after you get up.' : hcNights() ? 'The score comes when last night reaches Health Connect.' : 'The score needs a night from a ring or Health Connect.';
     return '<div class="note">' + esc(t) + '</div>' + (ri.paired && !ringBusy && !nightOpen() ? '<div class="chips" style="margin:8px 0 16px"><button class="chip sm aq" data-act="' + (w ? w.act : 'ringsync') + '">' + esc(w ? w.button : 'Sync now') + '</button></div>' : '');
   }
   function staleNote(d, r, isToday) {
@@ -4995,7 +4995,7 @@
       var help = rows.filter(function (r) { return !warn && /data-fold="help:/.test(r); }), rest = rows.filter(function (r) { return help.indexOf(r) < 0; });
       // The button above already does it.
       if (D && D.act === 'mwhgo' && !warn) help = help.map(function (r) { return r.replace(/<button class="btn ghost pt-rem" data-act="mwhgo"[^>]*>[^<]*<\/button>/, ''); });
-      return h + '<div class="glass card hl-none">' + ic(s.ic) + '<p>' + ({ body: 'No weight yet', labs: 'No results yet', bp: 'No readings yet', food: 'No food yet', mind: 'No check-ins yet', move: 'No workouts yet', fit: 'No workouts yet' }[s.k] || 'Nothing logged yet') + '</p><button class="btn" data-act="mwhgo" data-id="' + s.log[0] + '">' + esc(s.log[1]) + '</button></div>' +
+      return h + '<div class="glass card hl-none">' + ic(s.ic) + '<p>' + ({ body: 'No weight yet', labs: 'No results yet', bp: 'No readings yet', food: 'No food yet', mind: 'No check-ins yet', move: 'No workouts yet', fit: LS.ofType(S, 'cardio').length ? 'No lifting yet' : 'No workouts yet' }[s.k] || 'Nothing logged yet') + '</p><button class="btn" data-act="mwhgo" data-id="' + s.log[0] + '">' + esc(s.log[1]) + '</button></div>' +
         quietCard(rest) + quietCard(quietFold('ways:' + s.k, 'More', '', help.concat(L.map(function (x) { return quietRow(x.act, x.id, x.say.split(',')[0]); })).join('')));
     }
     // Sleep and Heart fill from the ring: before the first night, one line says what they wait for.
@@ -13892,6 +13892,8 @@
   L.hcProgress = function (m) { hcMsg = m; var el = document.getElementById('hcmsg'); if (el) el.textContent = m; };
   // The quiet check on open: new workouts and steps from the last week log themselves.
   var hcAutoAt = 0, hcReading = false;
+  // Nights do come in from another app: one in the last two weeks. Steps alone promise no night.
+  function hcNights() { return hcWasOn() && spanDays(today(), 15).some(function (d) { var r = S.days[d]; return r && r.total > 0; }); }
   function hcWasOn() { return !!(S.hcBackfill || S.hcLast); }
   function hcAuto(force, quiet) {
     if (blocked) return false;

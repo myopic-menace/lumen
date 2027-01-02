@@ -39,4 +39,11 @@ ok('with two it does', CY.status(log.concat(per(day(56))), day(56 + 20)).phase =
 const hv = {}; for (let i = 0; i <= 22; i++) hv[day(i)] = night(day(i), -75, 400, { hrv: i > 15 ? 42 : 48 + i % 2 });
 const say = side => SC.readiness(hv, day(17), side ? { side } : {}).notes.join(' ');
 ok('a cycle that is still being learned is not strain', /The second half of a cycle can do that/.test(say(() => null)) && /a sign your body is under strain/.test(say()), say(() => null));
+// The first weeks, before 14 nights set the daily targets: Health and the roadmap ask for the same.
+const OP = require('../assets/web/js/optimize.js'), LV = require('../assets/web/js/longview.js'), lp = { week: '2027-02-01', now: { steps: [{ k: 'easy', ask: 30 }, { k: 'strength', ask: 20 }] } };
+const g0 = OP.plan({ goals: {}, longPlan: lp }, '2027-02-03');
+ok('the first week is held against the plan, not the general guide', g0.aerobic === 30 && g0.strength === 2, g0);
+ok('a goal typed in stays, and another week is not touched', OP.plan({ goals: { aerobic: 200 }, longPlan: lp }, '2027-02-03').aerobic === 200 && OP.plan({ goals: {}, longPlan: lp }, '2027-02-09').aerobic === undefined);
+const walked = LF.week({ days: off, train: () => ({ mod: 60, vig: 0, str: 0 }) }, day(0)), lk = LF.look({ steps: [{ k: 'strength', ask: 15 }] }, walked, { steps: [], score: { score: null } });
+ok('420 minutes of walking is not called a hard week to fit things in', lk.active && /You moved plenty/.test(LV.look({ look: lk, goals: [] })), lk);
 console.log(n + ' other-lives checks pass');
