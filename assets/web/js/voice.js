@@ -332,6 +332,10 @@
   // The same thing said another way, put in words the rest of the reading knows.
   function plainer(s) {
     return s.replace(/\bnothing but (?=water|coffee|tea|a )/g, '')
+      // "Advil at 8 and 2 at noon": two of the same.
+      .replace(/^( ?(?:\d+ )?)([a-z]+(?: [a-z]+)?)( at (?:noon|\d{1,2}(?::\d\d)?(?: ?[ap]m)?))(,? and |, )([1-9]|one|two|three)( more)?(?= at )/, '$1$2$3$4$5 $2')
+      // "At noon and 4", "at 8 and noon": two hours.
+      .replace(/\bat (?:noon|midday)(?=(?:,| and|, and) (?:at )?\d{1,2}(?::\d\d)?(?: ?[ap]m)?(?: ?$| ?,| and \d))/g, 'at 12pm').replace(/(\bat (?:\d{1,2}(?::\d\d)?(?: ?[ap]m)?(?:, | and |, and ))+(?:at )?)(?:noon|midday)\b/g, '$112pm')
       // "A huel at 7 and another at 9", "a beer and then another one".
       .replace(/(^ ?|[,;.] ?| and )((?:(?!(?:another|and)\b)[a-z0-9.-]+ ){1,6}?)((?:at|around) \d{1,2}(?::\d\d)?(?: ?[ap]m)?)((?:,? and(?: then)? | then |, )another(?: one)? (?:at|around) \d{1,2}(?::\d\d)?(?: ?[ap]m)?)/g, function (m, a, food, at, more) { var f = food.replace(/^ ?(?:i )?(?:just )?(?:had|have|ate|drank|took|got) /, ''); return a + food + at + more.replace(/another(?: one)?/, /\b(?:min|mins|minutes?|hours?)\b/.test(f) ? 'another' : f.trim()); })
       // "We got Chipotle, I had a chicken burrito": the place, then what it was.
@@ -432,7 +436,7 @@
     // "Huel 9 and 1130", "huel at 1130": clock times said without a colon.
     function counts(s) { // the same for each thing in a list, with or without its own hour: "eggs 2 at 8, toast"
       var r = clocks(s); if (r !== s) return r;
-      var each = function (re) { return s.split(re).map(function (t) { var m = /^( *)(.*?)((?: (?:at|around|@) \d.*)?\s*)$/.exec(t); if (!m || !/[a-z] \d{1,2}$/.test(m[2])) return t; var c = clocks(m[2]); return m[3].trim() && / at \d/.test(c) ? t : m[1] + c + m[3]; }).join(''); };
+      var each = function (re) { return s.split(re).map(function (t) { var m = /^( *)(.*?)((?: (?:at|around|@) (?:\d|noon|midday).*)?\s*)$/.exec(t); if (!m || !/[a-z] \d{1,2}$/.test(m[2])) return t; var c = clocks(m[2]); return m[3].trim() && / at \d/.test(c) ? t : m[1] + c + m[3]; }).join(''); };
       r = each(/(,)/); return r !== s ? r : each(/(,| and | with )/);
     }
     function clocks(s) {
@@ -440,7 +444,8 @@
       s = s.replace(new RegExp('\\b(at|around|@) ' + H + '(?=$|[ ,;.])(?! ?(?:k?cal|mg|ml|g|oz|steps))', 'g'), '$1 $2:$3');
       // "Oatmeal 7": breakfast, or a food of your own, at that hour; "tacos 3" stays a count.
       var h1 = /^([a-z][a-z ]*?) ([5-9]|1[0-2])$/.exec(s); if (h1 && !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]*$').test(h1[1]) && (matchItem(foods, h1[1]) && !/[^s]s$/.test(h1[1]) || /^(?:oatmeal|cereal|yogurt|smoothie)$/.test(h1[1]))) return h1[1] + ' at ' + h1[2];
-      var c1 = /^([a-z][a-z ]*[^s]s) (\d{1,2})$/.exec(s); if (c1 && known(c1[1])) return c1[2] + ' ' + c1[1];
+      var c0 = /^( ?)([a-z][a-z0-9 ]* (?:gummies|pills|capsules|caps|tablets|tabs|softgels)) (?:x ?)?([1-9])( ?)$/.exec(s); if (c0) return c0[1] + c0[3] + ' ' + c0[2] + c0[4];
+      var c1 = /^([a-z][a-z ]*[^s]s) (\d{1,2})$/.exec(s.trim() === s ? s : ''); if (c1 && known(c1[1])) return c1[2] + ' ' + c1[1];
       // "Crab rangoon 4", "garlic bread 2": a count after a name in the singular, for a food the list has by that very name and you don't.
       var c2 = !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]* \\d+ ?$').test(s) && /^ ?([a-z][a-z ]*[a-rt-z]) ([1-9]|1[0-2]) ?$/.exec(s), own2 = c2 && matchItem(foods, c2[1]), b2 = c2 && !/\b(?:at|for|number|level|grade|type|pain|energy|mood|stress|lunch|dinner|breakfast|snack)$/.test(c2[1]) && (own2 ? { x: own2 } : FD.find(c2[1]));
       if (c2 && +c2[2] < 5 && matchItem(sups, c2[1]) && !/\b[a-z]$|omega$/.test(c2[1])) return c2[2] + ' ' + c2[1];
@@ -469,10 +474,10 @@
       }
       else left.push(w[0]);
     } else if (/\bweigh(?:t|ed)?\b/.test(raw) && /\d{4}/.test(raw)) left.push(raw.trim());
-    var fm = raw.match(/\b(?:feel|feeling|felt|mood(?: is| was)?)\s+(?:like\s+(?:a\s+)?)?(?:(?:a bit|a little|kind of|kinda|pretty|really|so|very|super)\s+)?(?:(\d)(?:\s*(?:\/|out of)\s*(?:5|five))?|([a-z]+))/);
+    var fm = raw.match(/\b(?:feel|feeling|felt|mood(?: is| was)?)\s+(?:like\s+(?:a\s+)?)?(?:(?:a bit|a little|kind of|kinda|pretty|really|so|very|super)\s+)?(?:(10|\d)(?:\s*(?:\/|out of)\s*(?:5|five|10|ten))?|([a-z]+))/);
     if (fm && /\b(not|n'?t|n’t|never|hardly|dont|didnt|isnt)\s+(?:\w+\s+)?$/.test(raw.slice(0, fm.index)) || fm && /^not?$/.test(fm[2] || '')) { left.push(fm[2] === 'not' || fm[2] === 'no' ? raw.slice(fm.index).split(/[,.;]| and /)[0].trim() : ('not ' + fm[0])); fm = null; }
     if (fm) {
-      var sc = fm[1] ? +fm[1] : FEEL[fm[2]];
+      var sc = fm[1] ? +fm[1] > 5 || /(?:\/|of)\s*(?:10|ten)$/.test(fm[0]) ? Math.max(1, Math.round(fm[1] / 2)) : +fm[1] : FEEL[fm[2]];
       var fb = !fm[1] && STATE.hasOwnProperty(fm[2]) ? STATE[fm[2]] : null;
       if (fb) { var sf = {}; sf[fb[0]] = fb[1]; out.push({ type: 'mood', fields: sf, label: 'Check-in', detail: (fb[0] === 'score' ? 'mood' : fb[0]) + ' ' + fb[1] + ' of 5' }); }
       else if (sc >= 1 && sc <= 5) out.push({ type: 'mood', fields: { score: sc }, label: 'Check-in', detail: 'mood ' + sc + ' of 5' });
@@ -786,7 +791,7 @@
       // "Pizza, 3 slices": how much of the food just named, not another one.
       var prev = out[out.length - 1], bare = num((/^(?:(?:like|about|maybe|around|only|just)\s+)*([a-z]+|\d+(?:\.\d+)?|\d\/\d)(?: of (?:them|it))?$/.exec(p) || [])[1]);
       if (prev && prev.src && bare !== null) am = { q: bare, unit: null, size: null, k: 1, rest: '' };
-      if (prev && prev.src && !prev.am.unit && prev.am.q === null && (am.q !== null || am.unit) && (!am.rest || am.rest === am.unit || FD.toks(am.rest).every(function (w) { return prev.src.alt && prev.src.alt[w] || FD.toks(prev.src.unit)[0] === w || w === 'total' || w === 'them'; }))) {
+      if (prev && prev.src && !prev.am.unit && prev.am.q === null && !(seenAt[pi] && seenAt[prev.piece] && seenAt[pi].at !== seenAt[prev.piece].at) && (am.q !== null || am.unit) && (!am.rest || am.rest === am.unit || FD.toks(am.rest).every(function (w) { return prev.src.alt && prev.src.alt[w] || FD.toks(prev.src.unit)[0] === w || w === 'total' || w === 'them'; }))) {
         var pu = am.unit ? am : { q: am.q, unit: /^(?:them|total)?$/.test(FD.toks(am.rest)[0] || '') ? null : FD.toks(am.rest)[0], size: am.size, k: am.k, rest: '' }, ps = FD.share(prev.src, pu, prev.am.rest);
         if (ps && ps.f > 0 && ps.f <= 60) { prev.fields.qty = ps.qty; prev.fields.unit = ps.unit; Object.assign(prev.fields, FD.scaled(Object.assign({}, prev.src, { est: prev.est }), ps.f)); prev.detail = foodLine(prev.fields, prev.est); prev.am = pu; return; }
       }
