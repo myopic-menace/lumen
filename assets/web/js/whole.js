@@ -199,12 +199,13 @@
     if (o.now) return { k: CAP[o.now.id] || (o.now.id.indexOf('bp') === 0 ? 'bp' : ''), why: 'watch' };
     if (work('check')) return { k: 'check', why: 'late' };
     if (o.rest) return { k: '', why: 'rest' };
+    if (o.front) return { k: '', why: 'road' }; // what tops the roadmap is said here too, word for word
     var body = ['sleep', 'fit', 'move', 'str'].filter(work);
     if (body.length && o.step) return { k: OWN[o.step] || body[0], why: 'road' };
     var w = REST.filter(work)[0]; if (w) return { k: w, why: 'work' };
     if (body.length) return { k: body[0], why: 'work' };
     var ask = ASK.filter(function (k) { return P[k].state === null; })[0];
-    if (t.known < 6 && ask) return { k: ask, why: 'ask' };
+    if (t.known < 6 && ask && !(o.lead && o.step)) return { k: ask, why: 'ask' };
     if (o.step) return { k: OWN[o.step] || '', why: 'road' };
     if (ask) return { k: ask, why: 'ask' };
     return { k: '', why: 'keep' };

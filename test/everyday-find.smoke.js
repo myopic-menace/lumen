@@ -16,7 +16,7 @@ function find(q) { a.els.jlist = { innerHTML: '' }; a.els.view.handlers.input({ 
 a = app(LS.migrate({ days: days('heart') }), at('12:00')); a.tab('today'); a.click('au-jump');
 const first = q => (/<b>(.*?)<\/b>/.exec(find(q)) || [])[1];
 assert.equal(first('how did I sleep'), 'Sleep score'); assert.equal(first('last workout'), 'Workout recap');
-for (const [q, want] of [['bed time', 'Tonight'], ['notifications', 'Reminders and nudges'], ['calories burned', 'Active calories'], ['export data', 'Export and backup'], ['appointment', 'Checkups'], ['what\'s my hrv', 'HRV'], ['spo2', 'Blood oxygen'], ['how many steps', 'Steps']])
+for (const [q, want] of [['bed time', 'Tonight'], ['notifications', 'Reminders and nudges'], ['calories burned', 'Active calories'], ['export data', 'Export and backup'], ['appointment', 'Checkups'], ['what\'s my hrv', 'HRV'], ['spo2', 'Blood oxygen'], ['how many steps', 'Steps'], ['insomnia', 'Sleep coach'], ['sleep coach', 'Sleep coach'], ['body clock', 'Body clock']])
   assert.ok(find(q).includes('<b>' + want + '</b>'), q + ' finds ' + want);
 assert.doesNotMatch(find('what did I eat'), /Log what you typed/); assert.match(find('xyzzy'), /Nothing called/); assert.match(find('the'), /<b>/);
 assert.match(find('hrv'), /<b>HRV<\/b>/); assert.deepEqual(a.errors, []);

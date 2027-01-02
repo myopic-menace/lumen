@@ -126,4 +126,20 @@ t('a workout after midnight counts for the evening before, like its log entry', 
   assert.strictEqual(Math.round(ZN.day(S, '2026-12-14')[2]), 50);
 });
 
+t('a corrected workout takes its heart rate along, and a deleted one takes it out', () => {
+  const LS = require('../assets/web/js/store.js'), S = LS.migrate({ days: {}, log: [], hrAge: 40, hrz: { 'lumen-1': { at: '2026-12-14T17:00', min: 90, ex: 1, bins: { '115': 1800 } } } });
+  const e = LS.add(S, 'cardio', { activity: 'Treadmill', min: 90 }, { at: '2026-12-14T17:00' }); e.timed = 90;
+  const copy = JSON.parse(JSON.stringify(e)), on = d => Math.round((ZN.day(S, d) || [0, 0, 0])[2]);
+  assert.strictEqual(on('2026-12-14'), 30);
+  LS.update(S, e.id, { at: '2026-12-12T09:00' });                   // it was Saturday morning
+  assert.strictEqual(on('2026-12-14'), 0); assert.strictEqual(on('2026-12-12'), 30);
+  assert.strictEqual(ZN.sessionFor(S, e).id, 'lumen-1');
+  assert.strictEqual(ZN.sessionFor(S, { id: 'x', at: '2026-12-14T17:00', min: 60 }), null); // another workout at the old time doesn't borrow it
+  Object.keys(e).forEach(k => delete e[k]); Object.assign(e, copy); LS.touch(); // Undo in the fix sheet
+  assert.strictEqual(on('2026-12-14'), 30); assert.strictEqual(on('2026-12-12'), 0);
+  LS.update(S, e.id, { min: 40 }); assert.strictEqual(e.timed, 40); // stopped late: what came after is not part of it
+  LS.update(S, e.id, { at: '2026-12-13T09:00' }); LS.remove(S, e.id);
+  assert.strictEqual(on('2026-12-13') + on('2026-12-14'), 0);
+});
+
 console.log(n + ' heart rate zone checks passed');

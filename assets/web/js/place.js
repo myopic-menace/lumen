@@ -63,6 +63,11 @@
     var t = at(unix), o = Math.abs(t.off);
     return wall(unix) + ':' + pad(t.s) + (t.off >= 0 ? '+' : '-') + pad(Math.floor(o / 60)) + ':' + pad(o % 60);
   }
+  // Minutes east of UTC on the clock he was on at 6 PM of a day.
+  function evening(d) {
+    var p = d.split('-'), u = Date.UTC(+p[0], +p[1] - 1, +p[2], 18) / 1000, off = at(u).off;
+    return at(u - off * 60).off;
+  }
   // Midnight at the start of the day before the one this moment is in.
   function dayBefore(unix) {
     var t = at(unix);
@@ -72,6 +77,6 @@
     return off && c.h === 0 && c.mi === 0 ? r - off : r; // the clocks changed that morning: midnight itself, not an hour beside it
   }
 
-  var api = { note: note, use: use, moved: moved, day: day, hour: hour, minute: minute, wall: wall, iso: iso, dayBefore: dayBefore, here: here };
+  var api = { note: note, use: use, moved: moved, day: day, hour: hour, minute: minute, wall: wall, iso: iso, dayBefore: dayBefore, evening: evening, here: here };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenPlace = api;
 })(this);

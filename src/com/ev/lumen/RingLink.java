@@ -958,8 +958,9 @@ final class RingLink {
                     } else tails = 0;
                 }
             } finally { save(); }
-            // The newest event was written just now, so it pairs ring time with the phone's clock.
-            if (newest > 0) {
+            // The newest event was written just now, so it pairs ring time with the phone's clock. Not when the read stopped
+            // halfway: then the newest one saved can be hours old.
+            if (newest > 0 && complete) {
                 String anchor = "A " + newest + " " + (System.currentTimeMillis() / 1000) + "\n";
                 try (Writer w = new OutputStreamWriter(new FileOutputStream(eventsFile(ctx), true), StandardCharsets.UTF_8)) { w.write(anchor); }
                 rawAppend(ctx, anchor);

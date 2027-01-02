@@ -82,6 +82,7 @@ check('a sync going on is named', /Finishing the ring sync Heart rate starts by 
 check('the first minute is looking, not a hand held wrong', /Finding your heart rate/.test(shows({ state: 'live', quiet: 20 }, 25)) && !/gripping|Try again/.test(E.text()), E);
 check('a ring that never gives one is said, with Try again', /No heart rate from the ring yet/.test(shows({ state: 'live', quiet: 70 }, 75)) && /data-act="fwhr"/.test(E.html()) && !/gripping/.test(E.text()), E);
 check('a refused or lost ring says why and that Lumen keeps trying', /The ring wasn.t found\. Lumen keeps trying\./.test(shows({ state: "error: The ring wasn't found." }, 80)) && /fwhr/.test(E.html()), E);
+check('Bluetooth off says so once and offers to turn it on', /Bluetooth is off ?Your workout is still recording/.test(shows({ state: 'error: Bluetooth is off. Turn it on, then try again.' }, 82).replace(/\s+/g, ' ')) && /fwhrbt/.test(E.html()) && !/Try again/.test(E.html()), E);
 check('ended has a way back', /Live heart rate ended/.test(shows({ state: 'ended' }, 85)) && /fwhr/.test(E.html()), E);
 var starts = E.phone.live.length; E.click('fwhr');
 check('Try again asks the ring from the start, in the same workout', E.phone.live.length === starts + 1 && E.phone.live[starts].again === true && E.phone.live[starts].act === 14 && Math.abs(E.phone.live[starts].t0 - t0) < 50, E);

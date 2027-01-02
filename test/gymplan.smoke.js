@@ -54,6 +54,11 @@ B.c.now += 5000; B.click('fwoff', 'hard'); check('too hard slows it down and sho
 const walked = (d, since) => page(d, s => { s.gymPlan = Object.assign({ on: true }, since ? { since } : {}); LS.add(s, 'cardio', { activity: 'Walk', min: 25 }, { at: '2026-12-' + d + 'T09:00' }); });
 B = walked(15, '2026-12-15'); all.push(B); B.click('mopen', 'gym'); check('a walk does the easy day, and is not called a treadmill session', /Easy cardio Done for today/.test(B.text()) && !/Tue Easy treadmill/.test(B.text()), B);
 B = walked(14); all.push(B); B.click('mopen', 'gym'); check('a walk does not take the lifting off its day', /Today Full body/.test(B.text()) && /data-act="mgymgo"/.test(B.els.view.innerHTML), B);
+// A busy week: the Gym page says what Today says, and the whole session is one press away. It said "Free today" beside "10 minutes of strength".
+B = page(23, s => { s.gymPlan = { on: true, since: '2026-12-07' }; [14, 16, 18].forEach(d => ['Leg press', 'Chest press', 'Seated row'].forEach(x => LS.add(s, 'strength', { exercise: x, mode: 'total', sets: [{ reps: 10, kg: 50 }, { reps: 10, kg: 50 }] }, { at: '2026-12-' + d + 'T12:00' }))); [15, 17].forEach(d => LS.add(s, 'cardio', { activity: 'Treadmill', min: 25 }, { at: '2026-12-' + d + 'T12:00' })); });
+all.push(B); B.tab('today'); check('two missed days make the rest of the week small', /10 minutes of strength/.test(B.text()), B);
+B.click('mopen', 'gym'); check('the Gym page asks for the same ten minutes, and a moved day is counted once', /10 minutes of strength/.test(B.text()) && !/Free today/.test(B.text()) && /0 of 5 done/.test(B.text()), B);
+B.click('mroadalt', 'full'); check('Full session brings the machines back', /Full body/.test(B.text()) && /data-act="mgymgo"/.test(B.html()) && /Today’s exercises/.test(B.text()), B);
 B = page(19, s => { s.gymPlan = { on: true, since: '2026-12-19' }; }); all.push(B); B.click('mopen', 'gym');
 check('the weekend asks for nothing', /Free today/.test(B.text()) && !/data-act="mgymgo"/.test(B.els.view.innerHTML), B);
 B = page(14, s => { s.gymPlan = { on: true }; s.restDays = { '2026-12-14': true }; }); all.push(B); B.click('mopen', 'gym');

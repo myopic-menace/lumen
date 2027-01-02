@@ -7,20 +7,23 @@ function check(name, cond) { n++; if (!cond) { console.error('FAIL ' + name); pr
 function blank() { return LS.migrate({ days: {}, imports: [], sample: false }); }
 
 // ---- the phone kept measuring after the page closed: what it holds is taken once, before the stream starts again ----
-var clock = { now: new Date(2026, 11, 23, 13, 0).getTime() }, t0 = clock.now - 20 * 60000, beats = [], order = [];
+var clock = { now: new Date(2026, 11, 23, 13, 0).getTime() }, t0 = clock.now - 20 * 60000, beats = [];
 for (var i = 0; i < 300; i++) beats.push([t0 + i * 2000, 130 + i % 10]);
 var S = blank(), old = beats.slice(0, 100);
 S.workout = { kind: 'cardio', activity: 'Stair climber', t0: t0, hr: old.map(function (x) { return x.slice(); }), hrEx: true };
-var A = app(S, { native: true, clock: clock, ring: { paired: true, lastSync: clock.now }, answer: function (m, a) {
-  if (m === 'liveTake') { order.push('take ' + a.from); return { state: 'live', ex: true, bpm: 135, n: beats.length, samples: beats.slice(a.from || 0) }; }
-  if (m === 'liveStart') { order.push('start ' + a.again); return { state: 'connecting', bpm: 0, n: beats.length, samples: beats.slice() }; }
-} });
-A.tab('log');
-check('a workout is still open after Lumen was closed', /Stair climber/i.test(A.text()));
-A.ticks.forEach(function (f) { f(); });
-A.click('fwend'); var w = A.st().workout;
-check('what was measured meanwhile is taken before the stream starts again', order[0] === 'take 0' && order[1] === 'start true');
-check('no beat is lost and none is counted twice', w.hr.length === 300 && w.hr.every(function (x, i) { return !i || x[0] > w.hr[i - 1][0]; }));
+// on: the phone kept measuring (swiping Lumen away doesn't stop a workout). Off: Android closed Lumen, so it starts again.
+[['live', ['take 0']], ['off', ['take 0', 'start true']]].forEach(function (c) {
+  var st = c[0], order = [], A = app(JSON.parse(JSON.stringify(S)), { native: true, clock: clock, ring: { paired: true, lastSync: clock.now }, answer: function (m, a) {
+    if (m === 'liveTake') { order.push('take ' + a.from); return { state: st, ex: true, bpm: 135, n: beats.length, samples: beats.slice(a.from || 0) }; }
+    if (m === 'liveStart') { order.push('start ' + a.again); st = 'live'; return { state: 'connecting', bpm: 0, n: beats.length, samples: beats.slice() }; }
+  } });
+  A.tab('log');
+  check('a workout is still open after Lumen was closed, stream ' + c[0], /Stair climber/i.test(A.text()));
+  A.ticks.forEach(function (f) { f(); });
+  check('what was measured meanwhile is taken first, and the stream starts again only when it had stopped (' + c[0] + ')', order[0] === 'take 0' && order.filter(function (x) { return /^start/.test(x); }).join() === c[1].slice(1).join());
+  A.click('fwend'); var w = A.st().workout;
+  check('no beat is lost and none is counted twice (' + c[0] + ')', w.hr.length === 300 && w.hr.every(function (x, i) { return !i || x[0] > w.hr[i - 1][0]; }));
+});
 
 // ---- a tracker switched off with entries still in the log ----
 [['cycle', { flow: 'light' }], ['glp', { dose: '0.5' }]].forEach(function (c) {

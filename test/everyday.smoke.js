@@ -101,6 +101,27 @@ check('no errors at night', !A.errors.length, A);
 // 0.151.2: what the ring notices by itself is never due on Log, and its Walking is the Walk already offered.
 const W = base(); for (let i = 1; i < 15; i++) LS.add(W, 'cardio', { activity: 'Walking', min: 12, source: 'device' }, { at: ago(i) + 'T11:20' }); LS.add(W, 'cardio', { activity: 'Walk', min: 30 }, { at: ago(2) + 'T18:00' });
 A = open(W, 12); check('a walk the ring logs is never due', !/Walk/.test((A.html().split('ll-list')[1] || '').split('ll-plus')[0]), A); A.click('llkind', 'move'); check('walking is offered once', (A.html().match(/data-act="llact" data-id="Walk/g) || []).length === 1, A);
+// One dose due has its own few choices: now, its usual time, skip. Several open the list, and a dose can be skipped there.
+{ const M = base(); LS.saveItem(M, 'supplement', { name: 'Example medicine 10 mg tablet', med: true, dose: 1, unit: 'tablet', tod: 'morning', daily: true }); LS.saveItem(M, 'supplement', { name: 'Other', dose: 1, unit: 'capsule', tod: 'bedtime', daily: true });
+  const go = h => { const A = open(M, h); A.click('llmore', 'supp:morning'); return A; };
+  A = go(17); check('the time word opens the one dose', /Took it now/.test(A.text()) && /Took it at 8:00 AM/.test(A.text()) && /Skip today/.test(A.text()) && /Example medicine 10 mg(?! tablet)/.test(A.text()), A);
+  A.click('lldose', 'then'); A.flush(); check('at its usual time', live(A)[0].at === DAY + 'T08:00' && live(A)[0].name === 'Example medicine 10 mg tablet' && !/ll-sheet/.test(A.html()), A); A.undo(); check('with Undo', !live(A).length, A);
+  A = go(17); A.click('lldose', 'now'); A.flush(); check('or now', live(A)[0].at.slice(0, 13) === DAY + 'T17', A);
+  A = go(17); A.click('lldose', 'skip'); A.flush(); check('or skipped', live(A)[0].skipped && !/supp:morning/.test(A.html()), A); A.undo(); check('and back', !live(A).length && /supp:morning/.test(A.html()), A);
+  A = go(7); check('before its time there is only now', /Took it now/.test(A.text()) && !/Took it at/.test(A.text()), A); A.click('llopen', 'supp'); check('the list is one press away', /Morning/.test(A.text()) && /Bedtime/.test(A.text()), A);
+  A.click('llskip'); check('skipping asks which', /Skip which\?/.test(A.text()), A); const id = A.html().match(/data-act="llsupp" data-id="([^"]+morning)"/)[1]; A.click('llsupp', id); A.flush(); check('and a tap skips it', live(A).length === 1 && live(A)[0].skipped, A); check('once', !/Skip which/.test(A.text()), A); check('no errors', !A.errors.length, A); }
+// A medicine typed again without its amount takes the last one, and says so.
+{ const M = base(); LS.add(M, 'supplement', { name: 'Ibuprofen', dose: 400, unit: 'mg' }, { at: ago(3) + 'T09:00', once: true }); A = open(M); h = search(A, 'ibuprofen'); check('as last time', /400 mg, as last time/.test(h), A); A.click('xhearlog', 'ibuprofen'); A.flush(); check('and saved so', live(A).slice(-1)[0].dose === 400 && live(A).slice(-1)[0].unit === 'mg', A); }
+// On the Food page a row opens the small sheet, and the same food twice says when.
+{ const M = base(), f = LS.saveItem(M, 'food', { name: 'Oats', qty: 1, unit: 'bowl', kcal: 300 }); ['07:00', '12:00'].forEach(t => LS.logSaved(M, 'food', f.id, { at: DAY + 'T' + t })); A = open(M); A.click('lpane', 'food'); check('the time tells them apart', /7:00 AM · 300 kcal/.test(A.text()) && /12:00 PM · 300 kcal/.test(A.text()), A);
+  const e = live(A)[0]; A.click('llfix', e.id); check('the small sheet opens there', /ll-sheet/.test(A.html()) && /data-act="llx" data-id="0.5"/.test(A.html()), A); A.field('ll-day', DAY); A.field('ll-at', '07:00'); A.click('llx', '0.5'); A.flush(); check('half is half', live(A)[0].kcal === 150, A); }
+// The type of a bowel movement is changed in place.
+{ const M = base(), e = LS.add(M, 'stool', { bristol: 4 }, { at: DAY + 'T07:40' }); A = open(M); A.click('lldone'); A.click('llfix', e.id); A.field('ll-day', DAY); A.field('ll-at', '07:40'); A.click('llbris', '6'); A.flush(); check('type 6', live(A)[0].bristol === 6, A); A.undo(); check('with Undo', live(A)[0].bristol === 4, A); }
+// What was typed is called by its own name, and a dose still to take is there once.
+{ const T = q => search(open(base()), q).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'); check('coffee is called coffee', /\|Coffee\|about 95 mg caffeine\|/.test(T('coffee'))); check('a walk asks how long', /\|Walk\|how long\?\|/.test(T('went for a walk'))); check('a run is called a run', /\|Run\|30 min\|/.test(T('ran 30 min')));
+  const M = base(); LS.saveItem(M, 'supplement', { name: 'Magnesium glycinate', dose: 2, unit: 'capsule', tod: 'morning', daily: true }); const h = search(open(M), 'magnesium'); check('one row for one dose', (h.match(/Magnesium glycinate/g) || []).length === 1 && /llsuppgo/.test(h)); }
+// What is private opens its own page and is never offered as a tag.
+check('private words open their page', /data-act="llkind" data-id="sex"/.test(search(open(base()), 'had sex')) && !/llastag/.test(search(open(base()), 'had sex')));
 // A journal entry is called that once saved, not by its whole text.
 A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'note'); A.field('ll-text', 'Quiet day.'); A.click('llnote'); check('the journal says it is logged', /Journal logged/.test(A.els.toast.innerHTML) && live(A, 'note').length === 1, A);
 // 0.151.3: the one search knows the Health pages, and never answers a page's name with a food that sounds like it.

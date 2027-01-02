@@ -110,7 +110,7 @@
       if (b.v !== null) {
         // The change is between the two numbers on the page, so 47 after 67 is down 20 and never 21.
         var av = shown(m, a.v), bv = shown(m, b.v), x = av - bv, rel = bv ? Math.abs(x / bv) : 0;
-        var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : b.v === 0 ? x === 0 : rel < 0.03;
+        var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : b.v === 0 ? x === 0 : rel < (m.k === 'hrv' ? 0.1 : 0.03); // a week's HRV swings this much by itself
         if (!small) {
           r.change = m.diff ? (m.k === 'bed' ? m.diff(x) : (x > 0 ? 'up ' : 'down ') + m.diff(x))
             : m.abs ? (x > 0 ? 'up ' : 'down ') + m.fmt(Math.abs(x)) + (m.unit === ' points' && Math.abs(x) === 1 ? ' point' : m.unit || '')
@@ -149,11 +149,12 @@
     }
     var dose = function (e) { return e.skipped ? null : e.name; }; // a dose skipped on purpose was not taken
     var supNow = names('supplement', from, to, dose), supPrev = names('supplement', prev[0], prev[prev.length - 1], dose);
-    var supOld = names('supplement', pFrom, addDays(from, -1), dose);
     var tag = function (e) { return e.status === 'yes' ? LS.tagName(e.name) : null; };
     var tagNow = names('dailyTag', from, to, tag), tagOld = names('dailyTag', pFrom, addDays(from, -1), tag);
     var symNow = names('symptom', from, to, function (e) { return e.name; }), symOld = names('symptom', pFrom, addDays(from, -1), function (e) { return e.name; });
-    var started = Object.keys(supNow).filter(function (k) { return !supOld[k]; }).map(function (k) { return supNow[k].name; });
+    // First time in the log, ever: it says nothing about when someone began taking it.
+    var supEver = names('supplement', '', addDays(from, -1), dose);
+    var started = Object.keys(supNow).filter(function (k) { return !supEver[k]; }).map(function (k) { return supNow[k].name; });
     var stopped = Object.keys(supPrev).filter(function (k) { return supPrev[k].n >= 3 && !supNow[k]; }).map(function (k) { return supPrev[k].name; });
     var fresh = Object.keys(tagNow).filter(function (k) { return !tagOld[k]; }).map(function (k) { return tagNow[k].name; })
       .concat(Object.keys(symNow).filter(function (k) { return !symOld[k] && !tagNow[k]; }).map(function (k) { return symNow[k].name; }));
