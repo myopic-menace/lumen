@@ -168,7 +168,7 @@
     if (f === 'lnHrv') return signal(r,'hrv') ? Math.log(r.hrv) : null;
     if (f === 'hrv' || f === 'hrAvg') return signal(r,f);
     if (f === 'activeCal' && r.activityHours < 16) return null;
-    if (f === 'mid') return midpoint(r);
+    if (f === 'mid') return r.nightCut ? null : midpoint(r);
     return r[f] !== undefined ? r[f] : null;
   }
 
@@ -513,6 +513,7 @@
      { at (0-1), afterMin, score, text } or null. */
   function recoveryIndex(r) {
     var c = r && r.hrNight;
+    if (r && r.nightCut) return null; // the ring stopped: the low may have come after
     if (!Array.isArray(c) || c.length < 12 || !(r.timeInBed > 3 * 3600)) return null;
     var half = 22.5 * 60 / r.timeInBed * 1000, best = null;
     c.forEach(function (p) {

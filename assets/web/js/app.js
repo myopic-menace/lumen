@@ -1161,7 +1161,7 @@
   // Which way is better for a measure, for the arrows on Today: 1 higher, -1 lower, 0 neither.
   var GOOD = { total: 1, deep: 1, rem: 1, eff: 1, sleep: 1, readiness: 1, hrv: 1, rhr: -1, hrAvg: -1, hrLow: -1, steps: 1, activeCal: 1, bed: 0, tempDev: 0, resp: 0, weight: 0 };
   var MCOLOR = { total: 'violet', deep: 'violet', rem: 'violet', eff: 'violet', sleep: 'violet', bed: 'violet', hrv: 'teal', readiness: 'teal', rhr: 'rose', hrAvg: 'rose', hrLow: 'rose', tempDev: 'peri', resp: 'aqua', spo2: 'aqua', vo2est: 'teal', vo2walk: 'teal', steps: 'teal', activeCal: 'teal', weight: 'peri' };
-  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', bdi: 'an hour', vo2est: 'mL/kg/min', vo2walk: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g', caffeine: 'mg', exMin: 'min', stressMin: 'min', restoreMin: 'min', napMin: 'min', z2Min: 'min', z45Min: 'min' };
+  var MUNIT = { hrv: 'ms', rhr: 'bpm', hrAvg: 'bpm', hrLow: 'bpm', tempDev: '°C', resp: '/min', spo2: '%', bdi: 'an hour', vo2est: 'mL/kg/min', vo2walk: 'mL/kg/min', activeCal: 'kcal', eff: '%', protein: 'g', caffeine: 'mg', exMin: 'min', stressMin: 'min', restoreMin: 'min', napMin: 'min', z2Min: 'min', z45Min: 'min', hrStill: 'bpm', recIdx: '%' };
   var MSHEET = { bp: 'bp', kg: 'weight', mood: 'checkin', gut: 'bath', drink: 'drink', symptom: 'symptom' };
   // A number with nothing in it yet offers the sheet that logs it.
   var MLOG = { weight: ['kg', 'Log weight'], fatPct: ['kg', 'Log weight'], kcal: ['food', 'Log food'], protein: ['food', 'Log food'], energy: ['mood', 'Check in'], stress: ['mood', 'Check in'],
@@ -1197,7 +1197,7 @@
     tempDev: 'Skin temperature against your own normal. A rise of half a degree or more can come before illness.',
     resp: 'Breaths a minute while asleep. It is usually very steady, so a change stands out.',
     bed: 'When you went to bed. A regular bedtime is one of the strongest levers on sleep quality.',
-    steps: 'Steps for the day, counted by your phone or another app. The ring doesn\'t send Lumen a step count.', activeCal: 'Calories burned by moving, beyond what your body uses at rest. An estimate from the ring\'s motion, your weight and the workouts you log.', weight: 'Your logged weight.',
+    steps: 'Steps for the day, counted by your phone or another app.', activeCal: 'Calories burned by moving, beyond what your body uses at rest. An estimate from the ring\'s motion, your weight and the workouts you log.', weight: 'Your logged weight.',
     // 0.77: the rest of what Trends charts most, so each chart can say what its number is.
     exMin: 'Minutes of cardio and workouts, on the days you did any.',
     z2Min: 'Minutes of easy, steady effort (zone 2), the pace where you can still talk.',
@@ -1295,7 +1295,7 @@
     var k = met.k, m = TM[k], d = newestRing() || today(), n = met.range || 30, list = spanDays(d, n), a = tstat(k, list);
     var h = metricHead(m.name);
     var have = MCHIPS.filter(function (x) { return tstat(x, spanDays(d, 30)).n >= MIN_T; });
-    var night = NIGHTK.indexOf(k) >= 0 || ['spo2', 'bdi'].indexOf(k) >= 0, lt = !night && m.get(d) == null ? latestOf(k, today()) : null;
+    var night = NIGHTK.indexOf(k) >= 0 || ['spo2', 'bdi', 'recIdx'].indexOf(k) >= 0, lt = !night && m.get(d) == null ? latestOf(k, today()) : null;
     if (lt) d = lt.d; // a weight from three days ago is that day's, not last night's
     var v = m.get(d), u = usualOf(k, d), c = cmpUsual(k, d, v), r = S.days[d] || {};
     var bn = k === 'bdi' ? SC.breathing(S.days, d) : null;
@@ -1315,6 +1315,8 @@
       ways.push(quietFold('mnight', 'Through the night', '', fold));
     }
     if (k === 'steps' && stepsShort(d)) h += '<p class="small" style="margin:10px 0 0">At least. Your phone missed most of a walk, so this day is left out of your score and step goal.' + (r.stepsRing > r.steps ? ' Your ring counted about ' + TM.stepsRing.fmt(r.stepsRing) + '.' : '') + '</p>';
+    // Half as many again by the ring is past what its estimate can be off by: the phone lay somewhere.
+    else if (k === 'steps' && r.stepsRing >= 1000 && r.stepsRing >= 1.5 * r.steps && d !== today()) h += '<p class="small" style="margin:10px 0 0">Your ring counted about ' + TM.stepsRing.fmt(r.stepsRing) + ', so your phone missed some.</p>';
     if (k === 'activeCal' && r.activeCalLogged > 0) h += '<p class="small" style="margin:10px 0 0">The ring\'s motion shows ' + fmtNum(r.activeCalRing) + ' kcal. Your logged workouts add about ' + fmtNum(r.activeCalLogged) + ' it could not see.</p>';
     if (k === 'total' && v != null && (r.stagesMissing || r.sleepEstimated)) h += '<p class="small" style="margin:10px 0 0">' + (r.nightCut ? 'The ring stopped reading at ' + esc(QZ.clock12(BD.clockMin(r.bedEnd))) + ', so you may have slept longer.' : r.sleepFrom ? 'About: worked out from ' + (r.sleepFrom === 'heart' ? 'overnight heart readings and movement' : 'how still you were') + ', since the ring doesn\'t send sleep stages to Lumen.' : 'Time in bed only. Lumen isn\'t sure how much of it was sleep.') + '</p>';
     if (k === 'resp' && SC.breathEst(r)) h += '<p class="small" style="margin:10px 0 0">An estimate from the rhythm your breath gives your heartbeat. It is left blank on nights it isn\'t clear, and your scores don\'t use it yet.</p>';
