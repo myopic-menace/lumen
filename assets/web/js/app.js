@@ -8722,11 +8722,12 @@
       if (s.skip) return ['Skip which?', h + '<div class="ll-links"><button class="linkbtn" data-act="llskip">Cancel</button></div>'];
       return ['Supplements', (h && s.day === today() ? llWhen() : '') + (h || '<p class="muted">Nothing on your list yet.</p>') + '<div class="ll-links">' + (open ? '<button class="linkbtn" data-act="llskip">Skip a dose</button>' : '') + '<button class="linkbtn" data-act="llpage" data-id="fopen|supp">' + (h ? 'Edit list' : 'Set up your list') + '</button></div>'];
     },
-    dose: function (s) { // the one dose due at this time of day, or the one a reminder was about (time|item)
-      var sl = s.arg.split('|')[0], l = llSuppLeft(s.day, s.arg), o = l.length === 1 && l[0]; if (!o) return null;
+    dose: function (s) { // what is due at this time of day, or the one dose a reminder was about (time|item)
+      var sl = s.arg.split('|')[0], l = llSuppLeft(s.day, s.arg), n = l.length, all = n > 1 ? n > 2 ? 'all ' + n : 'both' : 'it'; if (!n) return null;
       var t = todOf(sl)[2], now = s.day === today(), li = function (a, w, i) { return llLi('lldose', a, w, '', i); };
-      return [suppShort(o.x.name), (now ? li('now', 'Took it now', 'check') : '') + (!now ? li('then', 'Took it', 'check') : t && t < LS.localStamp(new Date()).slice(11, 16) ? li('then', 'Took it at ' + clock(t), 'clock') : '') + li('skip', now ? 'Skip today' : 'Skip that day', 'ban') +
-        '<div class="ll-links"><button class="linkbtn" data-act="llopen" data-id="supp">All supplements</button></div>'];
+      return [n > 1 ? todOf(sl)[1] : suppShort(l[0].x.name), (now ? li('now', 'Took ' + all + ' now', 'check') : '') + (!now ? li('then', 'Took ' + all, 'check') : t && t < LS.localStamp(new Date()).slice(11, 16) ? li('then', 'Took ' + all + ' at ' + clock(t), 'clock') : '') +
+        (n > 1 ? llLi('llopen', 'supp', 'One by one') : '') + li('skip', n > 1 ? 'Skip ' + all : now ? 'Skip today' : 'Skip that day', 'ban') +
+        (n > 1 ? '' : '<div class="ll-links"><button class="linkbtn" data-act="llopen" data-id="supp">All supplements</button></div>')];
     },
     drink: function () {
       var us = S.units === 'us', usual = LS.ofType(S, 'water').length ? usualWater() : 0, ml = (us ? [237, 355, 473, 710] : [250, 350, 500, 750]).filter(function (v) { return Math.abs(v - usual) > 12; });
@@ -8952,12 +8953,12 @@
   }
   // On an earlier day a dose goes at its own time of day.
   function llDoseAt(sl) { var d = ll.sheet ? ll.sheet.day : llDay(); return d < today() ? LS.stampFor(S, d, todOf(sl)[2] || '12:00') : ll.sheet ? llAt() : nowAt(d); }
-  // The time word on a due dose: one dose opens its own few choices, several open the list.
+  // The time word on what is due opens its few choices. One by one is the list.
   function llSuppLeft(d, arg) { var p = arg.split('|'), o = llPlan(d).filter(function (x) { return x.key === 'supp:' + p[0]; })[0]; return (o && o.left || []).filter(function (x) { return !p[1] || x.x.id === p[1]; }); }
-  function llSuppMore(sl) { llSuppLeft(llDay(), sl).length === 1 ? llOpen('dose', sl) : llOpen('supp'); }
-  function llSkipDose(x, sl, at) {
-    var e = LS.add(S, 'supplement', suppEntry(x, sl, { skipped: true }), { at: at }); save(); haptic(); render();
-    toastUndo(suppShort(x.name) + ' skipped', function () { LS.remove(S, e.id); save(); render(); toast('Put back'); });
+  function llSuppMore(sl) { llSuppLeft(llDay(), sl).length ? llOpen('dose', sl) : llOpen('supp'); }
+  function llSkipDose(l, at) {
+    var es = l.map(function (o) { return LS.add(S, 'supplement', suppEntry(o.x, o.sl, { skipped: true }), { at: at }); }); save(); haptic(); render();
+    toastUndo((l.length > 1 ? l.length + ' doses' : suppShort(l[0].x.name)) + ' skipped', function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Put back'); });
   }
   function llAddNumber(v, more, words) {
     var s = ll.sheet, p = s.arg.split('|'), e = LS.add(S, 'metric', words ? { name: p[0], value: v, unit: p[1], entered: words } : { name: p[0], value: v, unit: p[1] }, { at: llAt() });
@@ -9005,16 +9006,16 @@
       var e = LS.logSaved(S, 'food', id, { at: llAt() }); RT.saw(S, e, !!(s.pick || s.ago)); (s.got = s.got || []).push([id, e.id]); save(); justLogged([e]); haptic(); llDraw();
       toastUndo(foodWhole(e) + loggedWhen(e), function () { LS.remove(S, e.id); save(); render(); toast('Taken back'); });
     },
-    llsupp: function (id) { var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0], e = suppState(ll.sheet.day)[id]; if (e) return llOff([e], suppShort(e.name)); if (ll.sheet.skip) { ll.sheet.skip = false; return llSkipDose(x, p[1], llDoseAt(p[1])); } LS.add(S, 'supplement', suppEntry(x, p[1]), { at: llDoseAt(p[1]) }); save(); haptic(); llDraw(); },
+    llsupp: function (id) { var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0], e = suppState(ll.sheet.day)[id]; if (e) return llOff([e], suppShort(e.name)); if (ll.sheet.skip) { ll.sheet.skip = false; return llSkipDose([{ x: x, sl: p[1] }], llDoseAt(p[1])); } LS.add(S, 'supplement', suppEntry(x, p[1]), { at: llDoseAt(p[1]) }); save(); haptic(); llDraw(); },
     llsuppgo: function (id) { var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0]; if (x) { llFromSearch(); llTake([{ x: x, sl: p[1] }], nowAt(today())); } },
     llsuppskip: function (id) {
       var p = id.split('|'), x = LS.items(S, 'supplement').filter(function (i) { return i.id === p[0]; })[0]; if (!x) return; llFromSearch(); llShut();
-      llSkipDose(x, p[1], nowAt(today()));
+      llSkipDose([{ x: x, sl: p[1] }], nowAt(today()));
     },
     lldose: function (how) {
-      var s = ll.sheet, sl = s.arg.split('|')[0], o = llSuppLeft(s.day, s.arg)[0], at = how === 'then' || s.day < today() ? LS.stampFor(S, s.day, todOf(sl)[2] || '12:00') : nowAt(s.day); if (!o) return render();
-      if (how !== 'skip') return llTake([o], at);
-      llShut(); llSkipDose(o.x, sl, at);
+      var s = ll.sheet, sl = s.arg.split('|')[0], l = llSuppLeft(s.day, s.arg), at = how === 'then' || s.day < today() ? LS.stampFor(S, s.day, todOf(sl)[2] || '12:00') : nowAt(s.day); if (!l.length) return render();
+      if (how !== 'skip') return llTake(l, at);
+      llShut(); llSkipDose(l, at);
     },
     llskip: function () { ll.sheet.skip = !ll.sheet.skip; llDraw(); },
     llastag: function (id) { var n = LS.tagName(id.trim()), d = today(), had = LS.dayTag(S, d, n.toLowerCase()); llFromSearch(); llShut(); LS.setDayTag(S, n, 'yes', d, nowAt(d)); save(); haptic(); render(); toastUndo(n + ' tagged', function () { LS.setDayTag(S, n, had ? had.status : 'clear', d, nowAt(d)); save(); render(); toast('Taken back'); }); },
