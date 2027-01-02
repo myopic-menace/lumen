@@ -418,7 +418,7 @@
       if (KEEP.some(function (k) { return m.indexOf(k) >= 0; })) return m;
       var h = FD.find(FD.amount(tidy(host.replace(/sharedby\d/, '').trim())).rest); return h && h.x.est ? host : m;
     });
-    var mw = raw.replace(/\bbreakfast (?:burrito|sandwich|sausage|potato|taco|bar|plate|bowl)\w*|\bdinner rolls?\b|\bsnack (?:mix|bar|pack|size)\w*|\b(?:thanksgiving|christmas|turkey|steak|holiday|tv|frozen|salmon|chicken|fish) dinner\b|\blunch ?meat\b/g, ' ');
+    var mw = raw.replace(/\bbreakfast (?:burrito|sandwich|sausage|potato|taco|bar|plate|bowl)\w*|\bdinner rolls?\b|\bsnack (?:mix|bar|pack|size)\w*|\b(?:thanksgiving|christmas|turkey|steak|holiday|tv|frozen|salmon|chicken|fish) dinner\b|\blunch ?meat\b|\b(?:skip(?:ped|ping)?|no|missed|without|nothing for|fasted through|didnt (?:have|eat)|did not (?:have|eat)) (?:breakfast|brunch|lunch|dinner|supper)\b/g, ' ');
     var mm = mw.match(/\b(breakfast|brunch|lunch|dinner|supper|snack)\b/), meal = mm ? MEALS[mm[1]] : LS.mealFor(opts.hour !== undefined ? opts.hour : new Date().getHours());
     var keep = KEEP.concat(foods.map(function (f) { return String(f.name).toLowerCase(); }));
     var mealAt = {}, out = [], unknown = [], left = [], cur = null, seenAt = [], other = false, taken = false, either = null;
@@ -869,6 +869,12 @@
       // Three in the morning is for a headache, not for coffee or a run.
       if (h < 5 && /^(?:food|caffeine|water|supplement|cardio|workout|strength|weight)$/.test(x.type) && +clock.now.slice(11, 13) >= h + 3 && !near(at)) return alt;
       return b >= 3 && b > 2 * near(at) ? alt : at;
+    }
+    // "Vitamin D with breakfast", "bloated after lunch": about that meal's usual hour, once it is well past.
+    var rel = clock && !said.length && clock.day === LS.dayOf(S, clock.now) && raw.match(/\b(?:with|before|after) (?:my )?(?:breakfast|lunch|dinner)\b/g);
+    if (rel && rel.length === 1) {
+      var rw = rel[0].split(' '), ra = new Date(LS.stampFor(S, clock.day, usual[rw[rw.length - 1]]) + ':00Z'); ra.setUTCMinutes(ra.getUTCMinutes() + { with: 0, before: -30, after: 45 }[rw[0]]); ra = ra.toISOString().slice(0, 16);
+      if (stampMs(clock.now) - stampMs(ra) > 36e5) out.forEach(function (x) { if (!x.at && /^(?:supplement|cardio|workout|symptom|bp|weight|metric|breath|glp|stool)$/.test(x.type)) { x.at = ra; x.about = true; } });
     }
     var hour1 = ''; if (said.length) out.forEach(function (x) { hour1 = hour1 || usualHour(x); });
     if (said.length) out.forEach(function (x) {
