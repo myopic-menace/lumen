@@ -378,7 +378,7 @@
       asof: mv ? mv + ' workout' + (mv > 1 ? 's' : '') + ' noticed today' : ringInfo && ringInfo.lastSync ? syncedAt() : 'Today' };
   }
   // When the ring was last read: the time today, the day once it isn't.
-  function syncedAt() { var t = LS.localStamp(new Date(ringInfo.lastSync)); return 'Synced ' + (t.slice(0, 10) === today() ? clock(t.slice(11)) : nice(t.slice(0, 10), true)); }
+  function syncedAt() { var t = LS.localStamp(new Date(ringInfo.lastSync)); return 'Synced ' + (t.slice(0, 10) >= today() ? clock(t.slice(11)) : nice(t.slice(0, 10), true)); }
   var REMIND_DAYS = 28;
   // Every reminder still to come, for the phone to schedule.
   function reminderArgs() {
@@ -2205,11 +2205,16 @@
     return had || at.length ? at : null;
   }
   function legsSore(d) { return (soreSpots(d) || []).filter(function (x) { return x === 'legs' || x === 'back'; }); }
-  // Ill by what was logged or by the signs of the night. Away by the dates set, or by a night in a far time zone.
+  // Ill by what was logged or by the signs of the night. Away by the dates set, or by a far time zone.
   function roadIll(d) { var k = 'roadill:' + d; return k in cache ? cache[k] : (cache[k] = d <= today() && unwell(d)); }
   function roadAway(d) {
     var k = 'roadaway:' + d; if (k in cache) return cache[k]; if (LS.awayOn(S, d)) return cache[k] = true;
-    var z = S.sample ? null : LL.zoneOf(S.days[d]); return cache[k] = z !== null && LL.abroad(z, spanDays(SC.addDays(d, -1), 28).map(function (x) { return LL.zoneOf(S.days[x]); }));
+    if (S.sample) return cache[k] = false;
+    // Two months of nights say where home is, so a trip of three weeks doesn't become it. Today goes by the clock the phone
+    // is on: away from the landing on, and home again once home. An earlier day counts as away by its night or its evening.
+    var home = spanDays(SC.addDays(d, -1), 56).map(function (x) { return LL.zoneOf(S.days[x]); }), far = function (z) { return LL.abroad(z, home); }, t = today();
+    if (d === t) return cache[k] = far(-new Date().getTimezoneOffset());
+    return cache[k] = far(LL.zoneOf(S.days[d])) || d < t && d > SC.addDays(t, -20) && far(PL.evening(d));
   }
   function roadDays() {
     return { days: S.days, train: trainOf, rest: function (d) { return !!S.restDays?.[d]; }, ill: bodyOff, signs: roadIll, away: roadAway,
@@ -6885,7 +6890,7 @@
         try {
           const fields = x.type === 'food' && flow === 'food' && foodMeal && !x.at && !v.named ? {...x.fields,meal:foodMeal} : x.fields;
           // A workout said without a time has just ended, so it starts its length ago.
-          const when = {at: x.at || (/^(?:cardio|workout|dailyTag)$/.test(x.type) && fields.min > 0 && at.slice(0, 10) === today() ? llStart(at, fields.min) : at)}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
+          const when = {at: x.at || (/^(?:cardio|workout|dailyTag)$/.test(x.type) && fields.min > 0 && at.slice(0, 10) >= today() ? llStart(at, fields.min) : at)}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
           // A saved supplement brings what one unit holds, as a tap on it does; not when the dose was said in another unit.
           if (item && item.ings && item.unit === fields.unit) fields.ings = JSON.parse(JSON.stringify(item.ings));
           if (x.type === 'bp') { const es = BP.add(S, fields, when); done.push(...es); count++; bpSaid = es; }
@@ -13104,6 +13109,7 @@
         QZ.saveMorning(S,{...a,gear},d,nowAt(d));
         if (!saveNow(true)) { S=original; cache={}; return; }
       } catch(e) { S=original; cache={}; throw e; }
+      if (S.nightOpen && S.nightOpen.day===d) { S.nightUp=d; nightTake(); saveNow(); } // the check-in says they are up
       quiz=null; clearMorning(); go('today');
       toast(morningEdit(a)?'Morning updated':a.gear==='mvd'?'Minimum viable day. The floor is all that counts.':'Morning saved');
       return;
@@ -13721,7 +13727,7 @@
       if (a === 'xfclear') { fsearch = null; render(); return true; }
       if (a === 'xvoice') { voiceStart(); return true; }
       if (a === 'xhear') { hearTyped(id); return true; }
-      if (a === 'xguessmove') { var wk = tookTime(id); if (wk) { var wa = nowAt(llDay()); if (wa.slice(0, 10) === today()) wa = llStart(wa, wk.min); panel = ''; jumpQ = ''; fsearch = null; llShut(); flowReset(); logMany([['workout', { name: wk.name, min: wk.min }]], wa); } return true; }
+      if (a === 'xguessmove') { var wk = tookTime(id); if (wk) { var wa = nowAt(llDay()); if (wa.slice(0, 10) >= today()) wa = llStart(wa, wk.min); panel = ''; jumpQ = ''; fsearch = null; llShut(); flowReset(); logMany([['workout', { name: wk.name, min: wk.min }]], wa); } return true; }
       if (a === 'xguess') { logGuess(id); return true; }
       if (a === 'xhearlog') { logTyped(id); return true; }
       if (a === 'xwind') { var P0 = QZ.profile(S), W0 = P0.wind = P0.wind || {}; W0.on = W0.on === false; save(); render(); toast(W0.on ? 'Wind-down nudge on' : 'Wind-down nudge off'); if (W0.on) askNotify(); return true; }
