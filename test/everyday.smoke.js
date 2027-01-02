@@ -124,6 +124,11 @@ A = open(W, 12); check('a walk the ring logs is never due', !/Walk/.test((A.html
 { const q = 'this morning i had oatmeal and a coffee'; A = open(base(), 11); search(A, q); A.click('xhear', q); const t = () => A.text().replace(/\s+/g, ' ');
   check('the time is said once', (t().match(/8:00 AM/g) || []).length === 1 && !/typical amount/.test(t()), A); A.click('lvmeal', 'breakfast'); A.click('lvsave'); A.flush();
   check('both move', live(A).length === 2 && live(A)[0].at === live(A)[1].at, A); check('no errors', !A.errors.length, A); }
+// "Undo", "delete last oats" and "change my coffee" find what was logged, newest first.
+{ const M = base(); ['07:00', '12:00'].forEach((t, i) => { const e = LS.add(M, 'food', { name: 'Oats', qty: 1, unit: 'bowl', kcal: 300 }, { at: DAY + 'T' + t }); e.mod = 1000 + i; }); LS.add(M, 'caffeine', { name: 'Coffee', mg: 95 }, { at: DAY + 'T07:30' }).mod = 2000;
+  A = open(M); let h = search(A, 'undo'); check('undo is the last one logged', (h.match(/llgone/g) || []).length === 1 && /Delete Coffee/.test(h), A); h = search(A, 'delete last oats'); check('by name, newest first', /Delete Oats.*12:00 PM.*7:00 AM/.test(h) && !/Coffee/.test(h), A);
+  A.click('llgone', h.match(/data-act="llgone" data-id="([^"]+)"/)[1]); A.flush(); check('a tap deletes it', live(A).length === 2 && !live(A).some(e => e.at === DAY + 'T12:00') && !/ll-sheet/.test(A.html()), A); A.undo(); check('with Undo', live(A).length === 3, A);
+  h = search(A, 'change my coffee'); check('change opens it', /data-act="llfix"/.test(h) && /Change Coffee/.test(h), A); A.click('llfix', h.match(/data-act="llfix" data-id="([^"]+)"/)[1]); check('in the small sheet', /id="ll-q"/.test(A.html()), A); check('no errors', !A.errors.length, A); }
 // What is private opens its own page and is never offered as a tag.
 check('private words open their page', /data-act="llkind" data-id="sex"/.test(search(open(base()), 'had sex')) && !/llastag/.test(search(open(base()), 'had sex')));
 // A journal entry is called that once saved, not by its whole text.

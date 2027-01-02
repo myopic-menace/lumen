@@ -3289,7 +3289,7 @@
   function timeline() {
     const d=timelineDate, night=S.days[d], wake=BD.clockMin(night?.bedEnd);
     const list=LR.rows(S,LS.forDay(S,d).filter(e=>LS.TYPES[e.type]&&!isBath(e)&&!SX.isSexual(e)&&!CR.isCare(e)&&e.type!=='cycle'&&e.type!=='glp'))
-      .map(r=>r.group?{name:LR.title(S,r.group),detail:LR.names(r.group),at:r.group[0].at,type:'supplement'}:
+      .map(r=>r.group?{name:LR.title(S,r.group),detail:r.group.map(e=>suppShort(e.name)).join(', '),at:r.group[0].at,type:'supplement'}:
         r.bp?{name:'Blood pressure',detail:BP.text(r.bp),at:r.bp.s.at,type:'metric'}:
         {...entryShown(r.e,false),...(r.e.type==='habit'?{name:r.e.name||'Habit',at:r.e.did||'',detail:r.e.value>1?PA.amount(S,r.e):''}:{at:r.e.at}),type:r.e.type,note:r.note})
       .map(e=>({...e,detail:[e.detail,e.note&&goodText(e.note)].filter(Boolean).join(' · '),icon:({workout:'walk',cardio:'walk',food:'food',habit:'check',todo:'check',water:'drop',dailyTag:'tag'})[e.type]||'clock'}));
@@ -6269,6 +6269,7 @@
      read "170 · g" on the timeline. */
   function entryShown(e, full) {
     var f = fmtEntry(e); if (e.type === 'supplement') f.name = suppShort(e.name);
+    if (e.type === 'caffeine' && e.name) { f.name = cap(e.name); f.detail = num(e.mg) + ' mg caffeine'; }
     if (e.type === 'food') f.detail = [byMeal() && e.meal && cap(e.meal), full ? foodSub(e) :
       Number.isFinite(e.kcal) ? kcalWords(e) : foodAmount(e)].filter(Boolean).join(' · ');
     if (e.type === 'supplement') f.detail = (e.skipped ? 'Skipped' : LS.doseWords(e.dose, e.unit)) + (e.slot ? ' · ' + todOf(e.slot)[1].toLowerCase() + ' dose' : '') + (!e.skipped && e.ings && e.ings.length ? ' · ' + e.ings.length + (e.ings.length === 1 ? ' ingredient' : ' ingredients') : '');
@@ -8321,6 +8322,7 @@
     }
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
     const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
+    const mend = plain ? '' : mendRows(q, d || today()); if (mend) return mend;
     if (said || rows) return said + rows;
     let none = '<p class="muted">No matching events</p>';
     if (!plain && cycleOn() && /\bperiod\b/.test(q)) return llLi('llkind', 'cycle', 'Cycle', '', 'chev', '<em class="ll-ki">' + ic('cycle') + '</em>');
@@ -8346,6 +8348,15 @@
     const st = suppState(today()), sl = suppSlots(x).filter(k => !st[x.id + '|' + k])[0]; return sl ? { x: x, sl: sl } : null;
   }
   function skipRow(r, q) { const o = llDay() === today() && skipOf(q); return o ? llLi('llsuppskip', o.x.id + '|' + o.sl, 'Skip ' + suppShort(o.x.name), 'Today', 'ban', '<em class="ll-ki">' + ic('pill') + '</em>') : ''; }
+  // "Undo", "delete last huel", "change my coffee": what was logged that day by that name, newest first. Delete has Undo, as everywhere.
+  function mendRows(q, d) {
+    const m = /^(undo|delete|remove|erase|take back|cancel|change|edit|fix|correct)\b ?(.*)$/.exec(q.replace(/[.!]+$/, '')); if (!m) return '';
+    const fix = /^(?:change|edit|fix|correct)$/.test(m[1]), w = m[2].replace(/\b(?:that|it|this|the|my|last|latest|one|ones|entry|entries|thing|what|i|just|logged|time|of|for|todays|from|today)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!m[2] && (fix || m[1] === 'cancel')) return '';
+    const l = llEntries(d).filter(e => !SX.isSexual(e) && (!w || [entryShown(e).name, e.name || '', e.type === 'caffeine' ? 'coffee caffeine' : e.type === 'food' ? 'food' : ''].join(' ').toLowerCase().includes(w) || (LumenBP.side(e) ? 'bp blood pressure'.includes(w) : false)))
+      .filter((e, i, a) => !LumenBP.side(e) || !a.slice(0, i).some(o => LumenBP.side(o) && o.at === e.at)).sort((a, b) => (b.mod || 0) - (a.mod || 0) || (a.at < b.at ? 1 : -1)).slice(0, w ? 3 : 1);
+    return l.map(e => { const n = LumenBP.side(e) ? 'Blood pressure' : entryShown(e).name; return llLi(fix ? 'llfix' : 'llgone', e.id, (fix ? 'Change ' : 'Delete ') + n, clock(e.at.slice(11)), fix ? 'pen' : 'trash'); }).join('') || (/^(?:undo|delete|remove|erase|take back|edit)$/.test(m[1]) ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '');
+  }
   // "Earplugs every night" sets it to repeat. "No earplugs tonight" skips a tag that does.
   function repeatRow(q) {
     const row = (act, n, sub, say) => '<div class="kicker">Recurring tag</div><div class="line typedrow"><span class="k"><b>' + esc(n) + '</b><i>' + sub + '</i></span><button class="btn sm" data-act="' + act + '" data-id="' + esc(n) + '">' + say + '</button></div>';
@@ -9007,6 +9018,7 @@
     llx: function (id) { var x0 = ll.sheet.x; ll.sheet.x = +id; llFixSave(null, 'x', x0); },
     llbris: function (id) { ll.sheet.bris = +id; llFixSave(null, 'bris'); },
     lldel: function (id) { deleteWithUndo(id); var s = ll.sheet; if (s && s.k === 'fix') { s.arg = s.arg.split(' ').filter(function (x) { return x !== id; }).join(' '); if (!s.arg) ll.sheet = s.prev; render(); } },
+    llgone: function (id) { llFromSearch(); llShut(); deleteWithUndo(id); },
     llagain: function (id) { llFromSearch(); llShut(); logAgain(id); }
   };
   /* Every answer in the check-in sheet is saved as it is given: the first makes the entry, the rest change it, and clearing
