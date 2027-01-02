@@ -355,6 +355,18 @@
     var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
     var HOUR = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
     s = s.replace(/\b(?:ran|run|running|jog(?:ged)?|walk(?:ed|ing)?|did|went) on (?:the |a |my )?(treadmill|elliptical|stair ?master|rower|bike|peloton)\b/gi, '$1');
+    // "Just finished a 45 minute workout", "scale said 180.6", "headache started at 2": what it was, without the telling.
+    s = s.replace(/^(?:i )?(?:just )?(?:finished|completed|did|got back from|back from|done with) (?:an? |my )?(?=\d+(?:\.\d+)? ?-?(?:min|hour|hr|mi\b|miles?\b|k\b))/i, '')
+      .replace(/^(?:i )?(?:just )?(?:weighed (?:myself|in)(?: and| at)?(?: it was| i was| it said)?|(?:the |my )?scale (?:said|says|read|reads|showed|shows|was(?: at)?)),? (?=\d)/i, 'weight ')
+      .replace(/^((?:(?:my|a|the|bad|slight) )*(?:headache|migraine|nausea|cramps|cough(?:ing)?|fever|heartburn|sore throat|[a-z]+ (?:pain|ache))) (?:started|began|came on|hit|kicked in) (?=at|around|about|this|after|last|yesterday|when|since)/i, '$1 ')
+      .replace(/\b(\d+(?:\.\d+)?) (miles?|km|k)\b([^,;]*?),? (?:and|then) (\d+(?:\.\d+)?) (?:miles?|km|k) back\b/i, function (x, a, u, mid, b) { return Math.round((+a + +b) * 100) / 100 + ' ' + u; })
+      .replace(/^((?:i )?(?:had |ate |drank )?)(?:an?|one) (?!hour|mile|minute|half|pound|cup)([a-z]+) and a half\b/i, '$11.5 $2')
+      .replace(/^(?:i )?did (?:my )?(?:chest|back|legs?|arms?|shoulders?|abs|core|upper body|lower body|push|pull)(?: day)?(?: and (?:chest|back|legs?|arms?|shoulders?|abs|core))?(?: today)?[,:]? (?=[a-z -]+ \d)/i, '')
+      .replace(/\b(no|without) ([a-z]+) and (?=(?:fries|chips|an? |some |one |coke|soda|coffee|tea|water|salad|soup|onion rings)\b)/gi, '$1 $2, ')
+      .replace(/\b(?:zero|0|no|free of)[- ]alcohol (beer|wine)\b/gi, 'non alcoholic $1').replace(/\balcohol[- ]free (beer|wine)\b/gi, 'non alcoholic $1')
+      .replace(/^(?:i am |im |i[’']m |feeling |so |really |very )+stressed out\b/i, 'stressed').replace(/^(?:my )?sleep was (?=[a-z]+$)/i, 'slept ')
+      .replace(/^((?:i )?took (?:all )?(?:my )?(?:vitamins|supplements|meds|pills)),? (?:but )?(?:i )?(?:forgot|skipped|missed) (?:the |my )?(?=[a-z])/i, '$1 except ')
+      .replace(/^(?:i )?(?:just )?(?:had |did |drank )?my (morning|afternoon|evening) (coffee|tea|huel|shake|smoothie|walk|run|water)$/i, '$2 this $1');
     // Dictated in one breath: "a huel at 7 a coffee at 8 and a salad", "protein bar around 3 and another at 5", "two eggs toast and a coffee".
     s = s.replace(/([a-z]{3,}) (?:around|about) ((?:1[0-2]|[1-9])(?::[0-5]\d)?)(?= ?(?:and|then|,)|(?<=:\d\d)$)/gi, function (x, a, h) { return /^(?:ran|run|walk(?:ed)?|biked?|swam|swim|drank|had|ate|for|was|slept|mile|miles|time|did|took|weigh\w*|energy|stress|mood|pain)$/i.test(a) ? x : a + ' at ' + h; })
       .replace(/( at (?:1[0-2]|[1-9])(?::[0-5]\d)?(?: ?[ap]m)?) (?=(?:a|an|another|one|two|some) [a-z]{3,})/gi, '$1, ')

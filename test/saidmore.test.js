@@ -44,4 +44,9 @@ const hear = s => { const r = V.parse(s, shelf(), now2); return r.items.map(i =>
 ].forEach(x => assert.strictEqual(hear(x[0]).map(i => i.slice(1).join('|')).join(';'), x[1], x[0]));
 assert.ok(!/Salmon/.test(JSON.stringify(hear('chicken rice broccoli')))); assert.ok(/Salmon/.test(JSON.stringify(hear('salmon and broccoli'))));
 ['shot of vodka', 'movie theater popcorn', 'crab legs', 'donut holes'].forEach(x => assert.strictEqual(hear(x)[0][0], 'food', x));
+// Told rather than listed: what it was, without the telling, and nothing lost on the way.
+[['just finished a 45 minute workout', 'Workout|45 min|'], ['scale said 180.6', 'Weight|180.6 lb|'], ['i weighed myself and it was 180.6', 'Weight|180.6 lb|'], ['headache started at 2', 'Headache|symptom|12-09T14:00'], ['a huel and a half', 'Huel Black|1.5 bottles · 600 kcal|'], ['i am stressed out', 'Check-in|stress 4 of 5|'],
+  ['did chest today bench 185 for 5 5 5 and dips 3 sets of 10', 'Bench press|5, 5, 5 reps at 185 lb|;Dip|3 × 10|'], ['blood pressure was 124 over 79 with a pulse of 61', 'Blood pressure|124 over 79|;Pulse at rest (manual)|61 bpm|'], ['walked 2 miles to work and 2 miles back', 'Cardio|Walk, 4 mi|'], ['an hour and a half of yoga', 'Yoga|90 min|']
+].forEach(x => assert.strictEqual(hear(x[0]).map(i => i.slice(1).join('|')).join(';'), x[1], x[0]));
+assert.strictEqual(hear('chicken sandwich no mayo and fries').length, 2); assert.strictEqual(hear('zero alcohol beer')[0][0], 'food');
 console.log('saidmore: ok');
