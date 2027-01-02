@@ -406,7 +406,7 @@
         'Readiness compares tonight\'s heart readings with your own normal. It needs 7 earlier nights of them and has ' + have + ' so far.';
       return { score: null, parts: parts, notes: notes.concat(said), why: why, have: have, need: 7 };
     }
-    if (nightS === null || hrS === null) notes.push('Partial estimate · one heart signal has a baseline.');
+    if (nightS === null || hrS === null) notes.push('Partial estimate from one heart reading.');
     if (info.bridged) notes.push('Your normal includes nights from the ring maker\'s app until Lumen has a week of its own readings.');
     if (info.half) notes.push('Compared with the same half of your earlier cycles.');
     var value = checked(whole100(combine(parts), parts, ['Heart rate asleep', 'HRV last night', 'HRV over 7 days'].concat(old ? [] : ['Body temperature', 'Breathing rate'])));

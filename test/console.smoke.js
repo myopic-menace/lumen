@@ -1058,8 +1058,8 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   // Patterns: the comparison list reads like the rest of the app.
   var P3 = app(ps, { clock: { now: NOON } }); P3.tab('trends'); P3.click('vmoves');
   var pt = P3.text();
-  check('0.82: the comparison list shows times as hours and minutes and rounds the rest', /Sleep · ([+−]\d+ min|no difference) \d+h \d\dm against \d+h \d\dm · \d+ pairs of similar days/.test(pt) && /Sleep midpoint · (\d+ min (earlier|later)|no difference) \d+:\d\d [AP]M against \d+:\d\d [AP]M/.test(pt) && /HRV · ([+−]\d+(\.\d)? ms|no difference) \d+(\.\d)? against \d+(\.\d)? ms/.test(pt), P3);
-  check('0.82: no raw averages or lower-case names are left in it', !/\d\.\d\d+ against|against \d+\.\d\d+ ·|min after 18:00| · -\d/.test(pt.replace(/Temperature deviation[^·]*·[^·]*·/g, '')) && !/ (latency|awake|deep|light) · /.test(pt) && /Deep sleep · /.test(pt) && clean(P3), P3);
+  check('0.82: the comparison list shows times as hours and minutes and rounds the rest', /Time asleep · ([+−]\d+ min|no difference) \d+h \d\dm against \d+h \d\dm · \d+ pairs of similar days/.test(pt) && /Sleep midpoint · (\d+ min (earlier|later)|no difference) \d+:\d\d [AP]M against \d+:\d\d [AP]M/.test(pt) && /HRV · ([+−]\d+(\.\d)? ms|no difference) \d+(\.\d)? against \d+(\.\d)? ms/.test(pt), P3);
+  check('0.82: no raw averages or lower-case names are left in it', !/\d\.\d\d+ against|against \d+\.\d\d+ ·|min after 18:00| · -\d/.test(pt.replace(/Temperature[^·]*·[^·]*·/g, '')) && !/ (latency|awake|deep|light) · /.test(pt) && /Deep sleep · /.test(pt) && clean(P3), P3);
 
   // A ring paired directly sends no steps. With no step count from anywhere in two weeks, the step rows are left out.
   var ns = usual(); Object.keys(ns.days).forEach(function (d) { delete ns.days[d].steps; delete ns.days[d].stepsSource; }); ns.days[DAY].activeCal = 260; ns.days[DAY].activeCalSource = 'ring';

@@ -48,7 +48,7 @@
     if (ci && ci.issue) { delete out.options.progress; out.action = 'ease'; why.push('You noted ' + ci.issue + ' today. Lumen never suggests more through ' + ci.issue + '.'); }
     else if (sore.length) { out.action = 'ease'; out.sore = sore; why.push('You said your ' + sore.join(' and ') + (sore.length === 1 && sore[0] === 'back' ? ' is' : ' are') + ' sore today, and this works ' + (sore.length === 1 && sore[0] === 'back' ? 'it' : 'them') + '.'); }
     else if (daysBetween(last.day, day) > 14) { out.action = 'ease'; why.push('It has been ' + daysBetween(last.day, day) + ' days since the last ' + label(last) + '.'); }
-    else if (list.length < 2) { out.action = 'hold'; why.push('Only one recent session to compare. Repeat it to set a baseline.'); }
+    else if (list.length < 2) { out.action = 'hold'; why.push('Only one recent session to compare. Repeat it once more.'); }
     else if (prev.day === last.day || (strength && (prev.sets.length !== last.sets.length ||
       last.sets.some((x,i) => x.kg !== prev.sets[i].kg || x.side !== prev.sets[i].side)))) {
       out.action = 'hold'; why.push('Compare separate days with the same set structure and load before progressing.');

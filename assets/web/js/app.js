@@ -2998,10 +2998,10 @@
     return new Date(+p[0], +p[1] - 1, +p[2], +w[0] || 6, +w[1] || 0).getTime();
   }
   function readyWhy(rd) {
-    if (rd.why === 'baseline') return 'Baseline ' + Math.min(rd.have, 6) + ' of 7 nights';
+    if (rd.why === 'baseline') return Math.min(rd.have, 6) + ' of 7 nights so far';
     if (rd.why === 'heart') return 'No heart readings';
     if (rd.why === 'sleep') return 'Not enough from the ring';
-    return 'Building your baseline';
+    return 'Learning your normal';
   }
   /* The Readiness number (0.96): Jost Light digits (0.102, Duskfall 2.1: white, no gradient), set by their ink, in
      thousandths of an em. They are outlines rather than text so the phone's text size, or a font still loading, cannot
@@ -5238,7 +5238,7 @@
   function exploreBar(k) {
     var on = pins().indexOf(k) >= 0;
     return '<div class="ex-name"><h2>' + esc(TM[k].name) + '</h2>' +
-      '<button class="iconbtn star' + (on ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Unpin metric' : 'Pin metric') + '">' + ic('star') + '</button></div>';
+      '<button class="iconbtn star' + (on ? ' on' : '') + '" data-act="vstar" data-id="' + esc(k) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Unpin' : 'Pin') + '">' + ic('star') + '</button></div>';
   }
   // What the chart's colors mean and how many days are on it wait behind the small i, except while two measures share it.
   function chartWhy(L, k) {
@@ -5635,7 +5635,9 @@
   /* 0.82: the comparison list shows its numbers the way the rest of the app does: time as 8h 29m, the sleep
      midpoint as a clock time, whole steps, weight in the shown unit, one decimal elsewhere. Only the wording
      changes; the comparison is the same. */
-  var PATNAME = { latency: 'Time to fall asleep', awake: 'Awake time', deep: 'Deep sleep', light: 'Light sleep', REM: 'REM sleep' };
+  var PATNAME = { latency: 'Time to fall asleep', awake: 'Awake time', deep: 'Deep sleep', light: 'Light sleep', REM: 'REM sleep',
+    // The same names as everywhere else in Lumen.
+    Sleep: 'Time asleep', Efficiency: 'Sleep efficiency', 'Overnight heart rate': 'Night average heart rate', 'Active energy': 'Active calories', 'Temperature deviation': 'Temperature', Breathing: 'Breathing rate', Oxygen: 'Blood oxygen' };
   function patName(m) { return PATNAME[m] || cap(m); }
   function patUnit(u) { return u === '/5' ? ' of 5' : u === '/min' ? ' a minute' : u === '%' ? '%' : u ? ' ' + u : ''; }
   function patRound(v, unit) {
