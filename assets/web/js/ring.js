@@ -75,7 +75,11 @@
     0x50: function (b) {                                                                         // activity: state + MET bins
       if (b.length < 2) return null;
       return { met: b.slice(1).map(function (x) { return x < 0x80 ? x * 0.1 : 12.8 + (x - 128) * 0.2; }) };
-    }
+    },
+    /* Walking rhythm, every 30 seconds of movement: three stretches of 10 seconds, 8 bytes each, running on from 0x7e into
+       0x7f. Of each: how much the hand moved, its main rhythm a minute, and how clear that rhythm is. */
+    0x7e: function (b) { return b.length === 14 ? { walk: [[b[0], b[1], b[2]], [b[8], b[9], b[10]]] } : null; },
+    0x7f: function (b) { return b.length === 14 ? { walk: [[b[2], b[3], b[4]]] } : null; }
   };
   function temps(b) {
     if (!b.length || b.length % 2) return null;
@@ -161,8 +165,10 @@
     use.sort(function (a, b) { return a.ds - b.ds; });
     return function (ds) {
       if (!use.length) return null;
-      var best = nearest(use, ds), prev = null, next = null;
-      for (var i = 0; i < use.length; i++) { if (use[i].ds <= ds) prev = use[i]; else { next = use[i]; break; } }
+      // A look-up by halves: every beat of two weeks asks for its time here, and there are hundreds of anchors.
+      var lo = 0, hi = use.length; while (lo < hi) { var mid = (lo + hi) >> 1; if (use[mid].ds <= ds) lo = mid + 1; else hi = mid; }
+      var prev = lo ? use[lo - 1] : null, next = lo < use.length ? use[lo] : null, best = next;
+      if (prev && (!next || ds - prev.ds <= next.ds - ds)) { best = prev; for (var i = lo - 2; i >= 0 && use[i].ds === prev.ds; i--) best = use[i]; }
       if (prev && next && boots && boots.length) {
         var ran = (next.ds - prev.ds) / 10, wall = next.unix - prev.unix;
         if (wall - ran > Math.max(1800, ran * 0.02)) {
@@ -367,6 +373,13 @@
       } else { r.total = Math.round(n.parts ? n.parts.reduce(function (s, p) { return s + p.e - p.s; }, 0) : r.timeInBed); r.sleepEstimated = true; }
     }
 
+    /* Lumen's own estimate of the stages and of lying awake (stages.js). It is kept apart from the measured fields, so time
+       asleep, the scores, patterns and Health Connect don't read it. */
+    if (r.stagesMissing && !n.cut) {
+      var ST = root.LumenStages || (typeof require === 'function' ? require('./stages.js') : null), se = ST && ST.read(ev, n);
+      if (se) r.stageEst = se;
+    }
+
     // Less than the night: known to be at least this long, so it is an estimate and has no score.
     if (n.cut) { r.nightCut = true; r.sleepEstimated = true; }
     r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null);
@@ -456,7 +469,16 @@
       var d = pw[best - 1] - 2 * pw[best] + pw[best + 1];
       return 60 * (F[best] + (d ? 0.5 * (pw[best - 1] - pw[best + 1]) / d : 0) * BR.STEP);
     }
-    function calm(w, v, far) { return w.filter(function (b, j) { var m = median(w.slice(Math.max(0, j - 4), j + 5).map(function (x) { return x[v]; })); return far(b[v], m); }); }
+    // Each value against the middle of the nine around it, sorted in place: this runs for every beat of the night.
+    function calm(w, v, far) {
+      var near = [], keep = [];
+      for (var c = 0; c < w.length; c++) {
+        var m = 0;
+        for (var g = Math.max(0, c - 4), z = Math.min(w.length, c + 5); g < z; g++) { var x = w[g][v], p = m++; while (p > 0 && near[p - 1] > x) { near[p] = near[p - 1]; p--; } near[p] = x; }
+        if (far(w[c][v], near[m >> 1])) keep.push(w[c]);
+      }
+      return keep;
+    }
     for (var t0 = beats[0][0]; t0 + BR.WIN <= beats[beats.length - 1][0]; t0 += BR.WIN / 2) {
       while (lo < beats.length && beats[lo][0] < t0 - 5) lo++;
       var w = []; for (i = lo; i < beats.length && beats[i][0] < t0 + BR.WIN + 5; i++) w.push(beats[i]);
@@ -600,10 +622,11 @@
     function scan() {
       var v = run.map(function (x, i) { return median(run.slice(Math.max(0, i - 2), i + 3)); });  // one odd second is noise
       looked += Math.max(0, v.length - 120);
+      var sum = [0]; for (var c = 0; c < v.length; c++) sum.push(sum[c] + v[c]);  // running sums, so the 2 minutes before cost one subtraction
       function found(sign) {
         var out = [];
         for (var i = 120; i < v.length; i++) {
-          var base = mean(v.slice(i - 120, i - 10));
+          var base = (sum[i - 10] - sum[i - 120]) / 110;
           if ((base - v[i]) * sign < 3) continue;
           var k = i; while (k < v.length && (base - v[k]) * sign >= 2) k++;
           if (k - i >= 10) { out.push([i, k]); i = k; }
@@ -742,10 +765,37 @@
     return out;
   }
 
+  /* Steps from the ring, an estimate: 10 seconds with a clear walking rhythm (70 to 135 a minute, to 200 when it is very
+     clear: a run) count as that rhythm for 10 seconds. Found from the readings themselves, since nobody has published what these bytes mean. The one number that
+     was fitted is how clear the rhythm must be; against days with the phone carried it comes within about a tenth, a
+     fifth at worst. A hand on a pram, a rail or in a pocket has no rhythm, so those steps are missed.
+     The activity event (0x50) carries an older count in its first byte. It adds up to about 40% more than the phone even on
+     days the phone was carried, because it also counts a busy hand, and it stops at 255 in two minutes. It is not used. */
+  var WALK = { move: 150, lo: 70, hi: 135, clear: 105, run: 200, sure: 150 };
+  function paces(ev, toUnix, first) {
+    var out = {};
+    ev.forEach(function (e) {
+      if (!e.walk) return;
+      var u = toUnix(e.ts); if (u === null || u < first) return;
+      var d = localDay(u); out[d] = out[d] || 0;
+      e.walk.forEach(function (w) { if (w[0] >= WALK.move && w[1] >= WALK.lo && (w[1] <= WALK.hi && w[2] >= WALK.clear || w[1] <= WALK.run && w[2] >= WALK.sure)) out[d] += w[1] / 6; });
+    });
+    return out;
+  }
+
+  // Steps by the ring for every whole day in the file, and nothing else: to fill in days saved before Lumen kept them.
+  function pastPaces(text) {
+    var P = parse(String(text || '').split('\n').filter(function (l) { return /^(A|W|E (7e|7f|50|41|42|85)) /i.test(l); }).join('\n')), out = {};
+    if (!P.anchors.length) return out;
+    var toUnix = clock(P.anchors, P.boots), first = P.windowDs ? toUnix(P.windowDs) : 0, part = first ? localDay(first) : null, pace = paces(P.events, toUnix, first), act = activity(P.events, toUnix, 75, first);
+    Object.keys(pace).forEach(function (d) { if (d !== part && act[d] && act[d].secs >= 4 * 3600) out[d] = Math.round(pace[d] / 10) * 10; });
+    return out;
+  }
+
   /* 0.68: what the ring sent, for the ring log Everett can share: per local hour over the last two days, how many
      readings of each kind, plus every sleep window and each night's heart block count with its median heart rate and
      HRV. Counts and windows only, no beat-by-beat contents. */
-  var NAMES = { 0x5d: 'heart', 0x76: 'window', 0x6a: 'sleep', 0x75: 'sleepTemp', 0x46: 'temp', 0x50: 'activity', 0x60: 'beats', 0x80: 'beats5', 0x6f: 'spo2', 0x8b: 'spo2r', 0x4b: 'stages', 0x4e: 'stages', 0x5a: 'stages', 0x42: 'clock', 0x85: 'clock' };
+  var NAMES = { 0x5d: 'heart', 0x76: 'window', 0x6a: 'sleep', 0x75: 'sleepTemp', 0x46: 'temp', 0x50: 'activity', 0x7e: 'walking', 0x60: 'beats', 0x80: 'beats5', 0x6f: 'spo2', 0x8b: 'spo2r', 0x4b: 'stages', 0x4e: 'stages', 0x5a: 'stages', 0x42: 'clock', 0x85: 'clock' };
   function summary(text, hours) {
     var P = parse(text), toUnix = clock(P.anchors, P.boots), out = [];
     out.push('Ring readings summary · ' + P.events.length + ' readings · ' + P.anchors.length + ' clock anchors');
@@ -839,6 +889,8 @@
       a.activeCalSource='ring';
       a.activityWeightKg = weightKg || 75;
     });
+    var pace = paces(P.events, toUnix, first);
+    Object.keys(pace).forEach(function (d) { if (d !== part && act[d] && act[d].secs >= 4 * 3600) res[d].stepsRing = Math.round(pace[d] / 10) * 10; });
     // The newest night and the newest moment of sleep, for openNight.
     var marks = sleepPoints(P.events), slept = marks.length ? toUnix(marks[marks.length - 1]) : null, late = Object.keys(ns).sort().pop(), moved = 0;
     if (late) P.events.forEach(function (e) { if (e.met) e.met.forEach(function (m, k) { if (m >= 1.5 && e.ts - (e.met.length - k) * 600 > marks[marks.length - 1]) moved++; }); });
@@ -846,7 +898,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
@@ -906,7 +958,7 @@
         NIGHT_KEYS.forEach(function (k) { delete r[k]; });
       }
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','wakes'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes'].forEach(k => delete rec[k]);
       }
       if (r.spo2 !== undefined) { delete rec.spo2Est; if (rec.bdiSource === 'ring') ['bdi', 'bdiSource', 'bdiHow'].forEach(function (k) { delete rec[k]; }); }
       if (r.resp !== undefined) delete rec.respHow;
@@ -942,17 +994,28 @@
     return now;
   }
 
+  /* Stage estimates for nights saved before Lumen could make them. Only the estimate is added, to the same night (both ends
+     within half an hour), and nothing else of the day changes. */
+  function addStages(days, built) {
+    var n = 0, near = function (a, b) { return Math.abs(Date.parse(a) - Date.parse(b)) <= 18e5; };
+    Object.keys(built).forEach(function (d) {
+      var b = built[d], r = days[d];
+      if (r && b.stageEst && r.stagesMissing && r.sleepSource === 'ring' && near(r.bedStart, b.bedStart) && near(r.bedEnd, b.bedEnd)) { r.stageEst = b.stageEst; n++; }
+    });
+    return n;
+  }
+
   // Before `day`, keep the night and naps of each built day and drop what belongs to the daytime.
   function nightsOnly(days, day) {
     Object.keys(days).forEach(function (d) {
       if (d >= day) return;
-      ['activeCal', 'activeCalRing', 'activeCalSource', 'burn5', 'activityHours', 'activityWeightKg', 'hrDay', 'moves'].forEach(function (k) { delete days[d][k]; });
+      ['activeCal', 'activeCalRing', 'activeCalSource', 'burn5', 'activityHours', 'activityWeightKg', 'hrDay', 'moves', 'stepsRing'].forEach(function (k) { delete days[d][k]; });
       if (!Object.keys(days[d]).length) delete days[d];
     });
     return days;
   }
 
-  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, addStages: addStages, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, pastPaces: pastPaces, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);
