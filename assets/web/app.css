@@ -3069,7 +3069,7 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .hl-none { text-align: center; } .view .hl-none { padding-top: 32px !important; } .hl-none > .ic { display: block; width: 40px; height: 40px; margin: 0 auto 14px; color: var(--sk-muted-frost); } .hl-none p { margin: 0 0 20px; font-size: 17px; } .hl-none .btn { margin: 0; }
 .sheet .ql .qr { min-height: 52px; }
 .hl-ways.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.rq { position: relative; } .rq > .qr, .rq > .qf > summary { padding-right: 56px; } .rq > .rck { position: absolute; right: 0; top: 8px; }
+.rq { position: relative; } .rq:has(> .rck) > .qr, .rq > .qf > summary { padding-right: 56px; } .rq > .rck { position: absolute; right: 0; top: 8px; }
 .rck { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--sk-glass); box-shadow: var(--sk-line-in); color: var(--sk-text); } .rck::after { content: ''; position: absolute; inset: -8px -10px; } .rck .ic { width: 19px; height: 19px; }
 .rck.off { background: none; box-shadow: inset 0 0 0 1.5px rgba(var(--sk-fg), .5); } .rck.on { background: var(--sk-aurora-diag); box-shadow: none; color: var(--sk-ink); } .rck.on .ic { stroke-width: 2.6; }
 .ql .fd-row { gap: 12px; min-height: 56px; } .ql .fd-row.due { min-height: 56px; } .ql .fd-nm { flex-direction: row; align-items: center; gap: 12px; min-height: 56px; } .ql .fd-nm b { flex: 1 1 auto; font: 500 16.5px/1.3 var(--sk-body); } .ql .fd-nm i { flex: 0 1 auto; max-width: 62%; font: 400 15px/1.3 var(--sk-body); font-style: normal; color: var(--sk-muted-frost); text-align: right; }
@@ -3103,7 +3103,7 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .btn { padding-top: 8px; padding-bottom: 8px; }
 .view .sk-tile .kicker { letter-spacing: calc(var(--sk-ls) * max(0, 1 - (var(--tz, 1) - 1) * 1.7)) !important; }
 .view :is(.trend-head, .dh-day) h1, .view .sub.ck { letter-spacing: calc(var(--sk-ls) * max(.2, 1 - (var(--tz, 1) - 1) * 1.3)) !important; }
-@media (max-width: 350px) { .sethdr:has(.hl-i) h1 { font-size: 15px !important; letter-spacing: .01em !important; } .view .dh-day h1 { font-size: 16px !important; letter-spacing: .06em !important; } }
+.sethdr:has(.hl-i) h1 { font-size: min(19px, 4.9vw, calc(24px / var(--tz, 1))) !important; } @media (max-width: 350px) { .sethdr:has(.hl-i) h1 { font-size: 15px !important; letter-spacing: .01em !important; } .view .dh-day h1 { font-size: 16px !important; letter-spacing: .06em !important; } }
 @media (min-width: 351px) { .view :is(.trend-head, .dh-day) h1 { font-size: calc(min(22px, 5.6vw) * min(1, 1.1 / var(--tz, 1))) !important; } .view .ll-top h1 { font-size: calc(min(22px, 5.6vw) * min(1, 1.2 / var(--tz, 1))) !important; } }
 .view :is(.ll-top h1, .fhdr h2:not(.ttlin)) { letter-spacing: calc(var(--sk-ls) * max(.1, 1 - (var(--tz, 1) - 1) * 2)) !important; }
 /* A sheet page's name keeps its longest word whole; what is beside it goes under it when both do not fit. */

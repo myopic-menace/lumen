@@ -1001,6 +1001,14 @@ public class MainActivity extends Activity {
             case "takeActions": o.put("items", Phone.takeActions(this)); return o.toString();
             case "ackActions": Phone.ackActions(this, a.getJSONArray("ids")); return "{\"ok\":true}";
             case "notifyStatus": o.put("granted", checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED); return o.toString();
+            // Android asks only twice. After that its own page for Lumen's notifications is the one way to turn them on.
+            case "openNotify": {
+                ui.post(new Runnable() { @Override public void run() {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())); }
+                    catch (Exception e) { App.logError(MainActivity.this, "notification settings: " + e); }
+                } });
+                return "{\"ok\":true}";
+            }
             case "notifyAsk": {
                 ui.post(new Runnable() { @Override public void run() {
                     if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)

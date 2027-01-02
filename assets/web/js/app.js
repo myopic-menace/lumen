@@ -901,8 +901,9 @@
       '<div class="glass card empty"><svg viewBox="0 0 96 96">' + DEFS + '<circle cx="48" cy="48" r="36" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="8"/>' +
       '<circle cx="48" cy="48" r="36" fill="none" stroke="url(#gGood)" stroke-width="8" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="80" transform="rotate(-90 48 48)"/></svg>' +
       emptyRing() +
-      '<button class="btn ghost" data-act="sample">Try it with sample data</button>' +
-      '<button class="btn ghost" data-act="howto">How to get the export</button></div>';
+      '<button class="btn ghost" data-act="restore">Restore a backup</button>' +
+      quietFold('empty:more', 'Other ways to start', '', (hasNative() ? '<button class="btn ghost" data-act="import">Import ring export</button>' : '') +
+      '<button class="btn ghost" data-act="howto">How to get the export</button><button class="btn ghost" data-act="sample">Try it with sample data</button>') + '</div>';
   }
 
   /* 0.94: the first screen offers the ring itself, not only an export of its data. Pairing takes the ring away from its
@@ -910,13 +911,13 @@
   function emptyRing() {
     var imp = function (cls) { return '<button class="btn' + cls + '" data-act="import">Import ring export</button>'; }, r = ringInfo;
     if (!hasNative()) return '<h2>Bring in your ring data</h2><p class="muted">Lumen works out your sleep, readiness and movement scores on this phone from the ring maker\'s data export. Nothing leaves the phone.</p>' + imp('');
-    if (r && r.paired) return '<h2>Your ring is paired</h2><p class="muted">' + (ringBusy ? 'Reading it now.' : 'Scores show here once Lumen has read a night from it. Wear it to bed, then sync in the morning.') + '</p>' + ringWhyText() + ringMainBtn('') + imp(' ghost');
+    if (r && r.paired) return '<h2>Your ring is paired</h2><p class="muted">' + (ringBusy ? 'Reading it now.' : 'Scores show here once Lumen has read a night from it. Wear it to bed, then sync in the morning.') + '</p>' + ringWhyText() + ringMainBtn('');
     var going = r && r.pendingPair || S.ringSetup && rsetup().step > 0;
     if (going) return '<h2>Finish connecting your ring</h2><p class="muted">' + (r && r.pendingPair ? 'Setup is waiting at step 4, pairing.' : 'Setup is at step ' + Math.min(rsetup().step, 4) + ' of 5.') + ' It picks up where you left off.</p>' +
-      '<button class="btn" data-act="ringcard">' + ic('ringi') + (r && r.pendingPair ? 'Resume ring setup' : 'Continue ring setup') + '</button>' + imp(' ghost');
+      '<button class="btn" data-act="ringcard">' + ic('ringi') + (r && r.pendingPair ? 'Resume ring setup' : 'Continue ring setup') + '</button>';
     return '<h2>Connect your ring</h2><p class="muted">Lumen can read the ring itself and work out your sleep, readiness and movement scores on this phone.</p>' +
       '<button class="btn" data-act="ringcard">' + ic('ringi') + 'Pair your ring' + '</button>' +
-      '<p class="small muted emptynote">Pairing needs a factory reset and takes the ring out of its maker\'s app. To keep that app, import its export instead.</p>' + imp(' ghost');
+      '<p class="small muted emptynote">Pairing needs a factory reset and takes the ring out of its maker\'s app. To keep that app, import its export instead, under Other ways to start.</p>';
   }
   /* 0.94: every sheet over a page is built here, so they all share one header, one Close at the top right and the same
      ways out: Close, a tap outside, a drag down on the handle or header, Escape and Back. */
@@ -3364,6 +3365,7 @@
     add('Go to','By month','Against the month before','cal','aqua','monthly month look back',()=>{ range='month'; monSel=null; go('trends'); });
     AREAS.filter(A=>A[0]!=='gut' && A[0]!=='sexual').forEach(A=>areaKeys(A).forEach(k=>{ if (TM[k]) add('Go to',TM[k].name,(subjFor(k) ? subjFor(k).quiet ? subjFor(k).s : subjFor(k).n : A[1])+' chart',A[2],A[3],(TM[k].say||'')+(k==='spo2' ? ' spo2' : ''),trend('vopen',A[0]+':'+k)); }));
     // What sits inside a settings page opens with its fold open.
+    if (QZ.setupDone(S)) add('Settings','Sleep times','Usual wake-up and bedtime','moon','peri','usual wake up time bedtime bed hours schedule',()=>{ toSettings('you'); foldKept['goal:sleep']=1; render(); });
     add('Settings','About you','Age, sex, smoking, altitude','grid','peri','age birthday birth date born sex male female gender smoke smoking smoker tobacco altitude elevation maximum max heart rate zones profile',()=>{ toSettings('you'); goalMore=true; render(); const el=document.querySelector('[data-fold="goal:rare"]'); if (el && el.scrollIntoView) el.scrollIntoView({block:'start'}); });
     add('Settings','Edit pins','What is one tap away behind the plus','grid','peri','pin pins pinned favorites shortcuts reorder',()=>{ go('log'); LLA.llpage('lpins|'); });
     if (PA.left(S)) add('Settings','Old to-dos and habits','Copy or share them','grid','peri','habit habits todo to do to-do tasks',()=>toSettings('export'));
@@ -5349,6 +5351,11 @@
       '<button class="btn plan-save" data-act="plan-save">Save goals</button>';
   }
   // The weight ring calories are worked out with, and where it came from.
+  // The usual wake and bed times from setup: the check-ins and the bedtime advice go by them.
+  function sleepTimesFold() {
+    const P=QZ.profile(S), m=v=>v ? clockMin(+v.slice(0,2)*60 + +v.slice(3)) : '–';
+    return quietFold('goal:sleep','Sleep times',esc(m(P.wake)+' and '+m(P.bed)),'<div class="pairrow">'+fld('Wake-up','<input id="st-wake" type="time" value="'+esc(P.wake || '')+'">')+fld('Bedtime','<input id="st-bed" type="time" value="'+esc(P.bed || '')+'">')+'</div><button class="btn ghost slim" data-act="xsleeptimes">Save times</button>');
+  }
   function weightFold() {
     const cw=calWeight();
     return quietFold('goal:kg','Weight for ring calories',esc(wShown(cw.kg)),'<p>'+esc(
@@ -5857,7 +5864,7 @@
     if (r && r.paired) return '<div class="glass card rtop"><button class="rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring</b><i>' +
       esc(ringBusy ? ringMsg || 'Syncing' : r.pendingTransfer ? 'Readings received · save pending' : ringError ? ringWhy().title : r.lastSync ? 'Synced ' + ago(r.lastSync) : 'Not synced yet') + '</i></span>' + tag('Paired', 'ok') + (b === null ? '' : '<span class="tag ' + (b < 20 ? 'rose' : 'mut') + ' bpct">' + b + '%</span>') + '</button>' +
       (!ringBusy && ringError && ringWhy().blocked ? '<div>' : '<div class="row2">') + ringMainBtn('') + // a longer label gets the full width
-      (r.keySaved ? '<button class="btn ghost" data-act="xset" data-id="ring">' + ic('key') + 'Key saved</button>' : '<button class="btn ghost warnb" data-act="ringkeysave">' + ic('key') + 'Save ring key</button>') + '</div></div>';
+      (r.keySaved ? '' : '<button class="btn ghost warnb" data-act="ringkeysave">' + ic('key') + 'Save ring key</button>') + '</div></div>';
     var paused = r && r.pendingPair, st = S.ringSetup ? rsetup().step : 0;
     return '<div class="glass card rtop"><button class="rk" data-act="xset" data-id="ring">' + badge('ringi', 'aqua') + '<span><b>Ring</b><i>' +
       (paused ? 'Pick up at step 4, pairing' : st > 0 ? 'Setup is at step ' + Math.min(st, 4) + ' of 5' : 'Five short steps, about five minutes') + '</i></span>' + tag(paused ? 'Setup paused' : 'Not paired', paused ? 'peri' : 'mut') + '</button>' +
@@ -5880,7 +5887,7 @@
     // The ring card on top is the one door to the ring page; the row here only stands in when that card can't show.
     // Names only (Everett's pick, Jan 2027): a value stands beside one only when it is worth acting on.
     h += quietCard([awayT ? awayR : '', hasNative() && !S.sample ? '' : setRow('ring', 'Ring', 'ringi', ringS),
-      setRow('you', 'Goals and units', 'target', QZ.setupDone(S) ? '' : 'Not set up yet'), setRow('alerts', 'Reminders and nudges', 'bell'), setRow('food', 'Food', 'food'),
+      setRow('you', 'Goals and units', 'target', QZ.setupDone(S) ? '' : 'Not set up yet'), setRow('alerts', 'Reminders and nudges', 'bell', notifyOff() ? 'Not allowed' : ''), setRow('food', 'Food', 'food'),
       st ? setRow('hc', 'Health Connect', 'heart', !st.available || !st.granted.length ? hcS : '') : '', setRow('export', 'Export and backup', 'folder'), quietRow('ltagrules', '', 'Recurring tags', '', { icon: 'sync' })], 'setmain');
     var fs = floorState();
     h += quietCard('<details class="qf" id="setmore" data-fold="setmore"' + (setMore ? ' open' : '') + '><summary><b>More</b>' + ic('down') + '</summary><div class="qb">' +
@@ -5990,6 +5997,8 @@
     if (hs.length) rest = hs.sort(function (a, b) { return a - b; })[hs.length >> 1];
     return DT ? DT.alertBpm(S.days, d, rest) : null;
   }
+  // Every reminder is a notification, so Lumen's being off in the phone stops all of them.
+  function notifyOff() { try { var n = hasNative() && !S.sample ? call('notifyStatus') : null; return !!n && n.granted === false; } catch (e) { return false; } }
   function alertsText() {
     var B = bgS(), p = [];
     p.push(B.bundle ? 'Bundled within ' + B.bundle + ' min' : 'Not bundled');
@@ -6006,6 +6015,8 @@
     /* One card of switches, each a line with its explanation behind the words, and one card with the times of those that
        are on (Everett's pick, Jan 2027). Anything that keeps a switch from working stays in sight under it. */
     var paired = !!(ringInfo && ringInfo.paired), needRing = '<p class="hint warn">' + ic('info') + 'Pair the ring first. Until then there is nothing to read.</p>', sw = '', set = [];
+    // The two check-ins, asked about in setup. Their times follow the sleep times under Goals and units.
+    if (QZ.setupDone(S)) { var qr = QZ.profile(S).remind || {}, qw = QZ.checkTimes(S); sw += [['morning', 'Morning check-in', qw.morning], ['evening', 'Evening review', qw.evening]].map(function (x) { return toggle('xalquiz', !!qr[x[0]], x[1], 'One notification a day, and none once it is done. The time follows your sleep times in Goals and units.', QZ.clock12(x[2])).replace('data-act="xalquiz"', 'data-act="xalquiz" data-id="' + x[0] + '"'); }).join(''); }
     sw += toggle('xalmove', B.move.on, 'Nudge after sitting still', 'One nudge when you have not moved for a while. Uses the phone\'s own step counter, checked every 15 minutes in the hours you set. One nudge, then none for the same stretch again. Nothing is logged from it. Quiet during a workout you started in Lumen and while Away mutes reminders.');
     if (B.move.on) {
       if (hasNative() && st.stepSensor === false) sw += '<p class="hint warn">' + ic('info') + 'This phone has no step counter, so nudges can\'t run.</p>';
@@ -6028,7 +6039,8 @@
       var thr = null; try { thr = hrAlertBpm(); } catch (e) { thr = null; }
       set.push(quietFold('al:hr', 'Heart rate hours', span(B.hr), '<p>' + (thr ? 'For you now, about ' + thr + ' bpm or more.' : 'Lumen needs a few days of daytime readings from the ring to learn your normal first. Until then there are no nudges.') + '</p>' + hours('al-hfrom', B.hr.from, 'al-hto', B.hr.to, 'xalhrhours')));
     }
-    return quietCard(sw, 'qsw') + quietCard(set);
+    return (notifyOff() ? '<div class="rnote warn ringnote" role="status">' + ic('alert') + '<div><p><b>Notifications are off for Lumen.</b> No reminder can reach you.</p><button class="chip sm aq" data-act="xalnotify">Turn on</button></div></div>' : '') +
+      quietCard(sw, 'qsw') + quietCard(set);
   }
   function alertsAct(a, id) {
     var B = bgS();
@@ -6042,6 +6054,8 @@
     else if (a === 'xalmoveask') { callAsync('moveAsk', {}).then(function () { syncPhone(); render(); }); return true; }
     else if (a === 'xalcheck') { checkSet(function (C) { C.remind = C.remind === false; }); if (S.checks.remind) askNotify(); toast(S.checks.remind ? 'Lumen will tell you once' : 'Checkup reminders off'); }
     else if (a === 'xalkeep') { var kw = (S.keepRem || {})[id]; if (kw === undefined) return true; delete S.keepRem[id]; toastUndo('Reminder off', function () { S.keepRem[id] = kw; save(); syncPhone(); render(); }); }
+    else if (a === 'xalquiz') { var qp = QZ.profile(S); qp.remind = Object.assign({ morning: false, evening: false }, qp.remind); qp.remind[id] = !qp.remind[id]; if (qp.remind[id]) askNotify(); toast((id === 'morning' ? 'Morning check-in' : 'Evening review') + (qp.remind[id] ? ' on' : ' off')); }
+    else if (a === 'xalnotify') { try { call('openNotify'); } catch (e) { toast('Allow notifications for Lumen in your phone\'s settings'); } return true; }
     else if (a === 'xalweek') { S.wholeWeek = !sundayOn(); if (S.wholeWeek) askNotify(); toast(S.wholeWeek ? 'Your week comes on Sundays at 10 AM' : 'Sunday summary off'); }
     else if (a === 'xalafter') B.move.after = [45, 60, 90, 120].indexOf(+id) >= 0 ? +id : 60;
     else if (a === 'xalhours') {
@@ -6095,7 +6109,7 @@
         toggle('xcycle', cycleOn(), 'Track a menstrual cycle', cycleOn() ? 'On: a Cycle row on Log, your cycle day on Today. Turning it off hides all of it; nothing logged is deleted.' : 'Off and hidden everywhere.') +
         (cycleOn() ? quietFold('goal:stage', 'Stage', '', '<p>Perimenopause or after menopause adds menopause symptoms to Cycle and a Menopause insights section there. It changes nothing else.</p>' + careChips('xmstage', MN.STAGES, MN.stage(S))) : '') +
         toggle('xglp', glpOn(), 'Log a GLP-1 medication', glpOn() ? 'On: a page for doses and how you feel, on Log and Today. Lumen logs what you enter and never suggests a dose.' : 'Off and hidden everywhere.'), 'qsw');
-      h += quietCard([weightFold(), quietFold('goal:setup', 'Setup', done ? esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) : 'Not done yet', '<p>' + (done ? 'Run it again to change your daily floor, sleep times or quiz reminders.' : 'It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (done ? 'Run setup again' : 'Set up') + '</button>'),
+      h += quietCard([weightFold(), done && sleepTimesFold(), quietFold('goal:setup', 'Setup', done ? esc(nice(QZ.profile(S).setupAt.slice(0, 10), true)) : 'Not done yet', '<p>' + (done ? 'Run it again to go through every question.' : 'It takes about a minute.') + '</p><button class="btn ghost" data-act="qstart" data-id="setup">' + (done ? 'Run setup again' : 'Set up') + '</button>'),
 quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrAge ? '' : 'age', S.sex ? '' : 'sex'].filter(Boolean).join(' and '), rare, goalMore)]);
     } else if (k === 'wind') h += windCard() + nightCardSet();
     else if (k === 'alerts') h += alertsPage();
@@ -6628,7 +6642,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   /* 37.4 The Log search box also finds Settings pages and Trends metrics, by name or a few plain synonyms.
      Private areas (bathroom, sexual health) are never offered here. */
   var SET_SYN = { you: 'goals units metric imperial lb kg pounds kilograms inches setup sleep step steps weight calories menstrual cycle period menopause glp medication', wind: 'night mode colors dark bedtime wind down sleep nudge reminder evening notification grayscale greyscale gray phone away',
-    alerts: 'notification alert notify mute quiet hours morning weekly summary sitting still heart rate bundle', mode: 'push normal minimum viable rest day gear',
+    alerts: 'check-in checkin evening review notification alert notify mute quiet hours morning weekly summary sitting still heart rate bundle', mode: 'push normal minimum viable rest day gear',
     away: 'travel trip vacation holiday mute', ring: 'ring pair battery sync bluetooth', strap: 'chest strap belt heart rate monitor polar garmin wahoo bluetooth workout', findring: 'lost missing where locate ring', hc: 'health connect sync steps import google fit samsung fitbit permission', food: 'food lookup barcode scan online usual meals usuals',
     export: 'export backup restore import delete erase clear everything all records privacy data github folder csv spreadsheet encrypted encryption password passphrase', aishare: 'ai assistant chat share send file claude chatgpt gemini', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
   function searchJumps(words) {
@@ -8020,8 +8034,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     const said = { timeline: 'Everything you eat in time order. Nothing to fill in.', meals: 'Breakfast, lunch, dinner and snacks, each with its own add button.',
       times: fd.routines.length ? 'Your set times come first, one tap each.' : 'A food you have at set times, such as a shake at 7, 9 and 11, becomes one tap each.' }[fd.mode];
     return quietFold('food:times', 'Meal times', { timeline: 'List', meals: 'Meals', times: 'Set times' }[fd.mode], '<div class="seg">'+
-      [['timeline','List'],['meals','Meals'],['times','Set Times']].map(o => '<button data-act="lzmode" data-id="'+o[0]+'"'+(fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"')+'>'+o[1]+'</button>').join('')+'</div>'+
-      '<p>'+said+(fd.mode !== 'times' && fd.routines.length ? ' Your set times are saved. Set Times brings them back.' : '')+'</p>'+(fd.mode !== 'times' ? '' :
+      [['timeline','List'],['meals','Meals'],['times','Set times']].map(o => '<button data-act="lzmode" data-id="'+o[0]+'"'+(fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"')+'>'+o[1]+'</button>').join('')+'</div>'+
+      '<p>'+said+(fd.mode !== 'times' && fd.routines.length ? ' Your set times are saved for when you choose them again.' : '')+'</p>'+(fd.mode !== 'times' ? '' :
       quietRow('xset','food',fd.routines.length ? 'Change times and reminders' : 'Set up your times','')+(d === today() && fd.routines.length ? quietRow('lzpnew','','Plan a later meal','')+quietRow('lzleave','','Stop using set times','') : '')));
   }
   /* ----- 0.89 food by your own day (foodday.js): routines at set times, meals, or a plain timeline ----- */
@@ -12632,7 +12646,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     clearReviewDrafts(); clearLogDraft(); noteDraft(''); undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
     go('today'); return true;
   }
-  const SEALED='That backup is encrypted. Open it with its passphrase, under Encrypted backup.';
+  const SEALED='That backup is encrypted. Open it with its passphrase, in Settings, Export and backup, Encrypted backup.';
   function restoreText(t, recovery) {
     if (!!recovery !== blocked) return;
     try {
@@ -13028,7 +13042,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       else if (q.step === 4) { h += 'Anything else to track?'; body = '<p class="small muted">Off unless you turn it on. What is off stays hidden everywhere in Lumen; change it any time in Settings → Goals and units.</p>' +
         toggle('qtog', !!a.cycle, 'Menstrual cycle', 'Period days, symptoms and ovulation tests, with your cycle day and an estimate of the next period.').replace('data-act="qtog"', 'data-act="qtog" data-id="cycle"') +
         toggle('qtog', !!a.glp, 'GLP-1 medication', 'A page for doses and how you feel. Lumen never suggests a dose.').replace('data-act="qtog"', 'data-act="qtog" data-id="glp"'); }
-      else { h += 'Reminders'; body = '<p class="small muted">Choose which reminders to receive. Change these in Settings → Goals and units.</p>' + toggle('qtog', !!a.remindMorning, 'Morning check-in', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening review', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
+      else { h += 'Reminders'; body = '<p class="small muted">Change these in Settings → Reminders and nudges.</p>' + toggle('qtog', !!a.remindMorning, 'Morning check-in', 'Half an hour after you wake up.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindMorning"') + toggle('qtog', !!a.remindEvening, 'Evening review', 'An hour before bed.').replace('data-act="qtog"', 'data-act="qtog" data-id="remindEvening"'); }
     }
     h += '</h1></div><div class="glass card">' + body + '</div>';
     var last = q.step === n - 1;
@@ -13465,11 +13479,11 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     return foodKeys;
   }
   /* 0.89 Your day: how the Food page lays out this phone's day (Ev's pick: a plain list of times). */
-  var fdPick = null, FDSAY = { meals: 'Meals: breakfast, lunch, dinner and snacks, with your usual meal one tap away.', times: 'Set Times: a food you have at set times, such as a shake at 7, 9 and 11. Each time is one tap, with an optional reminder.', timeline: 'List: everything you eat in time order, with no meals or times to fill.' };
+  var fdPick = null, FDSAY = { meals: 'Meals: breakfast, lunch, dinner and snacks, with your usual meal one tap away.', times: 'Set times: a food you have at set times, such as a shake at 7, 9 and 11. Each time is one tap, with an optional reminder.', timeline: 'List: everything you eat in time order, with no meals or times to fill.' };
   function yourDayCard() {
     var fd = FY.settings(S), foods = LS.items(S, 'food').slice().sort(function (a, b) { return Number(!!b.fav) - Number(!!a.fav) || a.name.localeCompare(b.name); });
     var h = '<div class="between setkick2">' + kick('Your day') + why('How the Food page lays out your day on this phone. ' + FDSAY[fd.mode]) + '</div><div class="glass card fd-set"><div class="seg">' +
-      [['timeline', 'List'], ['meals', 'Meals'], ['times', 'Set Times']].map(function (o) { return '<button data-act="xfdmode" data-id="' + o[0] + '"' + (fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
+      [['timeline', 'List'], ['meals', 'Meals'], ['times', 'Set times']].map(function (o) { return '<button data-act="xfdmode" data-id="' + o[0] + '"' + (fd.mode === o[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + o[1] + '</button>'; }).join('') + '</div>' +
       '</div>';
     if (fd.mode !== 'times') return h;
     fd.routines.forEach(function (r) {
@@ -13728,6 +13742,10 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       if (a === 'xscorecmp') { haptic(); if (!S.sample) { S.scoredSeen = [SCORED, SCORED_LONG, SCORED_SLEEP].sort().pop(); save(); } toSettings('scorecmp'); return true; }
       if (a === 'xset') { var sm = document.getElementById('setmore'); if (sm && tab === 'data' && !setSub) setMore = !!sm.open; openSet(id); return true; }
       if (/^xal/.test(a) && alertsAct(a, id)) return true;
+      if (a === 'xsleeptimes') {
+        const w=val('st-wake'), b=val('st-bed'), ok=/^\d\d:\d\d$/; if (!ok.test(w) || !ok.test(b)) { toast('Pick both times'); return true; }
+        Object.assign(QZ.profile(S),{wake:w,bed:b}); cache={}; save(); syncPhone(); haptic(); render(); toast('Sleep times saved'); return true;
+      }
       if (/^xv/.test(a) && vaultAct(a)) return true;
       if (a === 'xscan') { startScan(); return true; }
       if (a === 'xscanno') { scanAway(''); return true; }
