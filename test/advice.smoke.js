@@ -123,6 +123,8 @@ console.log('advice: round six ok');
     b.ctx.fetch = () => Promise.resolve({ ok: true, text: () => Promise.resolve('') }); b.ctx.__lumenBg('T'); for (let k = 0; k < 30; k++) { await new Promise(q => setImmediate(q)); b.flush(); } return { text: got.text, next: wid && wid.next }; };
   const late = h => { const s = state(); s.goals = { weightLb: 170 }; s.heightCm = 178; for (let i = 1; i < 12; i++) LS.add(s, 'food', { name: 'Pizza', qty: 1, unit: 'slice', kcal: 900 }, { at: SC.addDays(T, -i) + 'T' + h }); LS.saveItem(s, 'food', { name: 'Pizza', kcal: 900, unit: 'slice', lastUsed: SC.addDays(T, -1) }); s.longPlan = { ask: { heart: 'n', signs: 'n' } }; return s; };
   const sickText = (await sum(state(60, sickNight))).text; assert.match(sickText, /illness.* · Rest today$/); assert.doesNotMatch(sickText, /Next:/);
+  // A second night like it, with nothing logged, is not a start either.
+  const two = state(60, i => i < 2 ? sickNight(0) : {}); assert.match((await sum(two)).text, /Still looks like an illness: .* · Rest today$/); assert.match(sickText, /Possible early signs/);
   const day = await sum(late('20:00')); assert.match(day.text, /Next: .*(minutes|strength)/); assert.doesNotMatch(day.text + JSON.stringify(day.next || ''), /Pizza/);
   console.log('advice: round seven ok');
 })().catch(e => { console.error(e); process.exit(1); });
