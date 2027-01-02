@@ -38,7 +38,7 @@ public final class BluetoothGatt {
             cb.onCharacteristicWrite(BluetoothGatt.this, c, 0);
             List<byte[]> ns;
             try { ns = ring.answer(q); } catch (Exception e) { throw new RuntimeException(e); }
-            long at = 30;
+            long at = 30 + (ns.size() > 3 ? ring.slow : 0);
             final BluetoothGattCharacteristic reply = svc.getCharacteristics().get(0);
             for (final byte[] n : ns) {
                 if (ring.notes++ == ring.eat) continue; // this one never reaches the phone

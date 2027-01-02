@@ -10907,6 +10907,7 @@
     // The phone started over (Lumen was closed) and holds fewer than this page has taken: take what it has from the
     // start, or its first readings would be skipped. Nothing is counted twice: only newer readings are kept below.
     if ((o.n || 0) < liveN) { liveN = 0; try { o = call('liveTake', { from: 0, fromFix: into && into.fixN || 0 }) || o; } catch (e) { } }
+    if (into && /^error: /.test(o.state || '') && !(into.hr && into.hr.length)) into.hrWhy = o.state.slice(7);
     if (into) { if (o.ex) into.hrEx = true; if (o.strap) into.hrStrap = true; into.hr = into.hr || []; var hrAt = into.hr.length ? into.hr[into.hr.length - 1][0] : 0; (o.samples || []).forEach(function (x) { if (+x[0] > hrAt && into.hr.length < 8000) into.hr.push([+x[0], +x[1]]); }); } // the phone may hand some over again after Lumen was closed
     if (into && into.gps && o.fix) {
       // The phone counts from zero again if Lumen was closed in between: carry on from the distance so far.
@@ -10956,7 +10957,7 @@
       // Says which of these it is: waiting for a sync, looking, lost for a moment, or a ring that has given nothing at all.
       var err = /^error/.test(st), had = !!(w.hr && w.hr.length), quiet = liveSt && liveSt.quiet || 0, none = st === 'live' && !had && quiet >= 60, dev = liveFrom(w), off = err && /Bluetooth is off/.test(st),
         say = off ? ['Bluetooth is off', 'Your workout is still recording.'] : err ? ['No heart rate from the ' + dev, (st.slice(7) || 'The ' + dev + ' did not answer.') + (/settings\.$/.test(st) ? '' : ' Lumen keeps trying.')] : st === 'ended' ? ['Live heart rate ended', 'Your workout is still recording.'] :
-        st === 'waiting' ? ['Finishing the ring sync', 'Heart rate starts by itself right after. Your workout is already recording.'] :
+        st === 'waiting' ? ['Finishing the ring sync', 'Heart rate starts in a few seconds.'] :
         st === 'looking' || dev === 'strap' && st === 'connecting' ? ['Looking for your strap', 'Your workout is already recording.'] :
         st === 'nostrap' ? ['Strap not found', 'Wet the pads and check the fit. Lumen keeps looking.'] :
         none ? ['No heart rate from the ' + dev + ' yet', dev === 'strap' ? 'It is connected but gives no number. Wet the pads and pull it snug.' : 'It is connected but gives no number. Lumen keeps starting it over. Check that the ring is snug.'] :
@@ -11338,7 +11339,7 @@
       '<div class="stp"><button data-act="fsreps" data-id="-" aria-label="Fewer reps">−</button><span><b>' + c.reps + '</b><i>reps</i></span><button data-act="fsreps" data-id="+" aria-label="More reps">+</button></div></div>';
   }
   function hrLine(w) {
-    var x = hrSummary(w); if (!x) return liveWanted(w) && w.kind === 'cardio' && w.t0 && wElapsed(w, Date.now()) >= 60000 ? '<p class="small muted" style="text-align:center">No heart rate came from the ' + liveFrom(w) + ' for this workout</p>' : '';
+    var x = hrSummary(w); if (!x) return liveWanted(w) && w.kind === 'cardio' && w.t0 && wElapsed(w, Date.now()) >= 60000 ? '<p class="small muted" style="text-align:center">No heart rate came from the ' + liveFrom(w) + ' for this workout' + hrLost(w.hrWhy) + '</p>' : '';
     var max = ZN.maxHr(S), z = max ? ZN.split(hrBands(w), max) : null, zt = '';
     if (z) { var best = 1; for (var i = 2; i <= 5; i++) if (z[i] > z[best]) best = i; zt = ' · mostly zone ' + best; }
     return '<p class="small muted" style="text-align:center">Heart rate ' + x.avg + ' average, ' + x.max + ' max' + zt + '</p>';
@@ -11381,6 +11382,10 @@
   var RESTS = [60, 90, 120, 180];
   function restSec() { return RESTS.indexOf(S.restSec) >= 0 ? S.restSec : 90; }
   var EFFORT = { cardio: { easy: 3, mod: 6, hard: 9 }, strength: { easy: 6, mod: 8, hard: 9 } };
+  // Reading the ring waits while a workout uses it. Once it is over, and the ring has shown itself again, what it holds is read.
+  // What was wrong the whole time, once it is over (Live.java why).
+  function hrLost(m) { var x = [[/reach/, 'It was out of reach.'], [/Bluetooth is off/, 'Bluetooth was off.'], [/no number/, 'It was connected, but gave no number.'], [/start measuring/, 'It didn’t start measuring.']].filter(function (y) { return y[0].test(m || ''); })[0]; return x ? '<br>' + x[1] : ''; }
+  function ringAfter(w) { if (w.kind === 'cardio' && hasNative()) setTimeout(function () { if (!S.workout) { refreshNative(); autoSync(); } }, 6000); }
   function saveWorkout() {
     var w = S.workout, start = stampOf(w.t0), fitId = null, done = [], eff = w.effort ? EFFORT[w.kind][w.effort] : undefined;
     if (w.kind !== 'cardio' && !w.ex.some(function (x) { return x.done.length; })) { toast('No sets done yet. Keep going, or discard it.'); return; }
@@ -11409,7 +11414,7 @@
       var rows = w.ex.filter(function (x) { return x.done.length; });
       rows.forEach(function (x) { done.push(LS.add(S, 'strength', { exercise: x.exercise, variant: x.variant, mode: x.mode, sets: x.done, effort: eff || GP.effort(x.done), note: w.note }, { at: start })); });
     }
-    S.workout = null; wHide = false; save(); haptic(); render();
+    S.workout = null; wHide = false; save(); haptic(); render(); ringAfter(w);
     toastUndo((w.kind === 'cardio' ? w.activity : done.length + (done.length === 1 ? ' exercise' : ' exercises')) + ' saved', function () { done.forEach(function (e) { LS.remove(S, e.id); }); if (S.hrz) delete S.hrz['lumen-' + w.t0]; if (fitId && S.fitWalks) { delete S.fitWalks[fitId]; cache = {}; } save(); render(); toast('Taken back'); });
   }
 
@@ -11547,7 +11552,7 @@
       else if (a === 'fwhide') { wHide = true; save(); }
       else if (!w) return false;
       else if (a === 'fwcancel' || a === 'fwdrop') {
-        var wDrop = function () { liveFinish(null); S.workout = null; save(); };
+        var wDrop = function () { liveFinish(null); S.workout = null; save(); ringAfter(w); };
         if (a === 'fwdrop') { ask('Discard this workout?', 'Nothing from it is saved.', 'Discard', function () { wDrop(); render(true); }, true); return true; }
         wDrop();
       }
@@ -11899,6 +11904,8 @@
   // The phone's Bluetooth came on while Lumen is on screen.
   L.btOn = function () { if (blocked || ringBusy) return; if (ringError) autoSync(); if (tab === 'data' && setSub === 'ring' && !ringBusy) keepInputs(true); };
   function ringFailure(message, quiet) {
+    // Cut short for a workout (RingLink.FIRST): nothing went wrong, and the rest is read after it.
+    if (/^(Could not finish sync: )?Your workout comes first/.test(message || '')) { ringBusy = false; ringMsg = ringError = ''; ringEnd = null; autoAt = 0; refreshNative(); keepInputs(true); return; }
     ringBusy = false; ringMsg = ''; ringError = message || 'The ring did not answer. Try again.'; ringEnd = { ok: false };
     refreshNative(); ringCk = ringChecks();
     if (quiet && ringWhy().kind === 'drop') autoAt = 0; // cut off partway: coming back to Lumen carries on, with no half hour to wait
