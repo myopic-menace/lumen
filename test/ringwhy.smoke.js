@@ -92,7 +92,7 @@ function html() { return els.view.innerHTML; }
   nat.bt = false;
   click({ 'data-act': 'settings' }); click({ 'data-act': 'ringsync' }); await answer();
   check('Settings: the reason and Turn on Bluetooth in place of Sync now', /Bluetooth is off/.test(html()) && /data-act="ringbton"/.test(html()) && !/Sync now/.test(html()));
-  check('the toast says it with a button', /Bluetooth is off/.test(els.toast.innerHTML) && /Turn on/.test(els.toast.innerHTML));
+  check('no toast says it again beside the card', !/Bluetooth is off/.test(els.toast.innerHTML));
   click({ 'data-act': 'xset', 'data-id': 'ring' });
   check('the Ring page too', /Bluetooth is off/.test(html()) && /data-act="ringbton"/.test(html()));
 
