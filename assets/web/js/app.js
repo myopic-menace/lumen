@@ -397,13 +397,20 @@
     // One kind that can't be worked out is written down, and the others still come.
     [['supplements', function () { return suppReminders(now); }], ['food', function () { return FY.reminders(S, now, REMIND_DAYS, on, today()); }], ['care', function () { return CR.reminders(S, now, REMIND_DAYS, on); }],
       ['week', function () { return weekReminders(now); }], ['checkups', function () { return checkReminders(now); }], ['doses', function () { return glpReminders(now); }],
-      ['own', function () { return HE.reminders(S, now); }], ['evening', function () { return QZ.reminders(S, now, REMIND_DAYS); }]].forEach(function (k) {
+      ['own', function () { return ownReminders(now); }], ['evening', function () { return QZ.reminders(S, now, REMIND_DAYS); }]].forEach(function (k) {
       try { all = all.concat(k[1]()); } catch (e) { if (!remBad[k[0]]) { remBad[k[0]] = 1; try { call('logError', { msg: 'reminders, ' + k[0] + ': ' + e.message }); } catch (x) { } } }
     });
     // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
     return { bundle: bgS().bundle, items: all.sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
   }
   var remBad = {};
+  // A walk kept from an experiment is not asked for on a day to rest.
+  function ownReminders(now) {
+    var l = HE.reminders(S, now), calm = false; try { calm = unwell(today()); } catch (e) { }
+    if (!calm) return l;
+    var mid = new Date(); mid.setHours(24, 0, 0, 0);
+    return l.filter(function (x) { return !(/^n:keep-walk:/.test(x.key) && x.at < mid.getTime()); });
+  }
   /* A reminder still in the phone's shade for something that has been logged in Lumen since: it goes. Only when the log
      says so; one that isn't about a log entry stays until it is swiped away. */
   function reminderDone(key) {

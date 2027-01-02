@@ -6,8 +6,6 @@ on:
   pull_request:
     paths: ['src/com/ev/lumen/Background.java', 'src/com/ev/lumen/BgScore.java', 'src/com/ev/lumen/Phone.java', 'src/com/ev/lumen/Widget.java', 'AndroidManifest.xml', 'tools/asleep/**', '.github/workflows/asleep.yml']
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-xo77i6']
 
 permissions:
   contents: read
