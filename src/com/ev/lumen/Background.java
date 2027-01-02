@@ -248,13 +248,26 @@ public final class Background extends BroadcastReceiver {
         scheduleRing(c, true);
     }
 
+    /* The job's own ring read, so that it can be let go when Android ends the job. */
+    private static final class Read {
+        private RingLink link; private boolean over = false;
+        void sync(Context c) throws Exception {
+            RingLink l = new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } });
+            synchronized (this) { if (over) throw new Exception("Android ended the read before it began."); link = l; }
+            l.sync();
+        }
+        synchronized void cut() { over = true; if (link != null) link.cut(); }
+    }
+
     public static final class RingJob extends JobService {
+        private volatile Read read;
         @Override public boolean onStartJob(final JobParameters p) {
             final Context c = getApplicationContext();
             JSONObject mo = cfg(c).optJSONObject("morning");
             // After a hand-back reset the ring is the maker's app's again: leave it alone until the owner syncs or forgets it.
             if (reading || mo == null || !mo.optBoolean("on") || !RingLink.paired(c) || RingLink.read(c, "handback") != null) return false;
             reading = true;
+            final Read rd = read = new Read();
             new Thread(new Runnable() { @Override public void run() {
                 boolean ok = false;
                 try {
@@ -265,7 +278,7 @@ public final class Background extends BroadcastReceiver {
                     int fresh = dayKey().equals(RingLink.read(c, "bgWait")) ? 15 : 30;
                     if (last == null || System.currentTimeMillis() - Long.parseLong(last) > fresh * 60000L) {
                         RingLink.trace(c, "=== Morning read · Lumen " + BuildConfig.VERSION);
-                        new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).sync();
+                        rd.sync(c);
                     }
                     ok = true;
                     RingLink.write(c, "bgRead", String.valueOf(System.currentTimeMillis()));
@@ -291,7 +304,7 @@ public final class Background extends BroadcastReceiver {
             return true;
         }
         // Android cut the read short: run it again later. It carries on from the last batch that was saved.
-        @Override public boolean onStopJob(JobParameters p) { return true; }
+        @Override public boolean onStopJob(JobParameters p) { Read r = read; if (r != null) r.cut(); return true; }
     }
 
     /* ---------- daytime ring reads and the heart-rate-at-rest nudge (0.51) ----------
@@ -313,10 +326,12 @@ public final class Background extends BroadcastReceiver {
     }
 
     public static final class DayJob extends JobService {
+        private volatile Read read;
         @Override public boolean onStartJob(final JobParameters p) {
             final Context c = getApplicationContext();
             final JSONObject hr = cfg(c).optJSONObject("hr");
             if (hr == null || !hr.optBoolean("on") || !RingLink.paired(c) || RingLink.read(c, "handback") != null) { scheduleDay(c); return false; }
+            final Read rd = read = new Read();
             new Thread(new Runnable() { @Override public void run() {
                 int misses = Phone.readJson(c, "dayjob.json").optInt("misses", 0), was = misses;
                 boolean fill = false;
@@ -325,14 +340,15 @@ public final class Background extends BroadcastReceiver {
                         String last = RingLink.read(c, "lastSync");
                         if (last == null || System.currentTimeMillis() - Long.parseLong(last) > 10 * 60000L) {
                             if (!RingLink.BUSY.get()) {
-                                new RingLink(c, new RingLink.Progress() { @Override public void step(String m) { } }).sync();
+                                rd.sync(c);
                                 misses = 0;
                             }
                         } else misses = 0; // read recently (Lumen open, Sync now): the ring is in reach
                         checkHr(c, hr);
                         fill = BgScore.wanted(c, 55 * 60000L);
                     }
-                } catch (Exception e) { misses = Math.min(misses + 1, 9); App.logError(c, "day ring read: " + e.getMessage()); }
+                } catch (Exception e) { if (!rd.over && !busy(c)) misses = Math.min(misses + 1, 9); // ended by Android, or for a workout: the ring wasn't out of reach
+                    App.logError(c, "day ring read: " + e.getMessage()); }
                 if (misses != was) { try { Phone.writeJson(c, "dayjob.json", new JSONObject().put("misses", misses)); } catch (Exception ignored) { } }
                 // The widgets show what was just read, without Lumen being opened first.
                 if (fill) BgScore.run(c, false, new BgScore.Done() { @Override public void done(boolean wait) { over(c); } });
@@ -343,7 +359,7 @@ public final class Background extends BroadcastReceiver {
             return true;
         }
         // Android cut the read short, maybe with the whole app: the next one is set here, or there would be none until Lumen is opened.
-        @Override public boolean onStopJob(JobParameters p) { scheduleDay(getApplicationContext()); return false; }
+        @Override public boolean onStopJob(JobParameters p) { Read r = read; if (r != null) r.cut(); scheduleDay(getApplicationContext()); return false; }
     }
 
     static void checkHr(Context c, JSONObject hr) {

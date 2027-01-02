@@ -75,11 +75,16 @@ public final class Phone extends BroadcastReceiver {
     private static JSONObject actionFile(Context c) throws Exception {
         File f = file(c, "actions.json");
         if (!f.exists()) return new JSONObject();
-        // Unlike the disposable widget cache, never treat an unreadable queue as empty.
+        // Unlike the disposable widget cache, never treat a queue that can't be read right now as empty.
         String raw = new String(App.readAll(new java.io.FileInputStream(f)), StandardCharsets.UTF_8);
-        JSONObject o = new JSONObject(raw);
-        if (o.has("items") && o.optJSONArray("items") == null) throw new IOException("Invalid action queue");
-        return o;
+        try {
+            JSONObject o = new JSONObject(raw);
+            if (!o.has("items") || o.optJSONArray("items") != null) return o;
+        } catch (org.json.JSONException e) { /* damaged, below */ }
+        // Damaged for good: kept beside it. Left in place it would turn down every new reminder and widget from then on.
+        if (!f.renameTo(file(c, "actions-damaged.json"))) throw new IOException("Invalid action queue");
+        App.logError(c, "phone: the list of taps was damaged and is set aside");
+        return new JSONObject();
     }
     /* Reading never consumes actions. Acknowledge only IDs included in a confirmed state save. */
     static synchronized JSONArray takeActions(Context c) throws Exception {
@@ -197,6 +202,23 @@ public final class Phone extends BroadcastReceiver {
         Fired.prune(m, System.currentTimeMillis());
         return m;
     }
+    private static android.os.Bundle keyed(String key) { android.os.Bundle b = new android.os.Bundle(); b.putString(KEY, key); return b; }
+    private static final String KEY = "lumen.key";
+    /* The reminders in the shade now, by their keys: what gets logged in Lumen itself takes its own one down. */
+    static JSONArray shown(Context c) {
+        JSONArray l = new JSONArray();
+        try {
+            for (android.service.notification.StatusBarNotification s : c.getSystemService(NotificationManager.class).getActiveNotifications()) {
+                String k = s.getNotification().extras.getString(KEY);
+                if (k != null) l.put(k);
+            }
+        } catch (RuntimeException e) { App.logError(c, "reminders shown: " + e); }
+        return l;
+    }
+    static void clear(Context c, JSONArray keys) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        for (int i = 0; i < keys.length(); i++) cancelDone(nm, keys.optString(i).hashCode());
+    }
     /* How many reminders are still to come. */
     static int waiting(Context c) {
         JSONArray l = readJson(c, "reminders.json").optJSONArray("items");
@@ -240,6 +262,7 @@ public final class Phone extends BroadcastReceiver {
             if (act.matches("[a-z]{2,20}")) open.putExtra("lumenAct", act).putExtra("lumenId", "");
             Notification.Builder b = new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_mono)
+                .addExtras(keyed(key))
                 .setContentTitle(r.optString("title"))
                 .setContentText(r.optString("text"))
                 .setAutoCancel(true)

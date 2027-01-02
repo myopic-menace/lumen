@@ -36,6 +36,11 @@ def asleep():
     if 'IDLE' not in sh('dumpsys deviceidle get deep'): note('the phone would not go to sleep: ' + s)
 def awake(): sh('dumpsys deviceidle unforce; dumpsys battery reset; input keyevent 224; wm dismiss-keyguard')
 def posted(): return sh(f'dumpsys notification --noredact | grep -A60 "pkg={PKG}"')
+def code(k): # as Java's String.hashCode, which numbers a reminder's notification
+    h = 0
+    for ch in k: h = (31 * h + ord(ch)) & 0xffffffff
+    return h - (1 << 32) if h >> 31 else h
+def in_shade(*keys): l = sh('cmd notification list'); return [k for k in keys if f'|{PKG}|{code(k)}|' in l]
 def until(f, secs, step=3):
     t = time.time()
     while time.time() - t < secs:
@@ -73,7 +78,8 @@ r = sh('am instrument -w asleep.host/.Host'); check('two widgets are on the home
 print('▸ A reminder while the phone sleeps')
 at = now() + 75000
 put('bg.json', json.dumps({'move': {'on': False}, 'morning': {'on': False}, 'hr': {'on': False}}))
-put('reminders.json', json.dumps({'bundle': 0, 'zone': 'America/Denver', 'items': [{'at': at, 'key': 'n:test', 'title': 'Made-up reminder', 'text': 'x'}]}))
+put('reminders.json', json.dumps({'bundle': 0, 'zone': 'America/Denver', 'items': [{'at': at, 'key': 'n:test', 'title': 'Made-up reminder', 'text': 'x'},
+    {'at': at, 'key': f's:gone:{day}:morning', 'title': 'No longer needed', 'text': 'x', 'taken': True}]}))
 told(); end(); asleep()
 got = until(lambda: 'Made-up reminder' in posted() and now(), 240)
 check('it comes within half a minute of its time', got and got - at < 30000, f'{(got - at) / 1000:.0f} s after' if got else 'never')
@@ -122,11 +128,12 @@ time.sleep(4); check('the next read is set', 'com.ev.lumen' in sh(f'dumpsys jobs
 print('▸ The same with Lumen still open behind another app, and a glass tapped there')
 def glasses(): return len([e for e in js('state.json').get('log', []) if e.get('type') == 'water'])
 def front(): sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(10)
-had = glasses(); end(); front(); sh('input keyevent 3'); time.sleep(2); p = pid()
+had = glasses(); end(); was = in_shade(f's:gone:{day}:morning', 'n:test'); front(); sh('input keyevent 3'); time.sleep(2); p = pid()
 sh(f'am broadcast -a com.ev.lumen.WATER -n {PKG}/.Phone'); time.sleep(1)
 made = day_read('run', False); until(filled, 60, 0.5)
 check('the glass is saved in the background', glasses() == had + 1 and not js('actions.json').get('items'), f'{had} before, {glasses()} now')
 front(); sh('input keyevent 3'); time.sleep(3)
+check('opening Lumen takes down the reminder that is no longer needed, and no other', f's:gone:{day}:morning' in was and in_shade(f's:gone:{day}:morning', 'n:test') == ['n:test'], f'{was} before, now: ' + sh('cmd notification list'))
 check('and still there after Lumen was opened and left again', glasses() == had + 1 and pid() == p, f'{glasses()} glasses' + ('' if pid() == p else ', but Lumen had been ended meanwhile'))
 
 print('▸ Android takes the page\'s memory back halfway')
@@ -150,5 +157,7 @@ open(os.path.join(OUT, 'errors.log'), 'w').write(cat('errors.log')); sh('sync');
 check('the reminder that came due while it was off shows', until(lambda: 'Came due while off' in posted(), 150), '')
 al = sh(f'dumpsys alarm | grep -B1 -A3 "{PKG}"'); jobs = sh('dumpsys jobscheduler | grep "com.ev.lumen/"')
 check('the morning read and the daytime reads are set again', '/41' in jobs and '/43' in jobs, jobs[:200] if '/41' not in jobs else '')
+put('actions.json', '{"items":[{"type":"wat'); front()
+check('a damaged list of taps is set aside instead of stopping every later reminder', until(lambda: 'wat' in cat('actions-damaged.json') and not cat('actions.json').endswith('wat'), 60), cat('actions.json'))
 print('Lumen\'s own list of errors:'); print(cat('errors.log')[-3000:])
 print(f'{sum(results)} of {len(results)} passed'); sys.exit(0 if all(results) else 1)

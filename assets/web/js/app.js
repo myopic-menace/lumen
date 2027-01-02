@@ -398,17 +398,41 @@
   var REMIND_DAYS = 28;
   // Every reminder still to come, for the phone to schedule.
   function reminderArgs() {
-      try { bedNow(); } catch (e) { }
-      var srem = []; try { srem = suppReminders(Date.now()); } catch (e) { srem = []; }
-      try { srem = srem.concat(FY.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); }, today())); } catch (e) { }
-      try { srem = srem.concat(CR.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); })); } catch (e) { }
-      srem = srem.concat(weekReminders(Date.now()));
-      try { srem = srem.concat(checkReminders(Date.now())); } catch (e) { }
-      try { srem = srem.concat(glpReminders(Date.now())); } catch (e) { }
-      // A walk kept from an experiment is not asked for on a day to rest.
-      var keeps = HE.reminders(S, Date.now()), calm = false; try { calm = unwell(today()); } catch (e) { } if (calm) { var mid = new Date(); mid.setHours(24, 0, 0, 0); keeps = keeps.filter(function (x) { return !(/^n:keep-walk:/.test(x.key) && x.at < mid.getTime()); }); }
-      // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
-      return { bundle: bgS().bundle, items: keeps.concat(QZ.reminders(S, Date.now(), REMIND_DAYS), srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
+    var now = Date.now(), on = function (d) { return LS.forDay(S, d); }, all = [];
+    try { bedNow(); } catch (e) { }
+    // One kind that can't be worked out is written down, and the others still come.
+    [['supplements', function () { return suppReminders(now); }], ['food', function () { return FY.reminders(S, now, REMIND_DAYS, on, today()); }], ['care', function () { return CR.reminders(S, now, REMIND_DAYS, on); }],
+      ['week', function () { return weekReminders(now); }], ['checkups', function () { return checkReminders(now); }], ['doses', function () { return glpReminders(now); }],
+      ['own', function () { return ownReminders(now); }], ['evening', function () { return QZ.reminders(S, now, REMIND_DAYS); }]].forEach(function (k) {
+      try { all = all.concat(k[1]()); } catch (e) { if (!remBad[k[0]]) { remBad[k[0]] = 1; try { call('logError', { msg: 'reminders, ' + k[0] + ': ' + e.message }); } catch (x) { } } }
+    });
+    // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
+    return { bundle: bgS().bundle, items: all.sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
+  }
+  var remBad = {};
+  // A walk kept from an experiment is not asked for on a day to rest.
+  function ownReminders(now) {
+    var l = HE.reminders(S, now), calm = false; try { calm = unwell(today()); } catch (e) { }
+    if (!calm) return l;
+    var mid = new Date(); mid.setHours(24, 0, 0, 0);
+    return l.filter(function (x) { return !(/^n:keep-walk:/.test(x.key) && x.at < mid.getTime()); });
+  }
+  /* A reminder still in the phone's shade for something that has been logged in Lumen since: it goes. Only when the log
+     says so; one that isn't about a log entry stays until it is swiped away. */
+  function reminderDone(key) {
+    var p = String(key).split(':'), k = p[0];
+    if (k === 's') return !!suppState(p[2])[p[1] + '|' + p[3]] || !LS.items(S, 'supplement').some(function (x) { return x.id === p[1]; });
+    if (k === 'f') return FY.slots(S, p[2], LS.forDay(S, p[2]), LS.localStamp(new Date())).some(function (s) { return s.routine.id === p[1] && s.key.replace(/\D/g, '').slice(-4) === p[3] && /^(done|skipped|covered)$/.test(s.state); });
+    if (k === 'q') return ((S.quizDone || {})[p[1] === 'm' ? 'morning' : 'evening'] || '') >= p[2];
+    if (k === 'c') return LS.forDay(S, p[2]).some(function (e) { return p[1] === 'oral' ? e.type === 'oral' : e.type === 'skin' && e.routine === p[1]; });
+    if (k === 'glp') return GL.doses(S.log).some(function (e) { return e.day >= p[1]; });
+    return false;
+  }
+  function shadeTidy() {
+    var l = (call('remindersShown') || {}).keys;
+    if (!Array.isArray(l) || !l.length) return;
+    l = l.filter(function (k) { try { return reminderDone(k); } catch (e) { return false; } });
+    if (l.length) call('remindersClear', { keys: l });
   }
   // What the home screen widgets show, per day.
   function widgetArgs() {
@@ -429,6 +453,7 @@
       try { hcSexSync(); } catch (e) { }
       try { hcAllSync(); } catch (e) { }
       phoneOnce('setReminders', reminderArgs());
+      try { shadeTidy(); } catch (e) { }
       try { phoneOnce('bgSet', { cfg: bgConfig() }); } catch (e) { }
       var wd = widgetArgs();
       phoneOnce('setWidget', { data: wd }, JSON.stringify(Object.assign({}, wd, { made: 0 }))); // made is only the time this was built

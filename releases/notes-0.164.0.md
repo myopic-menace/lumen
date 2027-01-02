@@ -4,6 +4,7 @@
 
 - The morning ring read and summary come on time, without you picking up the phone first.
 - Widgets and reminders stay up to date without opening Lumen.
+- A reminder leaves your notifications once you log the thing.
 - Today says so when reminders are blocked or automatic copies have stopped, with a button to fix it.
 
 **Faster**
