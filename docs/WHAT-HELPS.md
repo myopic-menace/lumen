@@ -80,3 +80,6 @@ Every page that says what to do asks the same few functions, so none of them con
   by themselves. A rise that has been back to usual for two nights no longer sends anyone to a doctor.
 - **Reminders**: one names the day it rings, a kept walk is not asked for while unwell, and the wind-down nudge never offers a
   bedtime that has gone by.
+- **A smaller week** (busy, away or after an illness) never calls a target "Behind", and the gym page offers ten minutes anywhere
+  instead of calling the day free.
+- **A timed run** waits while `testHeld()`: three days of blood pressure or a doctor's word come first. Fitness says so too.

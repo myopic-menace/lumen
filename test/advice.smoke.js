@@ -81,3 +81,16 @@ assert.equal(rows.filter(r => r.k === 'hrv')[0].change, 'about the same');
 const over = state(60, i => i >= 2 && i <= 6 ? { hrAvg: 69, hrv: 22, tempDev: 1.5 } : {}); for (const i of [3, 4, 5]) LS.add(over, 'symptom', { name: 'Sick', severity: 2 }, { at: SC.addDays(T, -i) + 'T09:00' });
 assert.doesNotMatch(open(over, '12:00', help), /Readiness/); assert.match(open(over, '12:00', x => { x.tab('trends'); x.click('vpts', 'readiness'); }), /Mostly from the days you were unwell/);
 console.log('advice: round two ok');
+
+// 15. A heart that climbed for two months and is back for two weeks is not climbing. One week down isn't enough to say so.
+const PK = require('../assets/web/js/longpick.js'), line = a => a.map(v => ({ bpm: v, src: 'ring' })), up = [60, 60, 60, 60, 60, 60, 60, 60, 61, 61, 67, 67, 67];
+assert.ok(PK.slide(line(up))); assert.ok(PK.slide(line(up.concat(67, 61)))); assert.equal(PK.slide(line(up.slice(1).concat(61, 61))), null);
+// 16. A timed run waits on Fitness too when the roadmap holds it back for a blood pressure.
+const held = state(190, i => ({ hrAvg: i < 35 ? 66 : 55, rhr: i < 35 ? 62 : 51 })), fit = open(held, '12:00', x => { x.tab('trends'); x.click('vtopic', 'fit'); });
+assert.match(fit, /waits until you have 3 days of blood pressure/); assert.doesNotMatch(fit, /1\.5 mile run/);
+assert.match(open(held, '12:00', x => { x.tab('trends'); x.click('vtopic', 'heart'); }), /Asleep, up 11 bpm in \d months/);
+console.log('advice: round three ok');
+// 17. The push-up check names the best set already in the log.
+const pu = train(state(), '08:00', 50); pu.heightCm = 178; pu.goals = { weightLb: 170 }; pu.smoking = [{ day: '2026-06-01', v: 'n' }]; for (const i of [13, 14, 15]) { LS.add(pu, 'metric', { name: 'Systolic blood pressure', value: 112, unit: 'mmHg' }, { at: SC.addDays(T, -i) + 'T08:00' }); LS.add(pu, 'metric', { name: 'Diastolic blood pressure', value: 70, unit: 'mmHg' }, { at: SC.addDays(T, -i) + 'T08:00' }); }
+LS.add(pu, 'strength', { exercise: 'Push-up', sets: [{ reps: 12 }, { reps: 20 }] }, { at: '2026-12-16T12:00' });
+const px = open(pu, '12:00', x => x.click('mopen', 'roadmap')); assert.match(px, /Count your push-ups in one set You did 20 in a set on Dec 16/);

@@ -2314,6 +2314,11 @@
     if (!o || o.kind === 'step') return cache[k] = o;
     var key = roadKey(o), go = o.note ? ['mroadnote', key] : o.kind === 'extra' ? ['mroadtake', key] : { size: R.P.who.noSize === 'weight' ? ['mwhgo', 'kg'] : ['mwhopen', 'weight'], smoke: ['bsmoke', 'n'], bp: ['mwhgo', 'bp'], push: ['mroadfit', 'push'], test: walkTest() ? [walkTest(), ''] : ['mroadfit', ''], waist: ['mwhopen', 'weight'] }[o.k];
     if (o.k === 'size' && o.kind === 'check') { o.step = 'Add your ' + R.P.who.noSize; if (!/and/.test(R.P.who.noSize)) { o.btn = 'Add it'; o.why = 'Your fitness number needs it. One minute.'; } }
+    if (o.k === 'push' && o.kind === 'check') {
+      // A set already in the log says what to beat. It was rarely their most, so the count is still theirs to make.
+      var was = null; LS.ofType(S, 'strength').forEach(function (e) { if (e.exercise !== 'Push-up' || e.day > t || e.day < SC.addDays(t, -56)) return; (e.sets || []).forEach(function (x) { if (x.reps > 0 && (!was || x.reps > was.n)) was = { n: +x.reps, d: e.day }; }); });
+      if (was) o.why = 'You did ' + was.n + ' in a set on ' + nice(was.d, true) + '. Is that your most?';
+    }
     if (o.k === 'smoke' && o.kind === 'check') { o.step = 'Do you smoke?'; o.btn = 'No'; }
       o.act = go[0]; o.id = go[1]; o.alts = (o.k === 'smoke' && o.kind === 'check' ? [{ act: 'bsmoke', id: 'y', btn: 'Yes' }] : []).concat({ act: 'mroadoff', id: key, btn: 'Not now' });
     return cache[k] = o;
@@ -2494,6 +2499,7 @@
     h = h.replace(/<\/div>$/, '<span class="fend">' + dotMenu([['mgymoff', '', 'Turn the plan off']]) + '</span></div>');
     h += '<div class="glass card liftnow gym"><span class="kicker">Today</span>';
     if (!G && road().life.k === 'away') h += '<h2>Away</h2><p>The gym waits until you’re home. Nothing is lost.</p>';
+    else if (!G && road().life.k === 'busy' && (roadToday() || {}).why === 'busy') h += '<h2>10 minutes, anywhere</h2><p>A smaller week. No machines needed.</p>' + quietRow('mopen', 'roadmap', 'Start it on your roadmap', '');
     else if (!G) { var nx = week.filter(function (x) { return x.d > nd && x.kind !== 'free'; })[0]; h += '<h2>Free today</h2><p>Next is ' + lcFirst(gymName(nx ? nx.kind : 'lift')) + ' on ' + (nx ? WDL(nx.d) : 'Monday') + '.</p>'; }
     else if (G.done) h += '<h2>' + gymDid(G.kind) + '</h2><p class="gym-when">Done for today</p>';
     else if (gymRest()) h += '<h2>Rest</h2><p>' + (gymIll() && !bodyOff(nd) && !S.restDays?.[nd] ? 'Last night’s readings look like the start of an illness. ' : '') + 'The plan waits for you. Nothing is lost.</p>';
@@ -4897,7 +4903,7 @@
     /* Under the chart, one short list (Everett's pick, Jan 2027): the week against its targets, what would help, then two
        folds that hold every reading and every way on. Without a chart the readings are the page, so they stand open. */
     var rows = T.map(targetLine);
-    if (s.k === 'heart' && roadSlide()) rows.unshift(quietRow('mopen', 'roadmap', 'Your heart rate is climbing', '<em class="dn">Needs work</em>'));
+    if (s.k === 'heart' && roadSlide()) rows.unshift(quietRow('mopen', 'roadmap', 'Asleep, up ' + Math.round(roadSlide().by) + ' bpm in ' + roadSlide().months + ' months', '<em class="dn">Needs work</em>'));
     else if (low) rows.unshift(quietRow('vpts', s.score, 'Why it needs work', ''));
     rows = bad.map(function (k) { return quietRow('mwhopen', k, bad.length > 1 || s.wh.length > 1 ? whArea(k)[1] + ' needs work' : 'Why it needs work', ''); }).concat(rows);
     if ((big) && s.k === 'heart') rows.push(quietRow('mopen', 'strain', 'Long-term stress', strainWord()));
@@ -5061,7 +5067,7 @@
     return cache.firstDay = l[0] || today();
   }
   function targetRows() {
-    var wk = weekDays(), t = today(), g = OP.plan(S, t), rows = [], left = 7 - wk.length, calm = !S.sample && !!(restWord(t) || roadAway(t) || roadIll(SC.addDays(t, -1)) || dayCtx().low);
+    var wk = weekDays(), t = today(), g = OP.plan(S, t), rows = [], left = 7 - wk.length, calm = !S.sample && !!(restWord(t) || roadAway(t) || roadIll(SC.addDays(t, -1)) || dayCtx().low || S.longPlan?.now && road().life.small);
     function dayG(d) { return OP.plan(S, d); }
     function add(name, now, goal, o) {
       var st = CL.standing(now, goal, o), soft = st.state === 'behind' && o.kind !== 'avg' && calm;
@@ -14025,13 +14031,19 @@
     if (n.why === 'road') { var rn = roadLead(); return { k: k, title: rn.step, text: rn.why, act: 'mopen', id: 'roadmap', btn: 'See the roadmap' }; }
     var w = whDo(k, a); return { k: k, title: w.title, text: w.text, act: w.act, id: w.id, btn: w.btn };
   }
+  // Why a timed walk or run has to wait, the same rule the roadmap's checks follow (longpick.js). '' when it doesn't.
+  function testHeld() {
+    if (S.sample) return ''; if (roadSafe() === false) return 'Ask your doctor before a timed walk or run.';
+    var P = WA.pressure(LS.ofType(S, 'metric').filter(function (e) { return e.day <= today(); }), SC.addDays(today(), -29));
+    return P.days.length < 3 && (roadSlide() || P.days.length && (P.s >= 130 || P.d >= 80)) ? 'A timed walk or run waits until you have 3 days of blood pressure.' : '';
+  }
   // What to do about one area: how to get its first rating, or what would raise it.
   function whDo(k, a) {
     var go = function (title, text, btn) { return { title: title, text: text, act: 'mwhgo', id: k, btn: btn }; }, page = function (title, text, id, btn) { return { title: title, text: text, act: 'mopen', id: id, btn: btn }; };
     if (a.cap) return go(a.cap.title, a.cap.text, { sleep: 'Tonight’s plan', bp: 'Log a reading', blood: 'Open labs', mood: 'Check in', gut: 'Log a bathroom visit', weight: '' }[k]);
     if (a.state === null) return {
       sleep: { title: 'Wear your ring tonight', text: 'Sleep gets its first rating after 14 nights.' },
-      fit: S.sample || S.hrAge && S.sex ? { title: 'Add a fitness test', text: 'A timed mile walk, a 1.5 mile run or a lab test all count.', act: 'mroadfit', id: '', btn: 'Add a test' } : { title: 'Add your age and sex', text: 'Fitness is compared with people like you.', act: 'mwhopen', id: 'fit', btn: 'Add them' },
+      fit: testHeld() ? { title: 'Check your push-ups', text: testHeld(), act: 'mroadfit', id: 'push', btn: 'Add a count' } : S.sample || S.hrAge && S.sex ? { title: 'Add a fitness test', text: 'A timed mile walk, a 1.5 mile run or a lab test all count.', act: 'mroadfit', id: '', btn: 'Add a test' } : { title: 'Add your age and sex', text: 'Fitness is compared with people like you.', act: 'mwhopen', id: 'fit', btn: 'Add them' },
       move: { title: 'Wear your ring in the daytime', text: 'Movement gets its first rating after 14 days with steps.' },
       str: go('Log your next strength workout', 'Two short full-body days a week is the goal.', 'Log a workout'),
       bp: go('Take your blood pressure', 'Sit quietly for five minutes first, then take two readings. Do it on 3 days.', 'Log a reading'),
