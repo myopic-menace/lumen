@@ -32,6 +32,8 @@
 - On a Sunday morning, the roadmap's look-back no longer counts the unfinished day as a whole one.
 - Weekly targets only say Behind once the days left can't comfortably hold the rest.
 - Tips no longer ask for cardio on a day the roadmap has for something else.
+- The morning summary and the Next widget name the same session as Today, and the summary says to rest on a day that looks ill.
+- The wind-down reminder is shorter, and last night's dinner is no longer suggested for breakfast.
 
 **When life changes**
 
