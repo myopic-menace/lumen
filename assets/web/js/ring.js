@@ -221,7 +221,16 @@
     // A ring that leaves sleep analysis to the phone may send no bedtime period for a night. Its 5-minute HRV blocks
     // are written while it sees sleep, so a long run of them still marks the night well enough to date its heart rate,
     // HRV and temperature. Only where there is no bedtime period, and always flagged as estimated.
-    sleepRuns(ev, PART).forEach(function (r) { if (!clash(r)) part(r, true); });
+    sleepRuns(ev, PART).forEach(function (r) {
+      if (!clash(r)) return part(r, true);
+      /* Asleep again after the ring had closed its window: it sends a longer one once that sleep is over, often an hour
+         after getting up. Until then the night goes on for as long as the hand stays still. */
+      var end = parts.reduce(function (m, p) { return p.start < r.end && p.end > r.start ? Math.max(m, p.end) : m; }, 0), to = 0;
+      var hand = end && r.end - end >= PART ? ev.filter(function (e) { return e.level && e.ts > end - 3000 && e.ts < r.end + 3000; }) : [];
+      var calm = function (a, b, most) { var m = restless(hand, a, b); return m !== null && m <= most; };
+      if (hand.length) marks.forEach(function (t) { if (t - end >= PART && t <= r.end && calm(end, t, 0.3) && calm(t - 9000, t, 0.5)) to = t; });
+      if (to) part({ start: end, end: to }, true);
+    });
     var best = {};
     joinParts(parts).forEach(function (n) {
       wakeEnd(ev, n, toUnix);
