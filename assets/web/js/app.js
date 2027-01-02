@@ -3220,10 +3220,11 @@
     logDay = today(); var o = llPlan(today()).filter(function (x) { return x.key === id; })[0];
     if (o && !o.one) go('log'); LLA.lldo(id);
   }
-  // The day, with the day before and the day after beside its name.
+  // The day, with the day before and the day after beside its name. An older day is its date under its weekday: the
+  // weekday in big letters said it twice, and WEDNESDAY broke in the middle beside the Today button.
   function dayHead(days, isToday) {
     var i = days.indexOf(cur), far = !isToday && cur < SC.addDays(today(), -1);
-    return '<div class="hdr chdr day-head"><div class="dh-day"><button data-act="prev" aria-label="Day before"' + (i > 0 ? '' : ' disabled') + '>' + ic('back') + '</button><h1><span class="sub ck">' + esc(dateKick(cur || today())) + '</span>' + (isToday ? 'Today' : far ? WD[new Date(cur + 'T12:00:00Z').getUTCDay()] : 'Yesterday') + '</h1>' +
+    return '<div class="hdr chdr day-head"><div class="dh-day"><button data-act="prev" aria-label="Day before"' + (i > 0 ? '' : ' disabled') + '>' + ic('back') + '</button><h1><span class="sub ck">' + esc(far ? WD[new Date(cur + 'T12:00:00Z').getUTCDay()] : dateKick(cur || today())) + '</span>' + (isToday ? 'Today' : far ? '<span class="dh-date">' + esc(nice(cur, true)) + '</span>' : 'Yesterday') + '</h1>' +
       (isToday ? '' : '<button data-act="next" aria-label="Day after">' + ic('chev') + '</button>') + '</div>' + (far ? '<button class="chip" data-act="totoday" aria-label="Back to today">Today</button>' : '') + samplePill() + findBtn() + gearBtn() + '</div>';
   }
   // When today's step count and active calories last changed, for the line under Today. Kept in the saved state.
