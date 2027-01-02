@@ -29,6 +29,11 @@ const hear = s => { const r = V.parse(s, shelf(), now2); return r.items.map(i =>
   ['bad sinus headache', [['symptom', 'Headache', 'symptom, strong', '']]], ['left shoulder hurts', [['symptom', 'Left shoulder pain', 'symptom', '']]], ['stressed out at work', [['mood', 'Check-in', 'stress 4 of 5', '']]],
   ['eye exam', []], ['eye mask', []], ['movie', []], ['got a shot', []], ['cut my finger', []], ['forgot my meds', []], ['missed dinner', []]
 ].forEach(x => assert.deepStrictEqual(hear(x[0]), x[1], x[0]));
+// Said one after another without a pause, everything is there. A dish of its own stays one.
+[['one huel one banana', 'Huel Black,Banana'], ['huel coffee', 'Huel Black,Caffeine'], ['eggs bacon toast coffee', 'Egg, large,Bacon,Toast, plain,Caffeine'], ['burger fries coke', 'Hamburger, large with toppings,French fries,Coke'], ['2 eggs 3 bacon', 'Egg, large,Bacon'], ['woke up with a headache took 2 advil', 'Headache,Advil'], ['20 squats 20 pushups 20 situps', 'Bodyweight squat,Push-up,Sit-up'],
+  ['peanut butter toast', 'Toast with peanut butter'], ['coffee ice cream', 'Coffee ice cream'], ['milk tea', 'Milk tea'], ['chicken pasta', 'Pasta with chicken Alfredo'], ['turkey bacon avocado sandwich', 'Turkey bacon avocado sandwich'], ['put down 500 calories for dinner', 'Dinner']
+].forEach(x => assert.strictEqual(hear(x[0]).map(i => i[1]).join(), x[1], x[0]));
+{ const b = V.parse('bench 135 for 10 155 for 8 175 for 5', shelf(), now2).items[0].fields.sets; assert.deepStrictEqual(b.map(x => [x.reps, Math.round(x.kg * 2.20462)]), [[10, 135], [8, 155], [5, 175]]); }
 assert.ok(!/Salmon/.test(JSON.stringify(hear('chicken rice broccoli')))); assert.ok(/Salmon/.test(JSON.stringify(hear('salmon and broccoli'))));
 ['shot of vodka', 'movie theater popcorn', 'crab legs', 'donut holes'].forEach(x => assert.strictEqual(hear(x)[0][0], 'food', x));
 console.log('saidmore: ok');

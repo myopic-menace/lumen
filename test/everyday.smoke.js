@@ -120,6 +120,10 @@ A = open(W, 12); check('a walk the ring logs is never due', !/Walk/.test((A.html
 // What was typed is called by its own name, and a dose still to take is there once.
 { const T = q => search(open(base()), q).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'); check('coffee is called coffee', /\|Coffee\|about 95 mg caffeine\|/.test(T('coffee'))); check('a walk asks how long', /\|Walk\|how long\?\|/.test(T('went for a walk'))); check('a run is called a run', /\|Run\|30 min\|/.test(T('ran 30 min')));
   const M = base(); LS.saveItem(M, 'supplement', { name: 'Magnesium glycinate', dose: 2, unit: 'capsule', tod: 'morning', daily: true }); const h = search(open(M), 'magnesium'); check('one row for one dose', (h.match(/Magnesium glycinate/g) || []).length === 1 && /llsuppgo/.test(h)); }
+// The card of what Lumen heard says one time once, lights no time that isn't it, and a time picked there moves everything said with it.
+{ const q = 'this morning i had oatmeal and a coffee'; A = open(base(), 11); search(A, q); A.click('xhear', q); const t = () => A.text().replace(/\s+/g, ' ');
+  check('the time is said once', (t().match(/8:00 AM/g) || []).length === 1 && !/typical amount/.test(t()), A); A.click('lvmeal', 'breakfast'); A.click('lvsave'); A.flush();
+  check('both move', live(A).length === 2 && live(A)[0].at === live(A)[1].at, A); check('no errors', !A.errors.length, A); }
 // What is private opens its own page and is never offered as a tag.
 check('private words open their page', /data-act="llkind" data-id="sex"/.test(search(open(base()), 'had sex')) && !/llastag/.test(search(open(base()), 'had sex')));
 // A journal entry is called that once saved, not by its whole text.

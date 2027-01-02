@@ -388,7 +388,7 @@
       }
       else left.push(w[0]);
     } else if (/\bweigh(?:t|ed)?\b/.test(raw) && /\d{4}/.test(raw)) left.push(raw.trim());
-    var fm = raw.match(/\b(?:feel|feeling|felt|mood(?: is| was)?)\s+(?:like\s+(?:a\s+)?)?(?:(\d)(?:\s*(?:\/|out of)\s*(?:5|five))?|([a-z]+))/);
+    var fm = raw.match(/\b(?:feel|feeling|felt|mood(?: is| was)?)\s+(?:like\s+(?:a\s+)?)?(?:(?:a bit|a little|kind of|kinda|pretty|really|so|very|super)\s+)?(?:(\d)(?:\s*(?:\/|out of)\s*(?:5|five))?|([a-z]+))/);
     if (fm && /\b(not|n'?t|n’t|never|hardly|dont|didnt|isnt)\s+(?:\w+\s+)?$/.test(raw.slice(0, fm.index)) || fm && /^not?$/.test(fm[2] || '')) { left.push(fm[2] === 'not' || fm[2] === 'no' ? raw.slice(fm.index).split(/[,.;]| and /)[0].trim() : ('not ' + fm[0])); fm = null; }
     if (fm) {
       var sc = fm[1] ? +fm[1] : FEEL[fm[2]];
@@ -399,7 +399,30 @@
     }
 
     var div = 1, vagueMeal = '';
-    pieces(raw, keep).forEach(function (p0, pi) {
+    /* "One huel one banana", "eggs bacon toast coffee": things one after another without a pause. They are taken apart only when every
+       part is a food, drink or supplement by its whole name, and the words together are not one. */
+    function exact(w) {
+      var t = toks(w).join(' '); if (!t) return '';
+      if (/^(?:coffee|tea|water|espresso|latte|diet coke|coke)$/.test(t)) return 'drink';
+      if (sups.some(function (x) { return toks(x.name).join(' ') === t; })) return 'drink';
+      if (foods.some(function (x) { return toks(x.name).join(' ') === t || shortWords(x.name).join(' ') === t; })) return 'mine';
+      var b = FD.find(w); return b && !b.near && (toks(b.x.name.split(',')[0]).map(stem).join(' ') === toks(w).map(stem).join(' ') || /^(?:fries|burgers?|cheeseburgers?|wings|nuggets|chips|steak|chicken|rice|oj|milk|cookies?|salad|sausages?|hash browns?)$/.test(w.trim())) ? 'food' : '';
+    }
+    function apart(p) {
+      var lead = /^ ?(?:(?:i |we )?(?:just )?(?:had|ate|have) )?/.exec(p)[0], ws = p.slice(lead.length).trim().split(' ');
+      if (ws.length < 2 || ws.length > 10 || !/^[a-z0-9 ]+$/.test(p) || /\b(?:with|of|from|at|for|in|on|to|or|no|not|without|x|last|this|yesterday|today|tonight|sans|min|mins|minutes?|hours?|miles?|cal|calories|kcal|g|oz|mg|ml|took|drank|sharedby|sharedend)\b|\bsans|\d{2}|\bmilk (?:tea|coffee)|\b(?:tea|coffee) milk/.test(p)) return [p];
+      var N = /^(?:an?|one|two|three|four|five|six|half|\d)$/, whole = ws.slice(N.test(ws[0]) ? 1 : 0).join(' ');
+      if (exact(whole) || foods.some(function (x) { var n = toks(x.name); return toks(whole).every(function (w) { return n.indexOf(w) >= 0; }); }) || /\b(?:sandwich|wrap|salad|bowl|soup|burrito|tacos?|omelet(?:te)?|sub|burger|pasta|quesadilla|melt|casserole|stir ?fry|smoothie|shake|cake|cookies?|ice cream|yogurt|creamer|pizza|plate|bagel|biscuit|muffin|bar|sauce|roll)$/.test(whole) && !N.test(ws[0])) return [p];
+      var out1 = [], kinds = [], counted = 0, i = 0;
+      while (i < ws.length) {
+        var q = N.test(ws[i]) ? 1 : 0, j, k = ''; if (q && ws[i] === 'half' && ws[i + 1] === 'a') q = 2;
+        for (j = ws.length; j > i + q; j--) if ((k = exact(ws.slice(i + q, j).join(' ')))) break;
+        if (!k) return [p];
+        if (q && i) counted++; out1.push(ws.slice(i, j).join(' ')); kinds.push(k); i = j;
+      }
+      return out1.length > 1 && (out1.length > 2 || counted || kinds.indexOf('drink') >= 0) ? out1 : [p];
+    }
+    pieces(raw, keep).reduce(function (l, p) { return l.concat(apart(p)); }, []).forEach(function (p0, pi) {
       cur = pi;
       var dm = /\bsharedby(\d)\b/.exec(p0), over = /\bsharedend\b/.test(p0); if (dm) div = +dm[1];
       if (dm || over) p0 = p0.replace(/\bshared(?:by\d|end)\b/g, ' ').replace(/\s+/g, ' ').trim();
@@ -566,7 +589,7 @@
         var ml = waterMl(wq, unit, units), z = sized(p), many = z && leadQty(z.rest).q; // "two 16 oz waters"
         if (many) ml = Math.round(z.ml * many);
         // No amount said: the glass or bottle this person usually logs.
-        else if (!um && (q === null || q <= 4) && opts.water > 0) ml = Math.round(opts.water * (q || 1));
+        else if (!um && (q === null || q <= 4)) ml = Math.round((opts.water > 0 ? opts.water : waterMl(null, null, units)) * (q || 1));
         else if (um && unit === 'glass' && /\b(?:big|large|tall|huge) glass/.test(p)) ml = Math.round((wq || 1) * 473);
         if (!(ml >= 1 && ml <= 10000)) { left.push(p); return; }
         put({ type: 'water', fields: { ml: ml }, label: 'Water', detail: (units === 'us' ? Math.round(ml / 29.57) + ' oz' : ml + ' ml') });
