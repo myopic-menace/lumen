@@ -123,4 +123,41 @@ t('it earns what the same walk earned when it was logged by tap: moderate minute
   run(S);
   assert.deepStrictEqual(LG.train(live(S)), { mod: 32, vig: 0, str: 0 });
 });
+const ex = (type, from, to, o) => { const ms = h => Date.parse(`${D}T${h}:00-07:00`); return { o: o || 'com.example.fit', type, s: ms(from), off: -7 * 3600, min: (ms(to) - ms(from)) / 60000 }; };
+const bring = (S, ...x) => { const L = HC.auto({ ex: x }, S).entries; L.forEach(e => LS.add(S, e.type, e.fields, { id: e.id, at: e.at, src: 'hc' })); run(S); return L.length; };
+const say = S => live(S).map(e => (e.activity || e.name) + ' ' + e.min).sort();
+t('a bike ride or a hike from another app replaces the walk the ring guessed', () => {
+  for (const [type, name] of [[4, 'Biking 50'], [21, 'Hiking 50'], [45, 'Strength training 50']]) {
+    const S = make(mv('10:02', '10:45', 5)); run(S);
+    assert.strictEqual(bring(S, ex(type, '10:00', '10:50')), 1);
+    assert.deepStrictEqual(say(S), [name]);
+  }
+  const S = make(mv('10:02', '10:30')); run(S); // the same walk: the ring's stays. A much longer one knew more of it.
+  assert.strictEqual(bring(S, ex(53, '10:00', '10:32')), 0);
+  assert.strictEqual(bring(S, ex(53, '10:00', '11:00')), 1); assert.deepStrictEqual(say(S), ['Walking 60']);
+  const E = make(mv('10:02', '10:45')); LS.update(E, run(E)[0].id, { note: 'With the dog' }); // touched by hand: it stays
+  assert.strictEqual(bring(E, ex(4, '10:00', '10:50')), 0);
+});
+t('a run first taken for a walk still comes in from another app', () => {
+  const S = make(mv('10:00', '10:12', 5)); run(S); S.days[D].moves = [mv('10:00', '10:40', 9)]; run(S); assert.deepStrictEqual(say(S), []);
+  assert.strictEqual(bring(S, ex(33, '10:00', '10:40')), 1);
+});
+t('a deleted walk does not come back as a walk', () => {
+  const S = make(mv('10:00', '10:40')); LS.remove(S, run(S)[0].id);
+  assert.strictEqual(bring(S, ex(53, '10:00', '10:40')), 0);
+});
+t('a long workout typed at its start leaves an earlier walk, and an earlier ride, alone', () => {
+  const S = make(mv('06:49', '07:54'), mv('09:12', '10:20')); run(S);
+  LS.add(S, 'cardio', { activity: 'Walk', min: 68 }, { at: D + 'T09:12' }); run(S);
+  assert.deepStrictEqual(say(S), ['Walk 65', 'Walk 68']);
+  const T = make(mv('08:37', '08:52', 5), mv('09:48', '11:07', 5)); run(T); bring(T, ex(4, '08:37', '08:52'));
+  LS.add(T, 'cardio', { activity: 'Hike', min: 79 }, { at: D + 'T09:48' }); WK.settle(T, LS, D); run(T);
+  assert.deepStrictEqual(say(T), ['Biking 15', 'Hike 79']);
+});
+t('a walk that stepped aside comes back when the ring later shows it was another one', () => {
+  const S = make(mv('06:07', '06:35')); run(S);
+  LS.add(S, 'cardio', { activity: 'Hike', min: 64 }, { at: D + 'T07:00' }); run(S); assert.deepStrictEqual(say(S), ['Hike 64']);
+  S.days[D].moves.push(mv('07:00', '08:04')); run(S); assert.deepStrictEqual(say(S), ['Hike 64', 'Walk 28']);
+  LS.remove(S, live(S).filter(e => e.activity === 'Hike')[0].id); run(S); run(S); assert.deepStrictEqual(say(S).length, 2); // the hike itself is now the ring's to log
+});
 console.log(n + ' automatic walk checks passed');

@@ -1079,7 +1079,7 @@
       r.moves.forEach(function (m) {
         var id = WK.idOf(m); if (seen[id] || WK.isWalk(m)) return;
         if (S.workout && stampOf(S.workout.t0) < m.end && m.start < stampOf(S.workout.endAt || Date.now())) return; // the one being timed here is not saved yet
-        if (!S.log.some(function (x) { return WK.covers(x, m, S.log); })) out.push({ id: id, day: d, m: m });
+        if (!S.log.some(function (x) { return WK.covers(x, m, S.log, r.moves); })) out.push({ id: id, day: d, m: m });
       });
     });
     return out;
@@ -14021,6 +14021,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       plan.entries.forEach(function (e) {
         try { added.push(LS.add(S, e.type, e.fields, { id: e.id, at: e.at, src: 'hc' })); } catch (x) { }
       });
+      if (added.length) try { WK.run(S, LS, today()); } catch (x) { } // a walk the ring guessed gives way to them
       sd.forEach(function (d) { var h = S.days[d] = S.days[d] || { src: 'hc' }; h.steps = plan.steps[d]; h.stepsSrc = 'hc'; h.stepsSource = built.days[d].stepsSource; });
       stepsSeen(stepsWas);
       save(); render();

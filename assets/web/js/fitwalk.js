@@ -122,8 +122,9 @@
     var h0 = height(x.fix, t0), h1 = height(x.fix, t); if (h0 !== null && h1 !== null && Math.abs(h1 - h0) > 16) return { why: 'hill' };
     var bs = beats(x.hr, q, t); if (bs.length < (t - q) / 9000) return { why: 'hr' };
     var hr = mean(bs), share = (hr - x.rest) / (x.max - x.rest); if (share < 0.3) return { why: 'easy' };
-    if (x.age < KLINE[0] || x.age > KLINE[1]) {
-      var q2 = quiet(x); if (q2.why) return q2;
+    // Under 12 minutes is a jog for nearly everyone, and the equation is for walking: it read a jogger about 9 too high.
+    var ran = mins < 12; if (ran || x.age < KLINE[0] || x.age > KLINE[1]) {
+      var q2 = quiet(x); if (q2.why) return ran ? { why: 'pace' } : q2;
       return done('timed', q2.sea * (1 - AL.vo2Drop(x.altFt)), x, { min: r1(mins), sec: Math.round(mins * 60), hr: Math.round(hr) });
     }
     var drop = AL.vo2Drop(x.altFt), hrSea = x.rest + (hr - x.rest) * (1 - drop);

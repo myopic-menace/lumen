@@ -31,6 +31,11 @@ t('the mile matches the published equation at sea level', () => {
   const x = Object.assign(walk({ speed: FW.MILE / 14, mins: 14.5 }), { kg: 80, age: 45, sex: 'm' }), o = FW.mile(x);
   near(o.min, 14, 0.05); near(o.sea, 132.853 - 0.0769 * 80 * 2.20462 - 0.3877 * 45 + 6.315 - 3.2649 * 14 - 0.1565 * o.hr, 0.2);
 });
+t('a jogged mile is read as a run, not by the walking equation', () => {
+  const x = Object.assign(walk({ sea: 45, speed: FW.MILE / 11, mins: 11.6 }), { kg: 80, age: 38, sex: 'm' }), o = FW.mile(x);
+  assert.strictEqual(o.kind, 'timed'); near(o.sea, 45, 1.5);
+  assert.strictEqual(FW.mile(Object.assign(walk({ sea: 60, speed: FW.MILE / 13.6, mins: 14 }), { kg: 80, age: 38, sex: 'm' })).kind, 'mile');
+});
 t('the mile gives the same person the same sea-level figure wherever they walk it', () => {
   const who = { kg: 80, age: 45, sex: 'm' }, go = ft => FW.mile(Object.assign(walk({ speed: FW.MILE / 14, mins: 14.5, altFt: ft }), who)).sea;
   near(go(7000), go(0), 0.3); near(go(9500), go(0), 0.3);
