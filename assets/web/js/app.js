@@ -4567,6 +4567,11 @@
     var set = helpSet(name), w = helpWhen(at);
     return set ? '<button class="btn ghost pt-rem set" data-act="vhelpoff" data-id="' + esc(set.id) + '">' + ic('check') + 'Reminder set</button>' : '<button class="btn ghost pt-rem" data-act="vhelp" data-id="' + esc(at + '|' + name) + '" aria-label="Remind me ' + esc(w.word) + '">' + ic('bell') + esc(cap(w.word).replace(' at ', ', ')) + '</button>';
   }
+  // Points lost for nights over 9 hours, not for short ones: ill or catching up, and an earlier bedtime is no help.
+  function longNights(n) {
+    var over = 0, under = 0; spanDays(today(), n).forEach(function (d) { var v = S.days[d] ? SC.val(S.days[d], 'total') : null; if (v > 9 * 3600) over++; else if (v > 0 && v < 7.25 * 3600) under++; });
+    return over > under;
+  }
   // k: the score, part: its name, W: that part of the week when there is one. '' when there is nothing honest to say.
   // used: what this page already said, so no two parts give the same line and the two HRV parts share one.
   function helpHtml(k, part, W, used) {
@@ -4574,6 +4579,7 @@
     var wrap = function (cls, sym, t, say, body) { return '<details class="pt-help' + cls + '" data-fold="help:' + k + ':' + esc(part) + '"><summary>' + ic(sym) + '<b>' + esc(say) + '</b>' + helpTag(t) + ic('down', 'fold') + '</summary><div>' + body + '</div></details>'; };
     var X = helpFacts(), list = function () { return HE.tips(part, Object.assign({}, X, { own: helpOwn(part) })); };
     var also = function (L) { return L.length ? '<ul class="pt-also" aria-label="Also">' + L.map(function (o) { return '<li>' + ic(o.ic) + '<span>' + esc(o.say) + '</span>' + helpTag(o.tag) + '</li>'; }).join('') + '</ul>' : ''; };
+    if (!doc && part === 'Total sleep' && longNights(W ? 7 : 1)) return '';
     if (doc) return wrap(' doc', 'care', '', doc.say, '<p>' + esc(doc.why) + '</p>' + (/today/.test(doc.say) ? '' : also(list().slice(0, 2))));
     if (k === 'activity') {
       if (X.unwell) return wrap('', 'bed', '', 'Rest first', '<p>This waits until you feel well.</p>');
@@ -4782,7 +4788,7 @@
     ['readiness', 'sleep', 'activity'].forEach(function (k) {
       W[k] = pointsWeek(k);
       // During the sleep-window program bedtime belongs to the program, so nothing here asks for an earlier one.
-      var p = PO.pick(W[k], function (x) { if (B.cbti && x === 'Total sleep') return false;
+      var p = PO.pick(W[k], function (x) { if ((B.cbti || longNights(7)) && x === 'Total sleep') return false;
         // Hard sessions come after a base: nobody under 150 minutes a week is told to go harder.
         return x !== 'Hard minutes' || spanDays(SC.addDays(today(), -1), 7).reduce(function (t, d) { var v = trainOf(d); return v ? t + v.mod + 2 * v.vig : t; }, 0) >= 150; });
       if (p) { var pl = pointPlan(p.k, p.part), hp = S.sample ? null : pointHelp(p.k, pl.open); if (hp) Object.assign(pl, hp); picks.push({ s: k, pl: pl, gain: pl.gain === null ? p.gain : pl.gain }); }
@@ -6206,7 +6212,12 @@
     // earlier in the day still running (7 AM typed at 1 AM is yesterday's 7 AM), never a time still to come.
     var nowS = LS.localStamp(new Date());
     if (d === nowS.slice(0, 10) && d === base.slice(0, 10) && d + 'T' + t > nowS && LS.dayOf(S, nowS) !== d) d = LS.dayOf(S, nowS);
-    return d + 'T' + t;
+    return e && e.id ? keepEvening(e.at, d, t) : d + 'T' + t;
+  }
+  // Only the time was changed: it stays on its Lumen day. A beer at 11 PM set to 12:20 AM is later that night, not 23 hours before.
+  function keepEvening(was, d, t) {
+    if (d !== was.slice(0, 10) || t === was.slice(11, 16)) return d + 'T' + t;
+    var at = LS.stampFor(S, LS.dayOf(S, was), t); return at > LS.localStamp(new Date()) ? d + 'T' + t : at;
   }
   // " logged at 1:05 PM", or on an earlier day " logged for Tue, Dec 8, 1:05 PM".
   function loggedWhen(e) { return ' logged ' + (e.day === today() ? 'at ' : 'for ' + nice(e.day, true) + ', ') + clock(e.at.slice(11)); }
@@ -7399,7 +7410,7 @@
         if (added && flow === 'food' && added.type === 'food') { rememberFood([added]); haptic(); render(); return true; }
         if (added) { haptic(); render(); toastUndo(loggedText(added), function () { LS.remove(S, added.id); save(); render(); toast('Taken back'); }); return true; }
       }
-      else if (a === 'ldel') { if (BP.whole(S, [id]).filter(function (x) { return LS.remove(S, x); }).length) { save(); toast('Deleted'); } if (logEdit === id) logEdit = null; }
+      else if (a === 'ldel') { if (logEdit === id) logEdit = null; deleteWithUndo(id); return true; }
       else if (a === 'lhrclear') {
         var hrWas = S.hrz && S.hrz[id]; if (!hrWas) return true;
         delete S.hrz[id]; cache = {}; save(); keepInputs();
@@ -8963,7 +8974,7 @@
      row are one change. */
   function llFixSave(typed, key, x0) {
     var s = ll.sheet, es = llFixed(s), e = es[0]; if (!e || !s.was) return;
-    var at = llVal('ll-day') + 'T' + llVal('ll-at'), p = llPair(e), q = LLQ[e.type], put = function (x, f) { LS.update(S, x.id, f); }, was = s.was, mine = s.arg,
+    var at = keepEvening(e.at, llVal('ll-day'), llVal('ll-at')), p = llPair(e), q = LLQ[e.type], put = function (x, f) { LS.update(S, x.id, f); }, was = s.was, mine = s.arg,
         snap = JSON.parse(JSON.stringify(BP.whole(S, s.arg.split(' ')).map(function (i) { return LS.find(S, i); }).filter(Boolean))), past = s.past = s.past || [];
     key = typed ? typed.id : key;
     if (at.length < 16) return; if (at === e.at.slice(0, 16)) at = e.at; llNeed(at.slice(0, 16) <= LS.localStamp(new Date()).slice(0, 16), 'That time hasn’t come yet');
@@ -8977,6 +8988,7 @@
     }
     // After typing, the page stays as it is: drawing it again here would swallow the tap that left the box.
     save(); if (typed) typed.defaultValue = typed.value; else llDraw();
+    var dd = document.getElementById('ll-day'); if (typed && dd && at.slice(0, 10) !== dd.value) dd.value = at.slice(0, 10);
     var top = past[past.length - 1], t = Date.now();
     if (top && top.key === key && t - top.t < 6000) top.t = t; else past.push({ key: key, t: t, es: snap, x: x0 });
     var back = function () {

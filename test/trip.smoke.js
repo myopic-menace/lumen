@@ -36,6 +36,16 @@ for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
   check('the check-in can be done', P.has('qstart', 'morning'), P.A.text());
   P.click('qstart', 'morning'); P.click('qpick', 'energy:3'); P.click('qpick', 'stress:2'); for (let i = 0; i < 9 && P.has('qnext'); i++) P.click('qnext');
   check('the morning check-in ends the night', !P.st().nightOpen && P.st().days[day(21)].total >= 3 * 3600, JSON.stringify(P.st().nightOpen));
+  // Only the time of an entry is changed: it stays on its day, past midnight too, and Undo brings back a deleted one.
+  await P.at(at(day(21), 900), false); P.A.tab('log'); const S0 = P.st(); LS.add(S0, 'food', { name: 'Burrito', qty: 1, unit: 'item', kcal: 900 }, { at: day(20) + 'T23:10' }); P.state = S0; await P.open(); await P.settle();
+  const e = () => P.st().log.find(x => x.name === 'Burrito' && !x.del), set = (d, t) => { P.A.tab('log'); P.click('llday', day(20)); P.click('llfix', e().id); P.A.field('ll-day', d); P.A.field('ll-at', t); P.A.els.view.handlers.change({ target: { id: 'll-at' } }); P.A.flush(); };
+  set(day(20), '00:20'); check('11:10 PM set to 12:20 AM is later that night', e().at === day(21) + 'T00:20' && e().day === day(20), JSON.stringify(e()));
+  set(day(21), '22:45'); check('and back to 10:45 PM is that evening', e().at === day(20) + 'T22:45' && e().day === day(20), JSON.stringify(e()));
+  set(day(19), '08:00'); check('another date is taken as it is typed', e().at === day(19) + 'T08:00', JSON.stringify(e()));
+  const id = e().id; P.click('ledit', id); P.click('ldel', id); check('deleted from its page', !e()); P.A.undo(); check('and Undo brings it back', !!e() && e().id === id);
+  // A night of ten hours loses points for being long: an earlier bedtime is no help for that.
+  const S1 = P.st(); S1.days[day(21)].total = 10 * 3600; P.state = S1; P.ringNear = false; await P.open(); await P.settle(); P.A.tab('today'); P.A.ring('sleep');
+  check('a long night is not answered with an earlier bedtime', /Total sleep 10h 00m (?!Lights out|Phone away|Last coffee)/.test(P.A.text()), P.A.text().slice(0, 900));
   check('no page error', !P.A.errors.length, P.A.errors.join('\n'));
   console.log(bad ? bad + ' of ' + n + ' failed' : 'trip.smoke.js: ' + n + ' checks passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
