@@ -1006,6 +1006,8 @@ public class MainActivity extends Activity {
                 return launch(cb, REQ_TREE, new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE));
             }
             case "setReminders": return Phone.setReminders(this, a.getJSONArray("items"), a.optInt("bundle", 5)) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
+            case "remindersShown": return o.put("keys", Phone.shown(this)).toString();
+            case "remindersClear": Phone.clear(this, a.getJSONArray("keys")); return "{\"ok\":true}";
             case "setWidget": return Phone.setWidget(this, a.getJSONObject("data")) ? "{\"ok\":true}" : "{\"ok\":true,\"held\":true}";
             case "takeActions": o.put("items", Phone.takeActions(this)); return o.toString();
             case "ackActions": Phone.ackActions(this, a.getJSONArray("ids")); return "{\"ok\":true}";

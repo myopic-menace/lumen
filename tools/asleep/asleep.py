@@ -73,7 +73,8 @@ r = sh('am instrument -w asleep.host/.Host'); check('two widgets are on the home
 print('▸ A reminder while the phone sleeps')
 at = now() + 75000
 put('bg.json', json.dumps({'move': {'on': False}, 'morning': {'on': False}, 'hr': {'on': False}}))
-put('reminders.json', json.dumps({'bundle': 0, 'zone': 'America/Denver', 'items': [{'at': at, 'key': 'n:test', 'title': 'Made-up reminder', 'text': 'x'}]}))
+put('reminders.json', json.dumps({'bundle': 0, 'zone': 'America/Denver', 'items': [{'at': at, 'key': 'n:test', 'title': 'Made-up reminder', 'text': 'x'},
+    {'at': at, 'key': f's:gone:{day}:morning', 'title': 'No longer needed', 'text': 'x', 'taken': True}]}))
 told(); end(); asleep()
 got = until(lambda: 'Made-up reminder' in posted() and now(), 240)
 check('it comes within half a minute of its time', got and got - at < 30000, f'{(got - at) / 1000:.0f} s after' if got else 'never')
@@ -126,7 +127,8 @@ had = glasses(); end(); front(); sh('input keyevent 3'); time.sleep(2); p = pid(
 sh(f'am broadcast -a com.ev.lumen.WATER -n {PKG}/.Phone'); time.sleep(1)
 made = day_read('run', False); until(filled, 60, 0.5)
 check('the glass is saved in the background', glasses() == had + 1 and not js('actions.json').get('items'), f'{had} before, {glasses()} now')
-front(); sh('input keyevent 3'); time.sleep(3)
+front(); sh('input keyevent 3'); time.sleep(3); left = posted()
+check('opening Lumen takes down the reminder that is no longer needed, and no other', 'No longer needed' not in left and 'Made-up reminder' in left, left[:300])
 check('and still there after Lumen was opened and left again', glasses() == had + 1 and pid() == p, f'{glasses()} glasses' + ('' if pid() == p else ', but Lumen had been ended meanwhile'))
 
 print('▸ Android takes the page\'s memory back halfway')

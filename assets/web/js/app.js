@@ -402,6 +402,23 @@
       // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
       return { bundle: bgS().bundle, items: HE.reminders(S, Date.now()).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
   }
+  /* A reminder still in the phone's shade for something that has been logged in Lumen since: it goes. Only when the log
+     says so; one that isn't about a log entry stays until it is swiped away. */
+  function reminderDone(key) {
+    var p = String(key).split(':'), k = p[0];
+    if (k === 's') return !!suppState(p[2])[p[1] + '|' + p[3]] || !LS.items(S, 'supplement').some(function (x) { return x.id === p[1]; });
+    if (k === 'f') return FY.slots(S, p[2], LS.forDay(S, p[2]), LS.localStamp(new Date())).some(function (s) { return s.routine.id === p[1] && s.key.replace(/\D/g, '').slice(-4) === p[3] && /^(done|skipped|covered)$/.test(s.state); });
+    if (k === 'q') return ((S.quizDone || {})[p[1] === 'm' ? 'morning' : 'evening'] || '') >= p[2];
+    if (k === 'c') return LS.forDay(S, p[2]).some(function (e) { return p[1] === 'oral' ? e.type === 'oral' : e.type === 'skin' && e.routine === p[1]; });
+    if (k === 'glp') return GL.doses(S.log).some(function (e) { return e.day >= p[1]; });
+    return false;
+  }
+  function shadeTidy() {
+    var l = (call('remindersShown') || {}).keys;
+    if (!Array.isArray(l) || !l.length) return;
+    l = l.filter(function (k) { try { return reminderDone(k); } catch (e) { return false; } });
+    if (l.length) call('remindersClear', { keys: l });
+  }
   // What the home screen widgets show, per day.
   function widgetArgs() {
     var wd = { dayStart: HB.settings(S).dayStart, day: HB.today(S), made: Date.now() }, nx = null;
@@ -421,6 +438,7 @@
       try { hcSexSync(); } catch (e) { }
       try { hcAllSync(); } catch (e) { }
       phoneOnce('setReminders', reminderArgs());
+      try { shadeTidy(); } catch (e) { }
       try { phoneOnce('bgSet', { cfg: bgConfig() }); } catch (e) { }
       var wd = widgetArgs();
       phoneOnce('setWidget', { data: wd }, JSON.stringify(Object.assign({}, wd, { made: 0 }))); // made is only the time this was built

@@ -197,6 +197,23 @@ public final class Phone extends BroadcastReceiver {
         Fired.prune(m, System.currentTimeMillis());
         return m;
     }
+    private static android.os.Bundle keyed(String key) { android.os.Bundle b = new android.os.Bundle(); b.putString(KEY, key); return b; }
+    private static final String KEY = "lumen.key";
+    /* The reminders in the shade now, by their keys: what gets logged in Lumen itself takes its own one down. */
+    static JSONArray shown(Context c) {
+        JSONArray l = new JSONArray();
+        try {
+            for (android.service.notification.StatusBarNotification s : c.getSystemService(NotificationManager.class).getActiveNotifications()) {
+                String k = s.getNotification().extras.getString(KEY);
+                if (k != null) l.put(k);
+            }
+        } catch (RuntimeException e) { App.logError(c, "reminders shown: " + e); }
+        return l;
+    }
+    static void clear(Context c, JSONArray keys) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        for (int i = 0; i < keys.length(); i++) cancelDone(nm, keys.optString(i).hashCode());
+    }
     /* How many reminders are still to come. */
     static int waiting(Context c) {
         JSONArray l = readJson(c, "reminders.json").optJSONArray("items");
@@ -240,6 +257,7 @@ public final class Phone extends BroadcastReceiver {
             if (act.matches("[a-z]{2,20}")) open.putExtra("lumenAct", act).putExtra("lumenId", "");
             Notification.Builder b = new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_mono)
+                .addExtras(keyed(key))
                 .setContentTitle(r.optString("title"))
                 .setContentText(r.optString("text"))
                 .setAutoCancel(true)
