@@ -64,6 +64,15 @@ const at2 = s => V.parse(s, shelf(), now2).items.map(i => i.type + ' ' + (i.at |
 [['hule at noon', 'Huel Black'], ['magnesuim', 'Magnesium'], ['vitmin d', 'Vitamin D'], ['headahce', 'Headache'], ['benhc 185 3x5', 'Bench press'], ['cofee', 'Caffeine'], ['wieght 181', 'Weight'], ['hule lsat night', 'Huel Black']].forEach(x => assert.strictEqual(hear(x[0]).map(i => i[1]).join(), x[1], x[0]));
 ['beach day', 'tried a new creatin test', 'heel pain', 'wafer cookies', 'sake', 'journal: felt tierd', 'Hulu and a wight'].forEach(s => assert.strictEqual(V.spell(s, shelf()), s));
 assert.strictEqual(V.spell('glycinatte 2', (() => { const s = shelf(); LS.saveItem(s, 'supplement', { name: 'Magnesium glycinate', dose: 2, unit: 'capsule' }); return s; })()), 'glycinate 2');
+// Dictation that writes its numbers out, or hears a name as another word.
+[['weight one eighty one point two', 'Weight 181.2 lb'], ['one eighteen over seventy six', 'Blood pressure 118 over 76'], ['bench two forty three by five', 'Bench press 3 × 5 at 240 lb'], ['sixteen ounces of water', 'Water 16 oz'], ['five grams creatine', 'Supplement Creatine, 5 g'], ['fuel and a coffee', 'Huel Black 1 bottle · 400 kcal,Caffeine 95 mg, coffee (typical)'], ['energy four', 'Check-in energy 4 of 5'], ['seven eleven coffee', 'Caffeine 95 mg, coffee (typical)']].forEach(x => assert.strictEqual(hear(x[0]).map(i => i[1] + ' ' + i[2]).join(), x[1], x[0]));
+[['huel at nine thirty am', '09T09:30'], ['nine thirty huel', '09T09:30'], ['9:05 coffee', '09T09:05'], ['coffee at seven am', '09T07:00']].forEach(x => assert.strictEqual(V.parse(x[0], shelf(), now2).items[0].at.slice(8), x[1], x[0]));
+assert.ok(!V.parse('fuel at nine', fresh(), now2).items.length, 'fuel is only a Huel for someone who has one');
+// Small things are counted by the piece, never by the ounce, the cup or the order.
+[['15 fries', 137], ['8 almonds', 57], ['5 strawberries', 20], ['10 shrimp', 70], ['10 cheez its', 51], ['2 squares of dark chocolate', 113], ['2 fries', 730], ['2 oz almonds', 328]].forEach(x => { const f = V.parse(x[0], shelf(), now2).items[0].fields; assert.ok(Math.abs(f.kcal - x[1]) <= 2, x[0] + ' ' + f.kcal); });
+{ const s = shelf(); LS.saveItem(s, 'food', { name: 'Almonds', qty: 1, unit: 'oz', kcal: 164 }); assert.strictEqual(V.parse('8 almonds', s, now2).items[0].fields.kcal, 57); }
+assert.strictEqual(V.spell('pad thais and beans', shelf()), 'pad thais and beans');
+assert.ok(!V.parse('10 rice', shelf(), now2).items.length, 'ten of something kept by the cup is asked, not guessed');
 // An hour with no am or pm goes by when that very thing is usually had, and never lands at three in the morning.
 { const W = fresh(); for (let i = 2; i < 8; i++) { LS.add(W, 'food', { name: 'Huel Black', qty: 1, unit: 'bottle', kcal: 400 }, { at: '2026-12-0' + i + 'T09:00' }); } LS.saveItem(W, 'supplement', { name: 'Vitamin D3', dose: 1, unit: 'softgel', tod: 'morning' });
   const at = (q, now) => { const r = V.parse(q, W, { now, day: '2026-12-09', hour: +now.slice(11, 13), tags: ['Nap'], water: 0 }).items[0]; return r.at; };

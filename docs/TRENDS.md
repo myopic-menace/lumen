@@ -165,6 +165,9 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
 - A slip of the thumb is read as the word that was meant (`spell` in voice.js): one letter off from exactly one everyday word, or from a
   long word in the name of a food or supplement of your own. Real words that lie that close (`SOUND`, from the npm list `wordlist-english`),
   every word of the food list and your own names stay as typed. Adding to `SPELL` means adding its real-word neighbors to `SOUND`.
+- Small things are counted by the piece (`PIECES` in foods.js): 15 fries are fifteen fries, not fifteen orders. Six or more of anything else kept
+  by the cup, ounce or plate is asked, not guessed.
+- Numbers said as words become figures first (`figs` in said.js). "Nine thirty" is a time unless a weight or a load is meant.
 - Two things in one sentence each keep their own hour. An evening food makes only its own hour an evening one.
   "Stop taking", "refill" or "remind me" about a medicine opens its own page (`medRows`). "X gone" puts the end on that symptom's note.
 - An entry opened to change shows what it holds. Empty boxes are in "More details"; a lift's variant, load, sides, effort and note are

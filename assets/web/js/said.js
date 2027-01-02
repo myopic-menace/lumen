@@ -353,8 +353,38 @@
   /* Everyday ways of putting it, turned into the words the rest already reads. One line for each kind of thing, and only when the
      whole phrase (or the named part) says it. us: a bare number of water is ounces. */
   var T1 = '(1[0-2]|0?[1-9])(?::([0-5]\\d))?', KC = '\\d{2,4} ?-?(?:k?cals?|calories?)';
+  /* Dictation that writes its numbers out: "one eighty one" on a scale is 181, "nine thirty" is a time, "sixteen ounces" is 16 oz.
+     A lone one to nine stays a word unless a unit, a rating or a set follows or leads it: the rest already reads those. */
+  var ONES = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9 }, TEENS = { ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 },
+    TENS = { twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 }, O1 = Object.keys(ONES).join('|'), T1S = Object.keys(TEENS).join('|'), T2S = Object.keys(TENS).join('|');
+  var UNIT = '(?:fl(?:uid)? ?)?(?:oz|ounces?|grams?|milligrams?|mgs?|micrograms?|mcg|milliliters?|ml|liters?|litres?|iu|minutes?|mins?|hours?|hrs?|miles?|kilometers?|km|pounds?|lbs?|kilos?|kgs?|calories?|cals?|reps?|sets?|percent|pills?|capsules?|tablets?|softgels?|gummies|drops|sprays|puffs)';
+  function figs(text) {
+    var s = String(text || '').replace(/\bmilligrams?\b/gi, 'mg').replace(/\bmicrograms?\b/gi, 'mcg').replace(/\b(?:7|seven)[- ]eleven(?:[’']?s)?(?= [a-z])(?! (?:am|pm))/gi, '').replace(/\b(?:(?:7|9|12|seven|nine|twelve)[- ]|multi[- ]?)grain (?=bread|toast|bagel)/gi, 'whole wheat ');
+    if (!new RegExp('\\b(?:' + O1 + '|' + T1S + '|' + T2S + '|hundred|too?|for)\\b', 'i').test(s)) return s;
+    s = s.replace(/\b(twenty|thirty|fou?rty|fifty|sixty|seventy|eighty|ninety)-(?=[a-z])/gi, '$1 ');
+    var low = function (w) { w = String(w).toLowerCase(); return ONES[w] || TEENS[w] || TENS[w] || 0; }, load = /\b(?:weigh\w*|weight|scale|wait|bench\w*|squat\w*|dead ?lift\w*|press|curls?|rows?|pull ?downs?|thrusts?|lbs?|pounds?|bp|blood pressure|over|ldl|hdl|cholesterol|triglycerides|glucose|sugar)\b/i.test(s);
+    s = s.replace(new RegExp('\\b(' + O1 + ') by (' + O1 + ')\\b', 'gi'), function (x, a, b) { return low(a) + 'x' + low(b); });
+    // Hundreds and thousands as they are written out.
+    s = s.replace(new RegExp('\\b(?:(' + O1 + '|an?) thousand(?! island)(?: and)? ?)?(?:(' + O1 + '|an?) hundred(?! grand)(?: and)? ?)?(?:(?:(' + T2S + ')(?: (' + O1 + '))?|(' + T1S + ')|(' + O1 + '))\\b)?', 'gi'), function (x, th, hu, te, on, tn, o2) {
+      if (!th && !hu) return x; var sp = / $/.test(x) ? ' ' : '', v = function (w) { return /^an?$/i.test(w) ? 1 : low(w); }; return (th ? v(th) * 1000 : 0) + (hu ? v(hu) * 100 : 0) + (te ? low(te) : 0) + (on ? low(on) : 0) + (tn ? low(tn) : 0) + (o2 ? low(o2) : 0) + sp;
+    });
+    // "One eighty one", "two twenty five", "one eighteen over": hundreds said short. "Nine thirty" is a time unless a load or a weight is meant.
+    s = s.replace(new RegExp('\\b(' + O1 + '|ten|eleven|twelve) (?:(' + T2S + ')(?: (' + O1 + '))?|(' + T1S + ')|(?:oh|o) (' + O1 + '))\\b', 'gi'), function (x, a, te, on, tn, oh) {
+      var h = low(a), r = te ? low(te) + low(on || '') : tn ? low(tn) : low(oh); if (oh) return h + ':0' + r;
+      var clock = r < 60 && r % 5 === 0 && !(tn && r !== 15); if (h > 9) return clock ? h + ':' + r : x;
+      if (load || te && r >= 60 && h < 4) return h * 100 + r; return clock ? h + ':' + r : x;
+    });
+    // Tens and teens on their own. A name keeps its words: "twelve grain bread".
+    s = s.replace(new RegExp('\\b(' + T2S + ')(?: (' + O1 + '))?\\b(?! ?-?(?:grain|layer|bean))', 'gi'), function (x, t, o) { return low(t) + low(o || ''); }).replace(new RegExp('\\b(' + T1S + ')\\b(?! ?-?(?:grain|layer|bean))', 'gi'), function (x) { return low(x); });
+    s = s.replace(new RegExp('\\b(\\d+|' + O1 + '|zero) point (' + O1 + '|\\d)\\b', 'gi'), function (x, a, b) { return (/^\d/.test(a) ? a : low(a)) + '.' + (/^\d/.test(b) ? b : low(b)); });
+    s = s.replace(new RegExp('\\b(' + O1 + ') (?=(?:' + UNIT + '|[ap]\\.?m|o[’\']?clock)\\b)', 'gi'), function (x, a) { return low(a) + ' '; }).replace(new RegExp('\\b((?:sets?|reps?) of|energy|stress|mood|pain|for) (' + O1 + ')(?=$|[,.]| and | reps?)', 'gi'), function (x, a, b) { return a + ' ' + low(b); })
+      .replace(new RegExp('\\b(' + O1 + '|\\d{1,2}) by (' + O1 + '|\\d{1,2})\\b', 'gi'), function (x, a, b) { return (low(a) || a) + 'x' + (low(b) || b); });
+    // Heard as another word.
+    s = s.replace(/\btoo (?=(?:beers|eggs|coffees|capsules|pills|cups|glasses|huels|miles|hours|slices|pieces|scoops|tablets|tacos|bananas|waters|advil|tylenol)\b)/gi, '2 ').replace(/^((?:my )?(?:energy|stress|mood|pain)(?: is)?) (?:too|to)$/i, '$1 2').replace(/^((?:my )?(?:energy|stress|mood|pain)(?: is)?) for$/i, '$1 4').replace(/\bat too?$/i, 'at 2').replace(/\b(ran|walked|biked|hiked|ran about) for (?=(?:miles|km)\b)/i, '$1 4 ');
+    return s.replace(/\b(\d+) fluid (?=ounces?)/gi, '$1 ');
+  }
   function plain(text, us) {
-    var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
+    text = figs(text); var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
     var HOUR = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
     s = s.replace(/\b(?:ran|run|running|jog(?:ged)?|walk(?:ed|ing)?|did|went) on (?:the |a |my )?(treadmill|elliptical|stair ?master|rower|bike|peloton)\b/gi, '$1');
     // "Just finished a 45 minute workout", "scale said 180.6", "headache started at 2": what it was, without the telling.
@@ -381,6 +411,10 @@
     s = s.replace(/\bextra[- ]strength (tylenol|acetaminophen)\b/gi, '500 mg $1').replace(/^((?:i )?(?:took )?)([a-z]+) (\d{2,4}) ?(?:mg)?,? ?(?:x|×|times) ?(\d)$/i, function (x, a, n, mg, k) { return PILLS.test(n.toLowerCase()) ? a + k + ' ' + mg + ' mg ' + n : x; })
       .replace(/^((?:i )?(?:took |taking )?([a-z]+)(?: \d{1,4}(?: ?mg)?)?) every (?:\d{1,2}|four|six|eight|twelve)(?: to \d{1,2})? hours$/i, function (x, a, n) { return PILLS.test(n.toLowerCase()) ? a : x; })
       .replace(/^((?:i )?(?:took )?)d ?-?3 (\d{3,5})$/i, '$1vitamin d $2 iu').replace(/^((?:i )?(?:took )?)half (?:a |my )?(?:usual )?dose of (?=[a-z])/i, '$1dosex0.5 ').replace(/^((?:i )?(?:took )?)(?:(?:a )?double dose(?: of)?|2 doses of|two doses of) (?=[a-z])/i, '$1dosex2 ').replace(/\b(\d) sprays? of (?=[a-z]+$)/i, '$1 ');
+    s = s.replace(/\bchicken fries\b/gi, 'chicken strips');
+    // "Magnesium 2 capsules" is two capsules of it, and "9:30 huel" is a Huel at 9:30.
+    s = s.replace(/(^|, ?| and )((?:i )?(?:took |had )?)((?:(?!and\b)[a-z][a-z-]*)(?: (?!and\b)[a-z][a-z-]*)*?) (\d{1,2}|an?|one|two|three) (capsules?|pills?|tablets?|softgels?|gumm(?:y|ies)|scoops?)(?=$|,| and | at | this | last | yesterday)/gi, function (x, a, v, n, q, u) { return / and |^and |\b(?:with|of|plus|then|at)\b/i.test(n) ? x : a + v + q + ' ' + u + ' of ' + n; });
+    s = s.replace(/^((?:1[0-2]|0?[1-9]):[0-5]\d(?: ?[ap]\.?m\.?)?),? (?=[a-z])(?!(?:am|pm|a\.m|p\.m)\b)([^:]+)$/i, function (x, c, r) { return /\b(?:mile|run|ran|row\w*|plank\w*|pace|swim|\d ?k|at \d|am|pm|last|yesterday|hold|hang|sit|min\w*)\b/i.test(r) ? x : r + ' at ' + c; }).replace(/^((?:1[0-2]|0?[1-9]):[0-5]\d(?: ?[ap]m)?),? ([a-z][a-z ]*) yesterday$/i, '$2 yesterday at $1');
     s = s.replace(/^((?:\d+ ?-?min(?:ute)?s? (?:of )?)?)(?:did )?(?:deep breathing|breathing exercises?)(?=$| \d| for \d)/i, '$1breathwork').replace(/^(?:i )?(?:broke|broke) my fast\b/i, 'meal').replace(/^(?:i )?(?:ate|had (?:lunch|dinner|food)) at an? restaurant\b/i, 'ate out')
       .replace(/\bwedding (?:food|meal|dinner)\b/gi, 'restaurant meal').replace(/\b(?:an? )?sleeve of (?=oreos|cookies)/gi, '12 ').replace(/\b(?:an? )?sleeve of (?=(?:saltines|ritz|crackers))/gi, '35 ').replace(/\brx ?bar\b/gi, 'protein bar').replace(/\bcore power(?: elite)?(?: 42| 26)?\b/gi, 'fairlife shake');
     // Everyday names for what Lumen has under another.

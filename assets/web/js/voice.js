@@ -360,7 +360,7 @@
     if (!KNOWN) { KNOWN = Object.create(null); SPELL.concat(SOUND).forEach(function (w) { KNOWN[w] = 1; }); FD.allWords().forEach(function (w) { KNOWN[w] = 1; }); }
     var mine = null, near = null;
     return text.replace(/[a-z]+(?![a-z]*[’'\d])/gi, function (w0, at) {
-      var w = w0.toLowerCase(); if (w.length < 3 || KNOWN[w] || /[\d’']$/.test(text.slice(0, at))) return w0;
+      var w = w0.toLowerCase(); if (w.length < 3 || KNOWN[w] || KNOWN[w.replace(/e?s$/, '')] || /[\d’']$/.test(text.slice(0, at))) return w0;
       if (!mine) {
         mine = Object.create(null); near = [];
         ['food', 'supplement'].forEach(function (k) { (S && S.items && S.items[k] || []).forEach(function (x) { if (!x.del) toks2(x.name).forEach(function (n) { mine[n] = 1; if (n.length > 6) near.push(n); }); }); });
@@ -379,6 +379,8 @@
     opts = opts || {}; text = spell(text, S);
     var jr = SD.journal(text); if (jr) return { items: [jr], unknown: [], left: [], other: false, either: null, meal: '', named: '' };
     var lab = SD.panel(text, S, opts.now || opts.day); if (lab) return { items: lab, unknown: [], left: [], other: false, either: null, meal: '', named: '' };
+    // A speech app that has never met the name writes "fuel" or "heel" for a Huel that is among your foods.
+    if (/\b(?:fuels?|hewel|heels?|hughes|hugh|hulu|you[’']?ll)\b/i.test(text) && (S && S.items && S.items.food || []).some(function (x) { return !x.del && /\bhuel\b/i.test(x.name); })) text = text.replace(/\b(?:fuels?(?! up| tank| pump)|hewel|hughes|hugh|hulu)\b/gi, 'huel').replace(/^((?:i )?(?:had |drank |another |an? |\d |two )*)(?:heels?|you[’']?ll)(?=$| (?:for|at|and|this|last|yesterday)\b)/i, '$1huel');
     text = SD.plain(text, S && S.units === 'us');
     var grams = 0; // "40g protein shake": what is in it, not how much of it there was
     text = String(text || '').replace(/\b(\d{1,3}) ?g(?:rams?)?(?: of)? (?=protein (?:shake|bar|drink|smoothie|cookie)\b)/i, function (m, n) { grams = +n; return ''; });
@@ -725,7 +727,7 @@
       if (sp && (/\b(took|take|taken)\b/.test(p0) || toks(sp.name).join(' ') === toks(rest).join(' ') || matchItem(foods, rest) === null)) {
         var sfld = { name: sp.name }; if (sp.dose !== undefined) sfld.dose = sp.dose; if (sp.unit) sfld.unit = sp.unit;
         // An amount said out loud is the amount taken: "2 magnesium" is two of them, "magnesium 400 mg" is 400 mg.
-        var sm = p.match(/\b(\d[\d.]*)\s*(mg|mcg|g|iu|ml)\b/), sq = sm ? leadQty(p.replace(sm[0], ' ').replace(/\s+/g, ' ').trim()).q : q;
+        var sm = p.replace(/\bgrams?\b/g, 'g').match(/\b(\d[\d.]*)\s*(mg|mcg|g|iu|ml)\b/), sq = sm ? leadQty(p.replace(/\bgrams?\b/g, 'g').replace(sm[0], ' ').replace(/\s+/g, ' ').trim()).q : q;
         if (/^\d/.test(sp.name) && matchItem([sp], p) && toks(p).join(' ').indexOf(toks(sp.name).join(' ')) === 0) sq = null; // 5-HTP: the number is its name
         if (dx && sp.dose !== undefined) sfld.dose = sp.dose * +dx[1]; // "half a dose" is half of what one dose is
         else if (sm && toks(sp.name).join(' ').indexOf(toks(sm[0]).join(' ')) < 0) { sfld.dose = +sm[1] * (sq || 1); sfld.unit = { iu: 'IU', ml: 'mL' }[sm[2]] || sm[2]; }
@@ -775,7 +777,7 @@
       var src = it || bi && bi.x;
       if (src) {
         if (it && /^\d/.test(it.name) && FD.toks(p).join(' ').indexOf(FD.toks(it.name).join(' ')) === 0) am = { q: null, unit: null, size: null, k: 1, rest: p }; // the number is its name
-        if (it && it.unit && /^(g|gram|grams|ml|oz|ounce|ounces|kg|lb|cup|cups|tbsp|tsp)\b/.test(it.unit) && am.q !== null && !am.unit) am = { q: null, unit: null, size: am.size, k: am.k * am.q, rest: am.rest };
+        if (it && it.unit && /^(g|gram|grams|ml|oz|ounce|ounces|kg|lb|cup|cups|tbsp|tsp)\b/.test(it.unit) && am.q !== null && !am.unit && !/^pieces?$/.test((FD.share(it, am, am.rest) || {}).unit)) am = { q: null, unit: null, size: am.size, k: am.k * am.q, rest: am.rest };
         if (it && am.unit && /^(g|kg|oz|lb)$/.test(am.unit) && convert(1, am.unit, String(it.unit || '').toLowerCase().replace(/ .*$/, '')) === null && !it.grams && !FD.BASICS.some(function (x) { return x.name === it.name && x.unit === it.unit && x.grams; })) { unknown.push({ phrase: p, qty: null }); return; }
         if (!it && bi.q && am.q === null && !am.unit) am.k *= bi.q;
         food(it ? { x: it, it: it } : bi, am, pi, div); return;
