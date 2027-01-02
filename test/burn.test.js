@@ -72,4 +72,10 @@ t('only heart rate from the ring\'s exercise measurement is used (zones.js)', ()
   s.hrz['lumen-1'] = { at: D + 'T18:00', min: 30, ex: 1, bins: { 135: 1700 } };
   assert.ok(run(s, ctx).activeCalLogged > 280);
 });
+t('a workout whose time was corrected is compared with the ring at the new time', () => {
+  const Z = require('../assets/web/js/zones.js'), s = S([cardio('StairMaster', '09:00', 30, { hr: 'lumen-1', timed: 30 })], day(five(540, 30, 10)));
+  s.hrz = { 'lumen-1': { at: D + 'T18:00', min: 30, ex: 1, bins: { 135: 1700 } } };
+  const ctx = { session: e => Z.sessionFor(s, e) }, seen = run(s, ctx).activeCalLogged; s.days[D].burn5 = [];
+  assert.strictEqual(run(s, ctx).activeCalLogged - seen, 10); // the 10 the ring saw at nine are not counted twice
+});
 console.log('burn: ' + n + ' tests passed');

@@ -253,6 +253,10 @@ eq('oxygen: from the light ratio is marked an estimate', true, night12(L12.conca
 // 13. 0.126: clock. The phone's anchor pairs "now" with an older reading; the ring's own time wins.
 var ck = R.clock([{ ds: 1000000, unix: U12 }, { ds: 1036000, unix: U12 + 3600 + 900, phone: true }], []);
 eq('the ring\'s own time beats the phone\'s late one', U12 + 3000, ck(1030000));
+ck = R.clock([{ ds: 1000000, unix: U12 }, { ds: 1100000, unix: U12 + 10000 + 11000, phone: true }, { ds: 1200000, unix: U12 + 20000 }], []);
+eq('a phone anchor from a read that stopped halfway moves nothing', U12 + 10000, ck(1100000));
+ck = R.clock([{ ds: 1000000, unix: U12 }, { ds: 1100000, unix: U12 + 10000 + 11000, phone: true }], [1050000]);
+eq('after a restart the phone\'s anchor is used', U12 + 21000, ck(1100000));
 eq('the phone\'s anchor alone still dates readings', U12 + 10, R.clock([{ ds: 0, unix: U12, phone: true }], [])(100));
 // flat battery: 10 hours passed on the clock, 1 hour on the counter, one restart in between
 var two = [{ ds: 0, unix: U12 }, { ds: 36000, unix: U12 + 36000 }];
@@ -373,5 +377,16 @@ eq("the ring's own sleep samples come first", 14, night15(8, still16, beats16(18
   eq('steps by the ring: only a clear walking rhythm counts', 1100, d.stepsRing); eq('and they are never the day\'s steps', undefined, d.steps);
   put(S9 + 200000, [200, 160, 210]); eq('a run counts when its rhythm is very clear', 2700, R.build(A9.join('\n') + '\n', 80).days['2026-12-11'].stepsRing);
   eq('a file without them says nothing', undefined, R.build(txt.replace(/E 7[ef].*\n/g, ''), 80).days['2026-12-11'].stepsRing);
+})();
+// The ring off the finger for hours: the phone paired "now" with an old reading, and every reading near it moved by as much.
+(function () {
+  var le = function (v) { return hx([v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]); }, U = Date.UTC(2026, 11, 11, 15) / 1000, S = 8000000;
+  var own = function (h) { return 'E 42 ' + (S + h * 36000) + ' ' + le(U + h * 3600) + '0000000000'; }, late = 'A ' + (S + 2 * 36000) + ' ' + (U + 5 * 3600);
+  var at = function (lines, h) { var P = R.parse(lines.join('\n') + '\n'); return (R.clock(P.anchors, P.boots)(S + h * 36000) - U) / 3600; };
+  eq('a late anchor moves nothing before or after it', [1.9, 2.1], [at([own(0), late, own(8)], 1.9), at([own(0), late, own(8)], 2.1)]);
+  eq('nor when it is the newest thing in the file', 2, at([own(0), late], 2));
+  eq('without the ring\'s own clock a later anchor shows it', 2, at(['A ' + S + ' ' + U, late, 'A ' + (S + 8 * 36000) + ' ' + (U + 8 * 3600)], 2));
+  eq('after a flat battery the anchor is the truth', 5, at([own(0), 'E 41 ' + (S + 36000) + ' 00', late], 2));
+  var since = R.parse([own(0), late, own(8), 'E 5d ' + (S + 4 * 36000) + ' 3728'].join('\n') + '\n', U + 4.5 * 3600); eq('the cut for a short sync goes by the same clock', S + 4.5 * 36000, since.windowDs);
 })();
 console.log(n + ' ring tests passed');

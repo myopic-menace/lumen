@@ -32,6 +32,8 @@
     breathe: { ic: 'wind', say: function () { return 'Slow breathing before bed'; }, at: function (x) { return x.breathe || x.bed - 30; }, todo: function () { return 'Slow breathing before bed'; }, on: function (x) { return !x.breathes; },
       why: '15 minutes a night raised a signal close to HRV. Less time is a guess.', src: SLOW },
     cool: { ic: 'temp', say: function (x) { return 'Bedroom under ' + (x.us ? '75 °F' : '24 °C'); }, at: function (x) { return x.bed - 60; }, todo: function () { return 'Cool the bedroom'; },
+      // The heart finding is from people over 65, and a warm night while unwell is a fever, not the room.
+      on: function (x, k) { return !x.unwell && (x.age >= 60 || !/^H/.test(k)); },
       why: 'Cooler rooms went with calmer hearts in people over 65.', src: COOL, guess: true },
     train: { ic: 'run', say: function (x) { return x.aerobic >= 150 ? 'Keep up your cardio' : 'More easy cardio'; }, at: function () { return null; }, on: function (x) { return !x.unwell; },
       why: 'Lowered resting heart rate about 3 beats. It takes weeks, not nights.', src: TRAIN },
@@ -52,13 +54,13 @@
   };
   ['Heart rate asleep', 'HRV last night', 'HRV over 7 days', 'Body temperature', 'Breathing rate', 'Efficiency'].forEach(function (k) { PARTS[k].splice(1, 0, 'drink'); });
   var GUESS = { 'Heart rate asleep': { breathe: 1 }, 'HRV last night': { meal: 1, steady: 1 }, 'HRV over 7 days': { meal: 1, steady: 1 }, 'Body temperature': { drink: 1 }, 'Breathing rate': { drink: 1 }, 'Efficiency': { drink: 1 } };
-  var GUESS_WHY = { 'Body temperature drink': 'Alcohol often makes a night warmer.', 'Breathing rate drink': 'Alcohol can change breathing at night.', 'Efficiency drink': 'Alcohol makes the second half of the night lighter.' };
+  var GUESS_WHY = { 'Body temperature drink': 'Alcohol often makes a night warmer.', 'Breathing rate drink': 'Alcohol can change breathing at night.', 'Efficiency drink': 'Alcohol makes the second half of the night lighter.', 'Efficiency cool': 'A warm room wakes people more.', 'Body temperature cool': 'A warm room warms the skin the ring reads.' };
 
   /* What to say about one part, best first, or [].
      x: { bed: tonight's lights out, away: when the phone goes away, lastFood and lastCaf: their usual last times, drinks: evenings
           with alcohol in two weeks, lateWork: workouts in two weeks that ended within 4 hours of bed, settle: 'late' | 'early' | null,
           aerobic: minutes in 7 days, breathes: does a session most evenings, program: a sleep program sets the bedtime,
-          unwell, us, loose: no bedtime is known, so no clock times, own: { idea: { v: 'helps' | 'no' | 'worse', text, say, at and bars when it has its own, basis: 'test' | 'nights' } } }
+          unwell, age, us, loose: no bedtime is known, so no clock times, own: { idea: { v: 'helps' | 'no' | 'worse', text, say, at and bars when it has its own, basis: 'test' | 'nights' } } }
      Each: { id, ic (its symbol, always the same one), say, tag, sure, why, src, care, at, todo }. tag is the one or two words that say what it rests on:
      Worked for you (their own test), From your nights (a pattern that held up), Studied, or Best guess. */
   function tips(k, x) {
@@ -66,7 +68,7 @@
     var own = x.own || {}, heart = /^H/.test(k) && k !== 'Hard minutes', ids = PARTS[k].concat(Object.keys(own).filter(function (id) { return IDEAS[id] && own[id].v === 'helps' && PARTS[k].indexOf(id) < 0; }));
     return ids.map(function (id, i) {
       var d = IDEAS[id], o = own[id], mine = o && o.v === 'helps', rank = i;
-      if (o && (o.v === 'no' || o.v === 'worse') || !mine && d.on && !d.on(x) || heart && id === 'rest' && !x.unwell) return null;
+      if (o && (o.v === 'no' || o.v === 'worse') || !mine && d.on && !d.on(x, k) || heart && id === 'rest' && !x.unwell) return null;
       if (heart && id === 'rest') rank -= 300; else if (mine) rank -= o.basis === 'test' ? 200 : 100; else if (d.known && d.known(x)) rank -= 20;
       var guess = d.guess || GUESS[k] && GUESS[k][id];
       return { id: id, ic: mine && o.ic || d.ic, rank: rank, say: mine && o.say || d.say(x), tag: mine ? (o.basis === 'test' ? 'Worked for you' : 'From your nights') : guess ? 'Best guess' : id === 'early' ? '' : 'Studied', sure: !!mine,
@@ -88,7 +90,8 @@
       var h = l(r.hr), h3 = last(r.hr, 3);
       if (over(h3, 100) >= 2) return { say: 'Call your doctor today', why: 'Your heart averaged over 100 on ' + over(h3, 100) + ' of the last 3 nights. That is above the normal range for sleep.' + WARN };
       if (h.length >= 4 && mean(h) >= 90) return { say: 'Show your doctor this week', why: 'Your heart averaged ' + Math.round(mean(h)) + ' asleep this week. Most adults are between 50 and 75.' + WARN };
-      if (num(r.hrUsual) && h.length >= 4 && over(h, r.hrUsual + 10) >= 4) return { say: 'Tell your doctor this week', why: 'Your heart ran 10 beats or more above your usual ' + Math.round(r.hrUsual) + ' on ' + over(h, r.hrUsual + 10) + ' nights this week. An illness can do that, but it is worth asking.' + WARN };
+      // Back to usual for two nights: whatever it was has passed.
+      if (num(r.hrUsual) && h.length >= 4 && over(h, r.hrUsual + 10) >= 4 && over(last(r.hr, 2), r.hrUsual + 10)) return { say: 'Tell your doctor this week', why: 'Your heart ran 10 beats or more above your usual ' + Math.round(r.hrUsual) + ' on ' + over(h, r.hrUsual + 10) + ' nights this week. An illness can do that, but it is worth asking.' + WARN };
     }
     if (k === 'Breathing rate') {
       var b3 = last(r.resp, 3), top = r.age >= 60 ? 29 : 25;

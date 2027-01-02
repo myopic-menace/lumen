@@ -62,7 +62,13 @@ is('two low weeks', rep(12, function (i) { return e('mood', i, { score: 2 }); })
 is('one low week', rep(6, function (i) { return e('mood', i, { score: 1 }); }), []); is('two mixed weeks', rep(12, function (i) { return e('mood', i, { score: i % 2 ? 2 : 4 }); }), []);
 var fell = [e('weight', 150, { kg: 90 }), e('weight', 120, { kg: 90 }), e('weight', 1, { kg: 85 })];
 is('5% down', fell, ['weight:visit']); is('not on a GLP-1', fell, [], { glp: true }); is('4% down', [fell[0], fell[1], e('weight', 1, { kg: 86.5 })], []);
-function nights(k, v) { var d = {}; for (var i = 0; i < k; i++) d[ago(i)] = { spo2: i < v ? 88 : 96 }; return { days: d }; }
+function nights(k, v) { var d = {}; for (var i = 0; i < k; i++) d[ago(i)] = { spo2: i < v ? 88 : 96 }; return { days: d, altFt: 0 }; }
+{ // A night that is low for the coast is ordinary a mile up: without an altitude only what is low anywhere counts.
+  const at = (v, est) => ({ days: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [ago(i), Object.assign({ spo2: v }, est ? { spo2Est: true } : {})])) });
+  is('91% nights, altitude not known', [], [], at(91)); is('91% nights at the coast', [], ['night-oxygen:visit'], Object.assign({ altFt: 0 }, at(91)));
+  is('91% nights a mile up', [], [], Object.assign({ altFt: 5280 }, at(91))); is('84% nights, altitude not known', [], ['night-oxygen:visit'], at(84));
+  is('an estimate just under the line says nothing', [], [], Object.assign({ altFt: 0 }, at(92, true)));
+}
 is('six low nights of ten', [], ['night-oxygen:visit'], nights(10, 6)); is('three low nights of ten', [], [], nights(10, 3));
 
 /* ---- blood work ---- */

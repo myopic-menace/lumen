@@ -61,7 +61,8 @@ walks 4,000 steps a day strength and a bedtime, and no walking.
 are done or put off (`S.longPlan.off`, `.taken`), so the day's step is never hidden for long.
 
 1. **slide**: average heart rate asleep up 5 or more in two months, or 7 in four, inside one ring or app. It offers a line for the
-   appointment notes, and hard minutes wait. Judgment, guided by Nauman 2011.
+   appointment notes, and hard minutes wait. Judgment, guided by Nauman 2011. Once the two newest weeks
+   are back within 3 of where it began, it no longer counts as climbing.
 2. **check**: one missing number, ordered by how often it turns something up, what that is worth and how long it takes. At most one a
    week, and a blood pressure begun is finished. None while unwell. A timed mile waits for blood pressure when the heart has sped up.
 3. **extra**: past sleep and exercise. Stopping smoking (Cho 2024), wall sits for blood pressure of 130 over 80 up to 160 over 100
@@ -92,8 +93,9 @@ first that fits wins: ill, away, busy, coming back, lost days. What was missed i
   a goal can be kept because endurance holds for weeks on little (Spiering et al., 2021). The exact shares are a judgment.
 - **Busy** (his pick). Two planned days gone by undone make the rest of the week short: two times 15 easy minutes and two times 10 of
   strength. "Back to full size" undoes it for the week. A quiet run longer than usual carries over until the first session.
-- **Away** (his pick). A 15 minute walk, or 10 minutes in the room, always a bonus. A night in a time zone two hours or more from
-  home counts as away by itself.
+- **Away** (his pick). A 15 minute walk, or 10 minutes in the room, always a bonus. A time zone two hours or more from
+  home counts as away by itself: today by the phone's clock, so from the landing on and no longer once home, an earlier day by
+  its night or its evening. Home is where most nights of the 8 weeks before were.
 - **Set days.** Three weeks of training on the same two or three days, such as weekends, and the week is built from those.
 - **Next week's size** (his pick), chosen on Sunday: easier is 80% for a week, same holds the goal, a bit more adds one safe
   step. Illness, a break and a week under 6 hours of sleep still win.

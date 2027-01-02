@@ -383,7 +383,7 @@ els.view.querySelectorAll = function () { return []; };
 click({ 'data-act': 'fopen', 'data-id': 'food' });
 els['lf-q'] = { value: 'a protein shake, a coffee and 500 ml water, walked 30 minutes' };
 click({ 'data-act': 'xfsearch' });
-check('typing several things at once shows them to check', /Lumen heard/.test(html()) && /Water/.test(html()) && /Caffeine/.test(html()) && /Walk, 30 min/.test(html()));
+check('typing several things at once shows them to check', /Lumen heard/.test(html()) && /Water/.test(html()) && /caffeine/.test(html()) && /<b>Walk<\/b><i>30 min/.test(html()));
 click({ 'data-act': 'lvsave' });
 var stv = JSON.parse(store['lumen.state']);
 check('they log together', stv.log.some(function (e) { return e.type === 'cardio' && e.min === 30; }) && stv.log.some(function (e) { return e.type === 'water' && e.ml === 500; }));

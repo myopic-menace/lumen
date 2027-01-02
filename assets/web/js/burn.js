@@ -87,9 +87,9 @@
       if (e.src === 'ring') return; // measured by the ring in the first place
       var k = kindOf(e.activity || e.name), hit = k.lift || !ctx.session ? null : ctx.session(e), heart = hit ? fromHeart(hit.rec, hit.rec.min, ctx) : null;
       var top = ctx.vo2 > 10 ? Math.max(3, ctx.vo2 / 3.5 * 0.85) : Infinity; // nobody holds more than their own ceiling
-      var w = { day: day, from: t, min: +e.min, exact: e.src === 'hc' };
+      var w = { day: day, from: t, min: +e.min, exact: e.src === 'hc' || e.timed > 0 };
       if (e.kcal > 0) w.kcal = +e.kcal;
-      else if (heart !== null) { w.kcal = heart * w.min / hit.rec.min; w.exact = true; if (String(hit.rec.at).slice(0, 10) === day) w.from = minOf(hit.rec.at); }
+      else if (heart !== null) { w.kcal = heart * w.min / hit.rec.min; w.exact = true; if (!(e.hr && hit.id === e.hr) && String(hit.rec.at).slice(0, 10) === day) w.from = minOf(hit.rec.at); }
       else { w.kcal = (Math.min(top, effortMet(k.met, e.effort)) - 1) * ctx.kg * w.min / 60; w.foot = !!k.foot; }
       out.push(w);
     });

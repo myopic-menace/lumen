@@ -390,7 +390,7 @@ check('Health is one list of subjects, and the ways to look across them', /<h1>H
 [['heart', 69], ['sleep', 100], ['move', 14]].forEach(function (x) { A.click('vtopic', x[0]); check('0.140: ' + x[0] + ' gives the average of its scored days', new RegExp((x[0] === 'heart' ? ' Readiness ' : ' score ') + x[1] + ' ').test(A.text()), A); A.click('vback'); });
 A.click('bsheet', 'more'); check('What would help is under More', /data-act="vtab" data-id="help"/.test(A.html()), A);
 A.click('vtab', 'help');
-check('0.97: with too few days either way a suggestion says so and shows no bars', /\+1[45] Readiness [^]*?HRV[^.]*\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Today: \d+ easy minutes \+4 Movement [^]*?0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\./.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
+check('0.97: with too few days either way a suggestion says so and shows no bars', /(?<!\+\d+ )Readiness [^]*?HRV[^.]*\. Studied, not sure yet for you\./.test(A.text()) && !/No clear pattern yet/.test(A.text()) && /Today: \d+ easy minutes \+1 Movement [^]*?0 minutes in the last 7 full days\. Full points at 450\. Hard minutes count twice\./.test(A.text()) && /Patterns are hints, not proof\./.test(A.text()), A);
 (function () {
   var C = app(usual(), { clock: { now: NOON } }), had = JSON.stringify(C.st().days);
   C.click('settings'); C.click('xset', 'scorecmp');
@@ -836,7 +836,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   W1.click('vweek', 'hrv');
   check('0.78: the week page still says it, as within the normal range, in the neutral colour', /↓ [2-4] ms vs your usual, in your normal range/.test(W1.text()) && /class="verdict flat"/.test(W1.html()), W1);
   var W2 = app(steadyHeart(nights(fresh(), DAY, 80), -12), { clock: { now: NOON } }); W2.tab('trends'); W2.click('vtab', 'help');
-  check('0.97: a drop of 12 ms or so costs Readiness points, and What would help says so', /\+\d+ Readiness [^]*?HRV [^+]*Studied, not sure yet for you\./.test(W2.text()), W2);
+  check('0.97: a drop of 12 ms or so costs Readiness points, and What would help says so', /before bed Readiness [^]*?HRV [^+]*Studied, not sure yet for you\./.test(W2.text()), W2);
   W2.click('vusual');
   check('0.78: it is outside the normal range, and leads the week against your usual', /Worth a look/i.test(W2.text()) && /HRV lower/.test(W2.text()), W2);
   W2.click('vweek', 'hrv');

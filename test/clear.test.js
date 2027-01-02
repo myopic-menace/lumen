@@ -38,6 +38,10 @@ t('synced today: the time of the sync and of the last active-calorie reading', (
   const s = CL.syncLine(base);
   assert.deepEqual(s.parts, ['Ring synced at 10:31', 'calories updated at 10:40']); assert.equal(s.stale, false);
 });
+t('past midnight Lumen is still on the evening before: a sync a minute ago is not a past day', () => {
+  const s = CL.syncLine(Object.assign({}, base, { lastSync: at('2026-12-14', '00', '40'), calAt: '2026-12-14T00:41' }));
+  assert.deepEqual(s.parts, ['Ring synced at 00:40', 'calories updated at 00:41']); assert.equal(s.stale, false);
+});
 t('a sync from yesterday or before is called old', () => {
   let s = CL.syncLine(Object.assign({}, base, { lastSync: at('2026-12-12', '22', '05') }));
   assert.equal(s.parts[0], 'Ring last synced yesterday at 22:05'); assert.equal(s.stale, true);

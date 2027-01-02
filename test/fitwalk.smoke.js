@@ -13,7 +13,7 @@ function phone(o) {
   const now = { t: new Date(2026, 5, 20, 12, 0).getTime() }, A = { now, calls: [], allowed: false, says: true, live: null, timers: [] };
   const S = LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 }, hrAge: 40, sex: 'm', altFt: o.altFt });
   P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make('2026-06-20', 40)));
-  let state = JSON.stringify(S); A.st = () => JSON.parse(state);
+  let state = JSON.stringify(o.state || S); A.st = () => JSON.parse(state);
   const Real = Date; function Clock(...a) { return a.length ? new Real(...a) : new Real(now.t); }
   Object.assign(Clock, { now: () => now.t, parse: Real.parse, UTC: Real.UTC, prototype: Real.prototype });
   const els = {}; ['view', 'tabs', 'toast', 'filein', 'app'].forEach(i => { els[i] = el(i); }); els.view.querySelectorAll = () => [];
@@ -109,7 +109,7 @@ function phone(o) {
   check('with pace, heart rate and distance left', /<b>15:[12]\d<\/b> a mile, <b>120<\/b> bpm/.test(half) && /0\.5\d miles left/.test(half), (half.match(/id="mile-line">.*?<\/p>/) || [''])[0]);
   check('the phone is told where the mile ends', Math.abs(A.goal - 1609.344 - 3 - 8.75) < 1, A.goal);
   const w = A.st().workout; check('it ends by itself at the mile', w.endAt && Math.abs((w.endAt - w.t0) / 1000 - 1609.344 / 1.75) < 12 && A.awake === false);
-  check('the result is a range for their age at their altitude', /At your altitude/.test(A.html()) && /people your age/.test(A.html()) && /most likely is, \d+ to \d+\./.test(A.html()) && /One mile<\/span><b>15:[12]\d/.test(A.html()) && /140 bpm/.test(A.html()), A.html().replace(/<[^>]*>/g, ' ').slice(0, 400));
+  check('the result is a range for their age at their altitude', /At your altitude/.test(A.html()) && /people your age/.test(A.html()) && />Most likely \d+ to \d+</.test(A.html()) && /One mile<\/span><b>15:[12]\d/.test(A.html()) && /140 bpm/.test(A.html()), A.html().replace(/<[^>]*>/g, ' ').slice(0, 400));
   const v0 = (A.html().match(/aria-label="([\d.]+), most likely/) || [])[1]; A.click('fwsave');
   const kept = A.st().fitWalks; check('saving keeps one result and one walk', Object.keys(kept).length === 1 && Object.values(kept)[0].kind === 'mile' && A.st().log.filter(e => e.type === 'cardio').length === 1 && !A.st().workout, Object.keys(A.st()).join());
   A.page(); check('Cardio fitness shows the same number and where it came from', A.html().includes('At 7,000 ft</div><div class="n">' + v0) && /your timed mile on/.test(A.html()), v0);
@@ -120,5 +120,10 @@ function phone(o) {
   check('and nothing is kept for cardio fitness', Object.keys(A.st().fitWalks).length === 1);
   await again(1.75, 140, 1700, 0.02); check('a hilly mile says so', /The route was too hilly/.test(A.html())); A.click('fwdrop'); check('discarding leaves nothing', !A.st().workout && Object.keys(A.st().fitWalks).length === 1);
   await again(2.9, 165, 1700, 0); check('a run says so', /fast enough to be a run/.test(A.html())); A.click('fwdrop');
+  // The mile's time is corrected, then the walk is deleted: its result follows both times.
+  const M = A.st(), e = M.log.filter(x => x.type === 'cardio' && x.hr === 'lumen-' + Object.keys(kept)[0].slice(1))[0];
+  LS.update(M, e.id, { at: '2026-06-18T09:00' }); let B = phone({ altFt: 7000, state: M }); B.page();
+  check('a mile moved to another day is dated that day', /your timed mile on [^,.]*(June|Jun) 18/.test(B.html()), (B.html().match(/your timed mile on[^.]*/) || [''])[0]);
+  LS.remove(M, e.id); B = phone({ altFt: 7000, state: M }); B.page(); check('and a deleted one gives no number', !/your timed mile on/.test(B.html()));
   console.log(n + ' walking fitness screen checks');
 })();
