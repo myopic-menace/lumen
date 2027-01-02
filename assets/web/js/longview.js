@@ -55,7 +55,7 @@
   }
   function sizeName(k, v) { return k === 'regular' ? 'within ' + Math.round(v) + ' minutes' : k === 'longer' ? hm(v) + ' a night' : k === 'steps' ? num(v) + ' a day' : Math.round(v) + ' minutes a week'; }
   // Why this week's size is what it is, in one plain line, from what last week really was.
-  var REASON = { small: 'It was a week of small days', sore: 'You were sore', sleep: 'Sleep was short', busy: 'The week got busy', ill: 'You were unwell for part of it' };
+  var REASON = { small: 'It was a week of small days', sore: 'You were sore', sleep: 'Sleep was short', busy: 'The week got busy', off: 'The ring was off for most of the last one', ill: 'You were unwell for part of it' };
   function did(k, v) { return k === 'regular' ? 'within ' + Math.round(v) + ' minutes' : k === 'longer' ? hm(v) : k === 'steps' ? num(v) + ' steps a day' : Math.round(v) + ' minutes'; }
   function goal(k, v) { return k === 'regular' || k === 'longer' ? did(k, v) : k === 'steps' ? num(v) : String(Math.round(v)); }
   function size(s) {
@@ -126,7 +126,7 @@
     var L = m.look; if (!L) return '';
     var got = function (g) { return L.steps.filter(function (s) { return s.got === g; }).length; }, all = got('all'), near = got('close'), n = L.steps.length, off = L.sick || L.away, nw = L.added.map(function (k) { return lc(NAMES[k]); });
     var sum = L.steps.reduce(function (t, s) { return t + (s.c || 0); }, 0);
-    var head = off ? (L.sick ? 'You were unwell' : 'You were away') + ', so nothing counts as missed.' : all === n ? (n === 1 ? 'Your step was met.' : 'Every step was met.') : all + near === n ? 'Close on everything, and close counts.' : all + near ? all + near + ' of ' + n + ' steps met or close.' : L.part ? 'A first part week, so nothing counts as missed.' : sum >= 0.7 * n ? 'Most of the way there, and it all counts.' : 'A hard week to fit things in. The plan moves with you.';
+    var head = off ? (L.sick ? 'You were unwell' : 'You were away') + ', so nothing counts as missed.' : all === n ? (n === 1 ? 'Your step was met.' : 'Every step was met.') : all + near === n ? 'Close on everything, and close counts.' : all + near ? all + near + ' of ' + n + ' steps met or close.' : L.part ? 'A first part week, so nothing counts as missed.' : sum >= 0.7 * n ? 'Most of the way there, and it all counts.' : L.off ? 'The ring was off most of the week, so some of it may be missing.' : 'A hard week to fit things in. The plan moves with you.';
     return '<div class="glass card lr-look">' + (bare ? '' : '<span class="kicker">' + (m.sunday ? 'Sunday look-back' : 'Last week') + '</span>') + '<p>' + head + (L.change ? ' Your score went ' + (L.change > 0 ? 'up ' : 'down ') + Math.abs(L.change) + '.' : '') + '</p><ul>' + L.steps.map(function (s) {
       var c = s.c === null ? 0 : Math.max(0, Math.min(1, s.c)), nx = s.next ? NEXT[s.next.state] : 'makes room for something else';
       return '<li><b>' + NAMES[s.k] + '</b><span>' + (s.did === null || s.did === undefined ? 'No readings' : cap(did(s.k, s.did)) + (s.k === 'regular' ? ', goal ' + Math.round(s.ask) : ' of ' + goal(s.k, s.ask))) + '</span><i class="lr-bar"><u style="width:' + (c * 100).toFixed(1) + '%"></u></i><small>' + (nx ? (m.sunday ? 'From tomorrow it ' : 'This week it ') + nx + (s.next && REASON[s.next.why] ? ', because ' + lc(REASON[s.next.why]).replace('it was a week of small days', 'you had several small days') : '') + '.' : '') + '</small></li>';

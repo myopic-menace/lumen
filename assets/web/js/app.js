@@ -1481,7 +1481,7 @@
         'Your usual bedtimes leave too little time for ' + (b.goal ? 'your ' + esc(SC.hm(b.goal)) + ' goal' : 'enough sleep') + ', so this one is earlier, an hour at most.') +
         (b.late && !b.short ? ' Nights after ' + esc(clockMin(b.late.after)) + ' averaged ' + b.late.score + ' points lower' + (b.late.hrv > 0 ? ' and ' + b.late.hrv + ' ms less HRV' : '') + '.' : '') +
         ' The window stays within an hour of your usual bedtime, ' + esc(clockMin(b.usual)) + '.</p>');
-    } else if (!cw) say += ' ' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + (b.even ? 'Across ' + b.nights + ' nights, no bedtime near your usual one clearly scored better than the others.' : 'After ' + Math.max(0, 10 - b.nights) + ' more nights with a sleep score, Lumen picks the window from the nights you slept best.');
+    } else if (!cw) say += ' ' + (b.from === 'need' ? 'From your sleep need and usual wake time. ' : 'From the sleep times in setup. ') + (b.even ? 'Across ' + b.nights + ' nights, no bedtime near your usual one clearly scored better than the others.' : b.nights < 10 ? 'After ' + (10 - b.nights) + ' more night' + (b.nights === 9 ? '' : 's') + ' with a sleep score, Lumen picks the window from the nights you slept best.' : '');
     if (how) h += how.replace('~~', why(say) + '</div>');
     var now = new Date(), nm = now.getHours() * 60 + now.getMinutes(); if (nm < 720) nm += 1440;
     var taken = suppState(today()), caf = LS.forDay(S, today()).filter(function (e) { return e.type === 'caffeine'; }).pop();
@@ -3883,7 +3883,12 @@
      It reads steady, with no arrow, colour, "better" or "worse", and keeps its size in `near` for the one place with
      room to say "2 ms lower, within your normal range" (the chart page). Before, 2 ms of HRV between two months got an
      arrow and the weekly review said "HRV fell". raw: skip that test (the week pages do their own against the usual). */
+  /* Days of a stretch the ring sent nothing for (SC.ringGone). Three of them and movement is not held against the usual:
+     the workouts of those days are missing, not undone. 0 for anything else. */
+  function goneIn(k, a) { var n = /^(actScore|exMin|z2Min|z45Min)$/.test(k) ? (a.pts || []).filter(function (p) { return SC.ringGone(S.days, p.d); }).length : 0; return n >= 3 ? n : 0; }
+  function unsure(k, a) { var n = goneIn(k, a); return n ? 'The ring was off for ' + n + ' of these days' : 'Still learning your usual'; }
   function tchange(k, a, b, raw) {
+    if (goneIn(k, a)) return null;
     var m = TM[k];
     if (a.n < MIN_T || b.n < MIN_T) return null;
     var x = a.avg - b.avg, rel = b.avg ? Math.abs(x / b.avg) : 0, seen = seenGap(k, a.avg, b.avg);
@@ -3976,7 +3981,7 @@
         (lt ? ' The newest is ' + esc(withUnit(TM[k].fmt(lt.v), unitOf(k))) + ' on ' + esc(nice(lt.d, true)) + '.' + (range < 365 ? ' Try a longer range.' : '') : '') + '</p>' };
     }
     var m = TM[k], a = C.a, b = C.b, rest = C.rest, U = unitWord(k, 2), ch = b.n >= MIN_T ? tchange(k, a, b) : null, line;
-    if (!ch) line = range === 7 ? 'Still learning your usual' : (b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) : 'Nothing') + ' recorded in ' + beforeWords();
+    if (!ch) line = goneIn(k, a) ? unsure(k, a) : range === 7 ? 'Still learning your usual' : (b.n ? 'Only ' + b.n + ' ' + unitWord(k, b.n) : 'Nothing') + ' recorded in ' + beforeWords();
     else if (ch.steady && !ch.near) line = 'About the same as ' + beforeWords();
     else line = moveTag(k, ch.near ? ch.near.x : a.avg, ch.near ? 0 : b.avg, ch.near ? 'flat' : ch.tone) + ' vs ' + beforeWords() + (ch.near ? ', in your normal range' : '');
     var unit = unitOf(k), val = function (v) { return withUnit(m.fmt(v), unit); };
@@ -4119,7 +4124,7 @@
     const spread = usual.length >= 7 ? Math.sqrt(usual.reduce((t,v) => t+(v-mid)*(v-mid),0)/(usual.length-1)) : null;
     const moved = dir === 'up' || dir === 'down';
     const beyond = moved && spread !== null && Math.abs(C.a.avg-C.b.avg) > 2*spread*Math.sqrt(1/C.a.n+1/C.b.n);
-    const verdict = dir === 'none' ? (C.a.n >= MIN_T ? 'Still learning your usual' : 'Not enough readings this week yet') :
+    const verdict = dir === 'none' ? (C.a.n >= MIN_T ? unsure(k,C.a) : 'Not enough readings this week yet') :
       dir === 'same' ? 'About the same as your usual' : amount+' '+word+' than your usual'+(beyond ? '' : ', within your normal range');
     const flag = beyond && (k === 'rhr' ? dir === 'up' : dir === 'down');
     return { ...C, k, change, delta, now:fmt(C.a), before:fmt(C.b), dates, dir, amount, word, verdict, flag, beyond, tone:!beyond ? 'flat' : flag ? 'dn' : 'up' };
@@ -4921,7 +4926,7 @@
     var away = daily && end < SC.addDays(today(), -1);
     var same = !has && !gone && X.lt.d === (night ? today() : SC.addDays(today(), -1));
     return '<div class="glass card hl-hero"><div class="hl-top"><div class="hl-big"><span class="kicker">' + esc(m.name + (has && away ? ' · ' + dspan(SC.addDays(end, 1 - range), end) : has && leastR ? ' · ' + (range === 365 ? 'year' : range + ' days') : '')) + '</span><b class="sk-num">' + esc(m.fmt(has ? X.a.avg : X.lt.v)) + unitTag(unitOf(k), m.fmt(has ? X.a.avg : X.lt.v)) + '</b><p>' +
-      (!has ? esc(nice(X.lt.d, true)) : !X.c ? 'Still learning your usual' : X.c.steady ? 'About the same' : moveTag(k, X.a.avg, X.b.avg, X.c.tone) + ' vs ' + esc(beforeWords())) + '</p></div>' +
+      (!has ? esc(nice(X.lt.d, true)) : !X.c ? unsure(k, X.a) : X.c.steady ? 'About the same' : moveTag(k, X.a.avg, X.b.avg, X.c.tone) + ' vs ' + esc(beforeWords())) + '</p></div>' +
       '<div class="hl-side"><button class="iconbtn" data-act="vopen" data-id="' + openId(k) + '" aria-label="Chart of ' + esc(m.say) + '">' + ic('chart') + '</button>' +
       (daily && same ? '' : daily ? '<p><span>' + (night ? 'Last night' : 'Yesterday') + '</span><b' + (gone ? ' aria-label="No reading"' : '') + '>' + (gone ? '–' : esc(m.fmt(last)) + unitTag(unitOf(k), m.fmt(last))) + '</b></p>' : lt ? '<p><span>' + esc(nice(lt.d, true)) + '</span><b>' + esc(m.fmt(lt.v)) + unitTag(unitOf(k), m.fmt(lt.v)) + '</b></p>' : '') + '</div></div>' + (noChart(k, end) ? '' : rangeSelect()) +
       (has && range === 7 && daily ? dayBars(k, end) : has > 1 ? '<button class="hl-chart" data-act="vopen" data-id="' + openId(k) + '" aria-label="Open the chart of ' + esc(m.say) + '">' + tchart(k, X.a, metricPeriod(k, end).list, areaFor(k)[3], { line: true, left: true, area: true, goal: goalOf(k) }) + '</button>' : '') +
@@ -9828,7 +9833,7 @@
      history with bars (A), Temperature compared across cycles (B), Log Period by picking the days (B). Period days
      are rose drops, estimates a dashed ring (violet for the fertile window and ovulation, rose for the period).
      cy.page: home | cal | hist | temp | period | sym; cy.back: the pages to go back through. */
-  var CY_SHORT = { period: 'Period', follicular: 'Follicular', fertile: 'Fertile window', luteal: 'Luteal', late: 'Period later than usual' };
+  var CY_SHORT = { between: 'Between periods', period: 'Period', follicular: 'Follicular', fertile: 'Fertile window', luteal: 'Luteal', late: 'Period later than usual' };
   function cyGo(page, set) { cy = cy || { page: 'home', back: [] }; cy.back = cy.back || []; cy.back.push(cy.page || 'home'); cy.page = page; Object.keys(set || {}).forEach(function (k) { cy[k] = set[k]; }); }
   function cyRange(a, b) {
     var x = new Date(a + 'T12:00:00Z'), y = new Date(b + 'T12:00:00Z');
@@ -12633,7 +12638,10 @@
     if (S.hcw || old.hcw) { const W=HW.state(old); S.hcw={...S.hcw,done:{...W.done},days:{...W.days},ask:W.ask,look:W.look}; hcFull=true; }
     if (!saveNow(true)) { S=old; cache={}; return false; }
     clearReviewDrafts(); clearLogDraft(); noteDraft(''); undoRestore=old; written={}; cur=null; logDay=today(); hcPending=null;
-    go('today'); return true;
+    go('today');
+    // The days since the backup are still on this phone: the ring's two weeks and Health Connect fill them in now, not at the next opening.
+    refreshNative(); if (ringInfo && ringInfo.paired && !ringInfo.handback && !ringStreaming()) { autoAt=Date.now(); ringSync(true); } hcAuto(true);
+    return true;
   }
   const SEALED='That backup is encrypted. Open it with its passphrase, under Encrypted backup.';
   function restoreText(t, recovery) {

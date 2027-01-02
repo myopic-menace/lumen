@@ -96,6 +96,7 @@ node test/fitwalk.test.js | tail -1
 node test/foods.test.js | tail -1
 TZ=America/Denver node test/sources.test.js | tail -1
 node test/cycle.test.js | tail -1
+TZ=America/Denver node test/lives.test.js | tail -1
 TZ=America/Denver node test/readiness.test.js | tail -1
 node test/altitude.test.js | tail -1
 node test/sleepcoach.test.js | tail -1

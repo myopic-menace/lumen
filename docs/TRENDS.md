@@ -237,6 +237,10 @@ source and whether it held up.
   breathing. Drinks the evening before are mentioned and change nothing. A fast heart with a low HRV far off normal, or for two nights, only says to take it easy (`illness().easy`).
   A short night limits it (`C.short`, naps counted): 3 h stops it at 30, 4 h at 45, 5 h at 55, 6 h at 85, no limit from
   6.5 h. Before there is a normal, sleep is part of the early estimate. The words start at 80, 60, 47 and 40 (`READY`).
+- **Lives that change.** After a week of sleeping by day, two kinds of night lie over 4 hours apart and their middle is a time nobody slept, so the
+  bedtime plan goes by one kind (`rhythm` in score.js), and the Sleep score says the times moved a lot. The night the clocks change is placed by the
+  clock. Days the ring sent nothing for (`ringGone`) are missing, not idle: Movement says so, is not held against the usual, and the roadmap names it.
+  A cycle day has no phase until two full cycles are known. test/lives.test.js
 - **Movement (7 days):** aerobic minutes 40, strength 25, steps 20, hard minutes 15. Anything that works the muscles counts as strength
   (`muscle.js`): hard work in full, lighter work half, on top of its aerobic minutes. Active calories earn nothing. A walk at
   1.34 m/s or more, by distance or the ring's motion, counts as moderate whatever the heart rate (`autowalk.js` `brisk`). Minutes with heart rate count as measured; the rest of the

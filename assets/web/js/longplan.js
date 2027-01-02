@@ -248,7 +248,7 @@
     return clamp(k === 'regular' ? 1 - (v - to) / to : k === 'longer' ? 1 - (to - v) : v / to, 0, 1.5);
   }
   // Why a training week fell short, when the week itself says so.
-  function reason(k, w, r) { return GROW[k].body && w.ill >= 2 ? 'ill' : w.min >= 2 ? 'small' : GROW[k].body && w.quiet >= 4 && w.free >= 5 ? 'busy' : GROW[k].body && w.sore >= 2 ? 'sore' : AREA[k] !== 'sleep' && w.h !== null && w.h !== undefined && r.h !== null && r.h - w.h > 0.6 ? 'sleep' : ''; }
+  function reason(k, w, r) { return GROW[k].body && w.ill >= 2 ? 'ill' : w.min >= 2 ? 'small' : GROW[k].body && w.quiet >= 4 && w.free >= 5 ? w.off >= 4 ? 'off' : 'busy' : GROW[k].body && w.sore >= 2 ? 'sore' : AREA[k] !== 'sleep' && w.h !== null && w.h !== undefined && r.h !== null && r.h - w.h > 0.6 ? 'sleep' : ''; }
   function top(k, who) { var o = who.age >= 60; return { easy: 300, strength: 90, steps: o ? 8000 : 10000, regular: 20, longer: 7.5, hard: 75 }[k]; }
   function snap(k, v, who) {
     var G = GROW[k], t = top(k, who); v = Math.round(v / G.q) * G.q;
