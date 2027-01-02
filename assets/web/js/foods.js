@@ -334,10 +334,10 @@
       if (e.chain && !e.chain.some(function (w) { return pt.indexOf(w) >= 0; })) sc -= .1;
       full.forEach(function (w) { if (SKIP[w] && w.length > 2 && e.all[w]) sc += .02; });
       if (!e.all[last]) sc -= .12;
-      if (sc > bs) { bs = sc; best = { x: e.x, cov: cov, head: !!e.all[last], sc: sc }; }
+      if (sc > bs) { bs = sc; best = { x: e.x, cov: cov, head: !!e.all[last], sc: sc, word: pt.some(function (w) { return !/^\d+$/.test(w) && (e.all[w] || e.head.indexOf(w) >= 0 || e.tail.indexOf(w) >= 0); }) }; }
     });
     if (!best) return null;
-    var ok = best.cov >= .96;
+    var ok = best.cov >= .96; if (!ok && !best.word) return null; // "lap 4" shares only its number with a "Number 4" sub
     if (!ok && pt.length > 2 && !/ (?:with|and|on) /i.test(text)) { // "mocha ice cream" is ice cream first: the last two words name the food
       var two = pt.slice(-2).join(' '), tx = IDX.filter(function (e) { return e.head.join(' ') === two; })[0];
       if (tx) return { x: tx.x, cov: best.cov, near: true, q: null };

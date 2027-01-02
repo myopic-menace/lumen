@@ -409,7 +409,7 @@
       return { items: exl, unknown: [], left: exl.length ? [] : [raw.trim()], other: !exl.length, either: null, meal: '', named: '' };
     }
     raw = timeLists(' '.concat(raw).replace(/[’']/g, '').replace(/\bm ?& ?ms?\b/g, 'mms').replace(/^.*$/, plainer).replace(new RegExp('\\b(?:no|without) ' + OFFS + '(?: or ' + OFFS + ')? (?=(?:[a-z]+ ){0,3}(?:sandwich|burger|cheeseburger|salad|sub|burrito|bowl|wrap|toast|tacos?|nachos|pizza)\\b)([^,;.]*)', 'g'), function (m, a, b, r) { return r + ' sans' + a + (b ? ' sans' + b : ''); }).replace(/\b(?:no|without|hold the) ([a-z]+) (?:or|and|no) (?:no )?([a-z]+)/g, function (m, a, b) { var O = new RegExp('^' + OFFS + '$'); return O.test(a) && O.test(b) ? 'no ' + a + ' no ' + b : m; }).replace(BUT, function (m, a) { return a + ' sans' + (new RegExp(OFFS + '$').exec(m) || [])[1]; }).replace(BUT, function (m, a) { return a + ' sans' + (new RegExp(OFFS + '$').exec(m) || [])[1]; }).replace(/\b(coffee|tea|espresso|americano|cold brew) with (?:a (?:little|splash of|bit of) |some )?((?:oat|almond|soy|skim|whole|2%|coconut) )?milk\b/g, '$1, 2 tbsp $2milk').replace(/\b(2 tbsp (?:[a-z]+ )?milk) and sugar\b/g, '$1, 1 tsp sugar').replace(/\bnever ending\b/g, '').replace(/\bcup (?:o |of )?noodles?\b/g, 'instant ramen').replace(/\b(?:way )?(?:too much|a lot of|lots of|a ton of) pizza\b/g, '4 slices of pizza').replace(/\b(?:two|2|three|3) rolls?,? (?=(?:a |an |one |1 )?(?:california|spicy|tuna|salmon|eel|rainbow|dragon|shrimp|philly|philadelphia))/g, '').replace(/\b(bacon|sausage|ham),? egg,? and cheese on (?:a |an )?(?:[a-z]+ )?(?:bagel|muffin|biscuit|croissant|roll|toast|bread)\b/g, '$1 egg and cheese sandwich').replace(/^.*$/, sharedPlates).replace(/\b(?:picked at|nibbled(?: on| at)?|tasted|sampled) (?:some |a few |the |a |my )?/g, 'a few bites of ').replace(/\b(?:way )?(?:too much|too many|a ton of|tons of|a lot of|lots of) (?=[a-z])(?!at\b|for\b|last\b|today\b|food\b)/g, 'large ').replace(/ on (?:christmas|thanksgiving|easter|new years?)(?: (?:eve|day|morning|night))?\b/g, ' ').replace(PEOPLE, ' ').replace(WHOSE, ' ').replace(PLACES, ' ').replace(/\s+/g, ' ').trim());
-    raw = clocks(SD.mark(raw)).replace(/\bat at (?=\d)/g, 'at ');
+    raw = counts(SD.mark(raw)).replace(/\bat at (?=\d)/g, 'at ');
     raw = raw.replace(new RegExp('([^,;.]*?) with (' + TOP + '(?:(?:,? and |, | )' + TOP + ')*)(?=$|[,;.]| and | at | for | last | yesterday| this | today| tonight)', 'g'), function (m, host) {
       if (KEEP.some(function (k) { return m.indexOf(k) >= 0; })) return m;
       var h = FD.find(FD.amount(tidy(host.replace(/sharedby\d/, '').trim())).rest); return h && h.x.est ? host : m;
@@ -430,6 +430,11 @@
     function put(x) { x.piece = cur; out.push(x); }
     function known(w) { var b = w && FD.find(w); return !!w && (!!matchItem(foods, w) || !!b && !b.near); }
     // "Huel 9 and 1130", "huel at 1130": clock times said without a colon.
+    function counts(s) { // the same for each thing in a list, with or without its own hour: "eggs 2 at 8, toast"
+      var r = clocks(s); if (r !== s) return r;
+      var each = function (re) { return s.split(re).map(function (t) { var m = /^( *)(.*?)((?: (?:at|around|@) \d.*)?\s*)$/.exec(t); if (!m || !/[a-z] \d{1,2}$/.test(m[2])) return t; var c = clocks(m[2]); return m[3].trim() && / at \d/.test(c) ? t : m[1] + c + m[3]; }).join(''); };
+      r = each(/(,)/); return r !== s ? r : each(/(,| and )/);
+    }
     function clocks(s) {
       var H = '(1[0-2]|0?[1-9])([0-5][05])';
       s = s.replace(new RegExp('\\b(at|around|@) ' + H + '(?=$|[ ,;.])(?! ?(?:k?cal|mg|ml|g|oz|steps))', 'g'), '$1 $2:$3');
@@ -437,7 +442,7 @@
       var h1 = /^([a-z][a-z ]*?) ([5-9]|1[0-2])$/.exec(s); if (h1 && !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]*$').test(h1[1]) && (matchItem(foods, h1[1]) && !/[^s]s$/.test(h1[1]) || /^(?:oatmeal|cereal|yogurt|smoothie)$/.test(h1[1]))) return h1[1] + ' at ' + h1[2];
       var c1 = /^([a-z][a-z ]*[^s]s) (\d{1,2})$/.exec(s); if (c1 && known(c1[1])) return c1[2] + ' ' + c1[1];
       // "Crab rangoon 4", "garlic bread 2": a count after a name in the singular, for a food the list has by that very name and you don't.
-      var c2 = !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]* \\d+ ?$').test(s) && /^ ?([a-z][a-z ]*[a-rt-z]) ([2-9]|1[0-2]) ?$/.exec(s), own2 = c2 && matchItem(foods, c2[1]), b2 = c2 && !/\b(?:at|for|level|grade|type|pain|energy|mood|stress|big mac|lunch|dinner|breakfast|snack)$/.test(c2[1]) && (own2 ? { x: own2 } : FD.find(c2[1]));
+      var c2 = !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]* \\d+ ?$').test(s) && /^ ?([a-z][a-z ]*[a-rt-z]) ([1-9]|1[0-2]) ?$/.exec(s), own2 = c2 && matchItem(foods, c2[1]), b2 = c2 && !/\b(?:at|for|number|level|grade|type|pain|energy|mood|stress|lunch|dinner|breakfast|snack)$/.test(c2[1]) && (own2 ? { x: own2 } : FD.find(c2[1]));
       if (c2 && +c2[2] < 5 && matchItem(sups, c2[1]) && !/\b[a-z]$|omega$/.test(c2[1])) return c2[2] + ' ' + c2[1];
       if (b2 && b2.near && +c2[2] > 4 && +c2[2] < 12 && b2.x.kcal > 250 && c2[1].indexOf(' ') < 0) return c2[1] + ' at ' + c2[2];
       if (b2 && !b2.near) {
@@ -445,7 +450,9 @@
         if (+c2[2] > 4) { if (+c2[2] < 12 && (b2.x.kcal / (+b2.x.qty || 1) > 250 || /\b(?:coffee|tea|steak|salmon|chicken|fish|brisket|turkey|soup|salad|rice|pasta)$/.test(c2[1]))) return c2[1] + ' at ' + c2[2]; if (own2) return s; }
         if (/\bpizza$/.test(c2[1])) return c2[2] + ' slices of ' + c2[1];
         if (own2 || !/^(?:oz|cup|g|tbsp)/.test(b2.x.unit) || /\bcoffee$/.test(c2[1])) return c2[2] + ' ' + c2[1];
+        if (b2.x.unit === 'cup') return c2[2] + ' cups of ' + c2[1];
       }
+      if (b2 && +c2[2] < 5) return c2[2] + ' ' + c2[1];
       var m = /^([a-z][a-z ]*?)(?: at)? ((?:\d{1,4}(?::\d\d)?(?: ?[ap]m)?(?:,? and |, ?| ))+\d{1,4}(?::\d\d)?(?: ?[ap]m)?)$/.exec(s); if (!m || !known(m[1])) return s;
       var ts = m[2].replace(/ (?=[ap]m)/g, '').split(/,? and |, ?| /), ok = ts.some(function (t) { return t.length > 2; }) && ts.every(function (t) { return /^(?:1[0-2]|0?[1-9])(?::?[0-5]\d)?(?:[ap]m)?$/.test(t); });
       return ok ? ts.map(function (t) { return m[1] + ' at ' + t.replace(/^(\d{1,2})(\d\d)(?=$|[ap]m)/, '$1:$2'); }).join(', ') : s;

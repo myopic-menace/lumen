@@ -86,4 +86,7 @@ assert.strictEqual(V.parse('burrito 9', shelf(), now2).items[0].fields.qty, 1, '
   const at = (q, now) => { const r = V.parse(q, W, { now, day: '2026-12-09', hour: +now.slice(11, 13), tags: ['Nap'], water: 0 }).items[0]; return r.at; };
   [['huel black at 9', '23:30', '09T09:00'], ['coffee at 9', '23:30', '09T21:00'], ['coffee at 3', '12:10', '08T15:00'], ['headache at 3', '12:10', '09T03:00'], ['nap at 2 for 30 min', '07:40', '08T14:00'], ['vitamin d at 8', '23:30', '09T08:00'], ['coffee at noon', '07:40', '08T12:00']].forEach(x => assert.strictEqual(at(x[0], '2026-12-09T' + x[1]), '2026-12-' + x[2], x[0] + ' typed at ' + x[1]));
   assert.strictEqual(at('huel black at noon', '2026-12-10T00:20'), '2026-12-09T12:00'); }
+// A count after each name in a list, and bare miles: "eggs 2 at 8, toast 1", "ran 3 in 28". A lone number never makes a food.
+assert.deepStrictEqual(hear('eggs 2 at 8, toast 1').map(x => x[2] + x[3]), ['2 eggs · 144 kcal12-09T08:00', '1 slice · 73 kcal12-09T08:00']); assert.deepStrictEqual(hear('steak 2, huel').map(x => x[2]), ['8 oz · 488 kcal', '1 bottle · 400 kcal']);
+[['ran 3', 'Run, 3 mi'], ['ran 3 in 28', 'Run, 28 min, 3 mi'], ['walk 2 miles 40', 'Walk, 40 min, 2 mi'], ['run 5k 27', 'Run, 27 min, 5 km'], ['ran 10', 'Run, 10 min']].forEach(x => assert.strictEqual(hear(x[0])[0][2], x[1], x[0])); assert.strictEqual(hear('lap 4')[0][0], '?');
 console.log('saidmore: ok');

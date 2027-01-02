@@ -387,6 +387,10 @@
     text = figs(text); var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
     var HOUR = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
     s = s.replace(/\b(?:ran|run|running|jog(?:ged)?|walk(?:ed|ing)?|did|went) on (?:the |a |my )?(treadmill|elliptical|stair ?master|rower|bike|peloton)\b/gi, '$1');
+    s = s.replace(/^(?:i )?(?:did|had|went|took) (?:a )?(?=number (?:1|2)$)/i, '');
+    // "Ran 3", "ran 3 in 28", "walk 2 miles 40", "run 5k 27": miles first, then minutes.
+    s = s.replace(/\b(ran|run|jog(?:ged)?|walk(?:ed)?|hiked?|biked?|rode) (\d(?:\.\d+)?)(?:(?: in|,)? (\d\d)(?: ?min(?:ute)?s?)?)?(?=$|[,;]| (?:at|this|yesterday|today|and|in the|last|before|after|with)\b)/gi, function (x, w, n, t) { return +n < .5 || +n >= (/^(?:ran|run|jog)/i.test(w) ? 10 : 5) ? x : w + ' ' + n + (us ? ' miles' : ' km') + (t ? ' ' + t + ' minutes' : ''); })
+      .replace(/\b((?:ran|run|jog(?:ged)?|walk(?:ed)?|hiked?|biked?|rode)(?: a)? \d+(?:\.\d+)? ?(?:miles?|mi|km|k)),? (\d\d)(?=$|[,;]| (?:at|this|yesterday|today|and)\b)/gi, '$1 $2 minutes');
     // "Just finished a 45 minute workout", "scale said 180.6", "headache started at 2": what it was, without the telling.
     s = s.replace(/^(?:i )?(?:just )?(?:finished|completed|did|got back from|back from|done with) (?:an? |my )?(?=\d+(?:\.\d+)? ?-?(?:min|hour|hr|mi\b|miles?\b|k\b))/i, '')
       .replace(/^(?:i )?(?:just )?(?:weighed (?:myself|in)(?: and| at)?(?: it was| i was| it said)?|(?:the |my )?scale (?:said|says|read|reads|showed|shows|was(?: at)?)),? (?=\d)/i, 'weight ')
