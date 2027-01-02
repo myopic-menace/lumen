@@ -3354,7 +3354,7 @@
       add('Go to','Appointment summary','To show a doctor','clip','aqua','doctor visit clinic appointment medicines medications list',()=>{ go('log'); LLA.llpage('fopen|care'); careAct('fkgo','visit'); }); }
     add('Go to','What would help','What costs your scores the most','bars','teal','points score sleep readiness movement improve costing tips',trend('vtab','help'));
     if (dayList().length) { add('Go to','Long-term stress','The last month against your usual','heart','rose','chronic stress strain burnout resilience cumulative long term',()=>metAct('mopen','strain')); add('Go to','Body clock','When sleep comes by itself','moon','peri','chronotype early bird night owl natural sleep timing ideal bedtime',()=>metAct('mopen','clock')); }
-    add('Go to','This week against your usual','Sleep, recovery and movement','cal','teal','overview trend week',trend('vusual',''));
+    add('Go to','Sleep coach','One wake time, and a six-week program','moon','peri','insomnia cbt-i cbti trouble sleeping awake at night wake time program',()=>metAct('mopen','coach')); add('Go to','This week against your usual','Sleep, recovery and movement','cal','teal','overview trend week',trend('vusual',''));
     add('Go to','Targets','Where this week stands','target','teal','goals',trend('vtab','targets'));
     add('Go to','What affects you','Patterns from your own days','spark','violet','correlations patterns experiment test compare cause why',trend('vtab','patterns'));
     add('Go to','Every number','Pinned readings and charts','grid','teal','all metrics charts readings explore',trend('vbrowse',''));
