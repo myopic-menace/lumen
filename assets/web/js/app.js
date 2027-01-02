@@ -10,7 +10,7 @@
   var S = blank(), tab = 'today', cur = null, ringSel = 'readiness', range = 7, monSel = null, cache = {};
   var nativeTok = null, cbs = {}, cbN = 0;
   var ringInfo = null, ringMsg = '', ringError = '', ringCk = {}, ringBusy = false, ringEnd = null, gh = null;
-  var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false;
+  var logDay = null, logType = null, logEdit = null, repeatTime = null, written = {}, exportTimer = null, exportBusy = false, exportAgain = false, warming = null;
   var $view = document.getElementById('view');
   // 0.89.2: the scroll listener that set html.scrolled is gone. The veil it switched on was retired in 0.88, and changing a
   // class on the page root at the start and end of every scroll restyled the whole page for nothing.
@@ -1216,11 +1216,12 @@
   var MCHIPS = ['total', 'hrv', 'rhr', 'tempDev', 'resp', 'spo2', 'vo2est', 'deep', 'rem', 'eff', 'bed', 'readiness', 'sleep', 'steps', 'activeCal'];
   // Resting heart rate: the lowest 5 minutes of a night the ring measured. Without one, the resting value another app
   // gives, then the lowest 5 minutes from an import, then the lowest reading.
+  function lowestOf(l) { var m = Infinity; for (var i = 0; i < l.length; i++) m = Math.min(m, l[i][1]); return m; }
   function restHR(r) {
     if (!r) return null;
-    if (r.hrSource === 'ring' && Array.isArray(r.hrNight) && r.hrNight.length >= 6) return Math.min.apply(null, r.hrNight.map(function (p) { return p[1]; }));
+    if (r.hrSource === 'ring' && Array.isArray(r.hrNight) && r.hrNight.length >= 6) return lowestOf(r.hrNight);
     if (r.hrRest != null && isFinite(r.hrRest)) return r.hrRest;
-    if (Array.isArray(r.hrNight) && r.hrNight.length >= 6) return Math.min.apply(null, r.hrNight.map(function (p) { return p[1]; }));
+    if (Array.isArray(r.hrNight) && r.hrNight.length >= 6) return lowestOf(r.hrNight);
     return SC.val(r, 'hrLow');
   }
   // A measure's value shown with its unit, short enough for a tile.
@@ -2194,7 +2195,7 @@
   function roadSlots() { var n = +(S.longPlan || {}).slots; return n >= 1 && n <= 3 ? n : 2; }
   // The two safety questions: true when both are no, false when either is yes, null until both are answered.
   function roadSafe() { var A = (S.longPlan || {}).ask || {}; return A.heart === 'y' || A.signs === 'y' ? false : A.heart === 'n' && A.signs === 'n' ? true : null; }
-  function roadLabs() { var L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (!hold && roadSlide()) hold = 'slide'; if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return o; }
+  function roadLabs() { if (cache.roadlabs) return cache.roadlabs; var box = cache, L = LS.ofType(S, 'metric'), o = BW.read(BW.fromLog(L, today()), 0, S.sex, S.altFt), hold = S.sample ? '' : WA.holdHard({ log: S.log, today: today(), symptom: symptomOf }); o.skipped = BW.skipped(L, today()); if (!hold && roadSlide()) hold = 'slide'; if (hold) { o.fx.noHard = true; o.fx.noHardWhy = hold; } return box.roadlabs = o; }
   /* The sore places of a day: the check-in's answer, and "sore legs" said or typed in Log, which counts as much. null when
      neither says anything. */
   var SORE_AT = [[/^sore (?:lower |upper |whole )?(?:legs?|quads?|hamstrings?|cal(?:f|ves)|thighs?|glutes?)$/i, 'legs'], [/^sore (?:lower |upper |whole )?back$/i, 'back'], [/^sore (?:upper )?(?:arms?|biceps?|triceps?|shoulders?)$/i, 'arms']];
@@ -2535,19 +2536,22 @@
     var ok = function (d) { var r = S.days[d]; if (!r || !(r.total > 0) || r.sleepEstimated) return null; var m = SC.midpoint(r); return { regular: mid !== null && m !== null && Math.abs(SC.clockGap(m, mid)) <= (rs ? rs.ask : 30), longer: r.total / 3600 >= (ls ? ls.ask : 7) - 0.05 }; };
     W.week.forEach(function (x) { x.night = ok(x.d) || undefined; });
     var last = spanDays(today(), 7).map(ok).filter(Boolean), hits = function (k) { return [last.filter(function (n) { return n[k]; }).length, last.length]; };
-    var range = null; if (L.score !== null && P.score.raw !== null && P.now) {
+    // Half a year worked out ahead: only the page that shows it asks (the getter below), not every opening of Today.
+    var ahead = function () {
+      if (L.score === null || P.score.raw === null || !P.now) return null;
       var key = JSON.stringify([R.save, L.score, R.P.who]); range = roadC.key === key ? roadC.v : null;
       if (!range) { var G = LP.range({ who: Object.assign({}, R.P.who, { okHard: R.P.who.okHard !== false }), weeks: R.P.weeks }, 26, { slots: roadSlots() }), off = L.score - P.score.raw, at = function (a) { return Math.max(0, Math.min(100, Math.floor(a[26] + off + 1e-6))); }; range = { low: at(G.low), high: at(G.high), drift: at(G.drift) }; roadC = { key: key, v: range }; }
-    }
+      return range;
+    };
     var look = null; if (sun) { var nx = LF.step(Object.assign({}, R.save), SC.addDays(today(), 1), function (w) { return roadFor(w, R.labs); }, roadOpt(SC.addDays(R.mon, 7))); look = LF.look(R.save.now, nx.P.weeks[nx.P.weeks.length - 1], nx.plan); }
     else if (R.prev && R.prev.week === SC.addDays(R.mon, -7)) look = LF.look(R.prev, R.P.weeks[R.P.weeks.length - 1], P);
     var D = P.now ? roadDots(R, o) : null, nm = SC.addDays(R.mon, 7), pick = (S.longPlan || {}).size;
     var t = vo2For(today()), marks = FT.marks(LS.ofType(S, 'metric')), days = marks.map(function (m) { return m.last && m.last.day; }).concat(t && t.measured ? [t.day] : []).filter(Boolean).sort();
     var G = !S.sample && gymToday(), gs = G && !G.done && o && o.min && o.k === (G.kind === 'lift' ? 'strength' : 'easy') ? gymSay() : null;
     return { now: D && roadNow(o, D), dots: D && D.dots, spare: D && { left: D.left, of: LL.SPARE }, size: pick && pick.week === nm ? pick.v : '', sizeOn: !S.sample && sun && P.mode !== 'rest' && P.steps.some(function (s) { return LD.FIELD[s.k] || s.k === 'steps'; }), life: R.life.k,
-      gym: gs ? { name: gs[0] + (G.kind === 'easy' && G.min ? ', ' + G.min + ' minutes' : ''), sub: gs[1].replace(/ · /g, ', ').replace(', the small version today', ''), act: 'mgymgo' } : null, late: new Date().getHours() >= 17, unwell: S.sample ? '' : bodyNow().why || '', score: L.score, goals: LO.goals(P.steps, R.aims, R.gx), range: range, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
+      gym: gs ? { name: gs[0] + (G.kind === 'easy' && G.min ? ', ' + G.min + ' minutes' : ''), sub: gs[1].replace(/ · /g, ', ').replace(', the small version today', ''), act: 'mgymgo' } : null, late: new Date().getHours() >= 17, unwell: S.sample ? '' : bodyNow().why || '', score: L.score, goals: LO.goals(P.steps, R.aims, R.gx), get range() { return ahead(); }, plan: P, r: P.now, day: P.now ? o : null, push: pushWorth(R, o), trained: !!(o && o.trained), legs: !!(o && o.legs), done: { mod: W.done.mod + (now.mod || 0), vig: W.done.vig + (now.vig || 0), str: W.done.str + (now.str || 0) }, walk: W.n ? W.sum / W.n : (S.days[today()] || {}).steps ?? null,
       nights: { regular: hits('regular'), longer: hits('longer') }, week: W.week, bed: b.target, eve: S.sample ? null : eveNow(), tryout: tryNow(), labs: R.labs, look: look, sunday: sun, dip: !S.sample && P.mode === 'go' && P.steps.some(function (s) { return LD.FIELD[s.k]; }) && roadDip(SC.addDays(R.mon, -1)), marks: marks, tested: t && t.measured ? t : null, nextCheck: days.length ? SC.addDays(days[days.length - 1], 28) : null,
-      sex: S.sex || '', age: +S.hrAge || (S.sample ? 40 : 0), today: today(), front: roadFront(), taken: (S.longPlan || {}).taken, folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), parts: longDetail(today()), sample: S.sample, walkTest: walkTest(), units: S.units };
+      sex: S.sex || '', age: +S.hrAge || (S.sample ? 40 : 0), today: today(), front: roadFront(), taken: (S.longPlan || {}).taken, folds: roadFolds, slots: roadSlots(), safe: roadSafe(), ask: (S.longPlan || {}).ask || {}, light: (S.longPlan || {}).light === R.mon, haveNights: Math.min(28, nightCount()), get parts() { return longDetail(today()); }, sample: S.sample, walkTest: walkTest(), units: S.units };
   }
   function roadHead(title, set) {
     return '<div class="trend-head"><button class="iconbtn" data-act="mback" aria-label="Back">' + ic('back') + '</button><h1>' + esc(title) + '</h1>' + (set ? '<button class="iconbtn gear" data-act="mroadset" aria-label="Roadmap settings">' + ICON.gear + '</button>' : '') + '</div>';
@@ -2558,17 +2562,19 @@
     if (!S.sample && (S.weekFocus?.trial || S.trials?.length)) more = '<div class="glass sk-list">' + weekLink('mopen', 'trials', 'Your experiments') + '</div>';
     return roadHead('More') + samplePill() + LV.more(m) + more;
   }
+  // The same picture of the week for the three short answers below, until something changes.
+  function roadSame() { var box = cache; return box.roadmodel || (box.roadmodel = roadModel()); }
   // The one thing the roadmap asks for now, so every screen that names a next step names this one.
-  function roadLead() { LV.use({ esc: esc, ic: ic }); return cache.roadnow || (cache.roadnow = RO.now(roadModel())); }
+  function roadLead() { LV.use({ esc: esc, ic: ic }); return cache.roadnow || (cache.roadnow = RO.now(roadSame())); }
   // The same, as a title where a page explains what would raise the movement score. Empty while there is no plan.
   // What the day itself asks, whatever goes first on the roadmap.
-  function roadDay() { LV.use({ esc: esc, ic: ic }); return cache.roadday || (cache.roadday = RO.day(roadModel())); }
+  function roadDay() { LV.use({ esc: esc, ic: ic }); return cache.roadday || (cache.roadday = RO.day(roadSame())); }
   function roadTitle(area) {
     if (S.sample || !S.longPlan?.now) return ''; var o = roadDay();
     return o.mode === 'sick' ? o.step : o.btn && (area === 'strength' ? o.k === 'strength' : o.k === 'easy' || o.k === 'hard') ? 'Today: ' + lcFirst(o.step) : '';
   }
   // The week as seven dots, under Today's one step (Everett's pick, Jan 1 2027).
-  function roadStrip() { if (S.sample || !S.longPlan?.now) return ''; LV.use({ esc: esc, ic: ic }); RO.use({ esc: esc, ic: ic }); return cache.roaddots || (cache.roaddots = RO.strip(roadModel())); }
+  function roadStrip() { if (S.sample || !S.longPlan?.now) return ''; LV.use({ esc: esc, ic: ic }); RO.use({ esc: esc, ic: ic }); return cache.roaddots || (cache.roaddots = RO.strip(roadSame())); }
   /* Experiments (tryout.js) live in one card on the roadmap. S.tryout = { i, now: { id, start, a, bed, did }, past }. */
   var TR = window.LumenTryout;
   function tryNum(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
@@ -11972,7 +11978,10 @@
         if ((o.events > 0 || out.events > 0) && !out.dated) throw new Error('Readings arrived but could not yet be matched to dates. Tap Sync now to retry.');
         if (out.dated && Object.keys(out.days).length) {
           var original = S;
-          S = Object.assign({}, S, { days: JSON.parse(JSON.stringify(S.days)), log: S.log.map(function (e) { return Object.assign({}, e); }) });
+          // The records before this sync are kept whole until it is saved. The days it writes into are copied through; of the
+          // others only a field is added or dropped, so their own copy is enough.
+          var copy = {}; Object.keys(S.days).forEach(function (d) { copy[d] = out.days[d] || got.all && got.all[d] ? JSON.parse(JSON.stringify(S.days[d])) : Object.assign({}, S.days[d]); });
+          S = Object.assign({}, S, { days: copy, log: S.log.map(function (e) { return Object.assign({}, e); }) });
           dropSample();
           var stepsWas = movedNow();
           // 0.137: a night still going waits in S.nightOpen until it is over (openNight in ring.js).
@@ -12254,8 +12263,9 @@
     dayList().forEach(function (d) { seen[d] = 1; });
     if (!S.sample) LS.days(S).forEach(function (d) { seen[d] = 1; });
     return { head: COLS.map(function (c) { return c[0]; }).concat(LS.DAY_COLS),
-      rows: Object.keys(seen).sort().map(function (d) { return COLS.map(function (c) { return c[1](d); }).concat(LS.dayCols(S, d)); }) };
+      rows: Object.keys(seen).sort().map(dayRow) };
   }
+  function dayRow(d) { var box = cache, k = 'row:' + d; return box[k] || (box[k] = COLS.map(function (c) { return c[1](d); }).concat(LS.dayCols(S, d))); }
   /* The one file (0.150): everything Lumen holds, in the backup format, so Restore reads it and so does every older Lumen.
      `daily` is the day table, for reading outside Lumen; Restore works those numbers out again and doesn't need it.
      The folder, GitHub and Save backup all write this. The text only changes when the data or the day does, so the
@@ -12281,10 +12291,28 @@
   function scheduleExport() {
     if (bgOnly || !canAutoExport()) return;
     clearTimeout(exportTimer);
-    exportTimer = setTimeout(function () { writeFolder(true); }, 8000);
+    warming = null;
+    exportTimer = setTimeout(function () { var me = warming = {}; warmDays(function () { writeFolder(true); }, function () { return warming === me; }); }, 8000);
+  }
+  /* 0.163: the day table in the copy holds every day's scores. With years of days that is a second or two of work, and it
+     used to land in one piece eight seconds after any change, in the middle of whatever came next. Now the scores are
+     worked out a few at a time while the phone has nothing else to do, and the file is put together from them. A change
+     in between starts it over (scheduleExport), and leaving Lumen writes at once, as before. */
+  // live: false once nobody waits for it any more.
+  function warmDays(then, live) {
+    if (!window.requestIdleCallback || document.hidden) return then();
+    var list = dayList(), i = 0;
+    (function next() {
+      requestIdleCallback(function (idle) {
+        if (live && !live()) return; // started over, or already written
+        try { for (var t = performance.now(); i < list.length && performance.now() - t < 12 && (idle.didTimeout || idle.timeRemaining() > 2); i++) dayRow(list[i]); } catch (e) { i = list.length; }
+        if (i < list.length) return next();
+        then();
+      }, { timeout: 500 });
+    })();
   }
   function writeFolder(auto) {
-    clearTimeout(exportTimer); exportTimer = null;
+    clearTimeout(exportTimer); exportTimer = null; warming = null;
     if (!hasNative() || blocked || (auto && (!canAutoExport() || retryWrite))) return Promise.resolve(null);
     if (exportBusy) { exportAgain = true; return Promise.resolve(null); } // write again once this one is done
     var all = exportFiles(), changed = all.filter(function (f) { return written[f.name] !== f.text; });
@@ -12300,7 +12328,7 @@
   }
   // The sealed copy is written along with the folder. One that failed is said, never passed over.
   function vaultNote(o) { if (o.vaultError) S.vaultError = o.vaultError; else delete S.vaultError; }
-  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if ((needsWrite() || !blocked && S && S.workout && !S.workout.endAt) && !saveNow()) return; if (exportTimer) writeFolder(true); });
+  document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if ((needsWrite() || !blocked && S && S.workout && !S.workout.endAt) && !saveNow()) return; if (exportTimer || warming) writeFolder(true); });
   window.addEventListener('pagehide', function () { writeLogDraft(); if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;
   function finishAuto() {
@@ -12324,6 +12352,14 @@
     if (Date.now()-ghTried<3600e3) return;
     if (needsWrite() && !saveNow()) return;
     ghBusy=true; ghTried=Date.now();
+    warmDays(function () {
+      ghBusy=false; ghTried=0;
+      if (blocked || !S.ghAuto || S.ghLast===today()) return;
+      if (ringBusy || hcReading || needsWrite()) { autoGitHub(); return; }
+      ghBusy=true; ghTried=Date.now(); pushGitHub();
+    });
+  }
+  function pushGitHub() {
     const snapshot=revision, date=today();
     callAsync('githubPush',{files:exportFiles(),message:'Lumen export '+date}).then(function(o){
       ghBusy=false;
@@ -12590,7 +12626,7 @@
     S = next; revision++; cache = {}; rmC = bedC = null;
     saveDue = retryWrite = false; clearTimeout(saveT); saveT = null;
     const warning = document.getElementById('unsaved'); if (warning) warning.hidden = true;
-    clearTimeout(exportTimer); exportTimer = null; exportAgain = false;
+    clearTimeout(exportTimer); exportTimer = warming = null; exportAgain = false;
     clearTimeout(waitTimer); waiting = false;
     undoRestore = quiz = hcPending = cur = logEdit = logType = null;
     written = {}; foodCache = {}; logDay = today();
@@ -12619,7 +12655,7 @@
     if (ringBusy || hcReading || hcBusy || ghBusy || exportBusy) { toast('Wait for sync to finish before restoring'); return false; }
     if (!saveNow()) return false;
     const old=S;
-    clearTimeout(exportTimer); exportTimer=null;
+    clearTimeout(exportTimer); exportTimer=warming=null;
     S=next; cache={}; pauseCopies(S); keepExport();
     // What this phone's Health Connect holds is this phone's fact, not the backup's.
     if (S.hcw || old.hcw) { const W=HW.state(old); S.hcw={...S.hcw,done:{...W.done},days:{...W.days},ask:W.ask,look:W.look}; hcFull=true; }
@@ -14588,7 +14624,7 @@
     else if (a === 'exauto') {
       var autoWas = S.exportAuto;
       copiesBack('f'); S.exportAuto = !autoWas; S.exportError = '';
-      if (!S.exportAuto) { clearTimeout(exportTimer); exportTimer = null; exportAgain = false; }
+      if (!S.exportAuto) { clearTimeout(exportTimer); exportTimer = warming = null; exportAgain = false; }
       save(); if (S.exportAuto) writeFolder(true); render();
     }
     else if (a === 'ghauto') { var ghWas = S.ghAuto; copiesBack('g'); S.ghAuto = !ghWas; save(); render(); if (S.ghAuto) autoGitHub(); }

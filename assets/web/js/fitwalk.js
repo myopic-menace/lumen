@@ -149,7 +149,8 @@
      walks from the last 60 days once there are five. Null before that; have says how many ordinary walks there are. */
   function back(day, n) { return new Date(Date.parse(day + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10); }
   function within(S, day, n) {
-    var from = back(day, n), W = S.fitWalks || {};
+    var W = S.fitWalks || {}; if (!Object.keys(W).length) return [];
+    var from = back(day, n);
     return Object.keys(W).map(function (k) { return { id: k, o: W[k] }; }).filter(function (x) { return x.o && x.o.sea > 0 && x.o.d <= day && x.o.d > from; })
       .sort(function (a, b) { return a.o.d === b.o.d ? (a.id < b.id ? -1 : 1) : a.o.d < b.o.d ? -1 : 1; }).map(function (x) { return x.o; });
   }

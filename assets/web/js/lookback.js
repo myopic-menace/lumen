@@ -13,7 +13,8 @@
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
-  function addDays(day, n) { var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  // score.js steps a plain date with arithmetic, to the same answer; on its own, through Date.
+  function addDays(day, n) { if (root.LumenScore) return root.LumenScore.addDays(day, n); var d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function monthOf(day) { return day.slice(0, 7); }
   function shift(mon, n) { var y = +mon.slice(0, 4), m = +mon.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + pad(m + 1); }
   function name(mon) { return MON[+mon.slice(5, 7) - 1]; }

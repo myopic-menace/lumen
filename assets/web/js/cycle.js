@@ -13,7 +13,9 @@
     'Mood swings', 'Irritable', 'Anxious', 'Low mood', 'Cravings', 'Nausea', 'Trouble sleeping', 'Hot flashes', 'Joint pain', 'Muscle aches'];
   var BLEED = { light: 1, medium: 1, heavy: 1 };
 
-  function dnum(d) { return Math.floor(Date.parse(d + 'T12:00:00Z') / 864e5); }
+  // A day as a number, remembered: a phase for every day there is asks for the same few period days each time.
+  var DN = new Map();
+  function dnum(d) { var n = DN.get(d); if (n === undefined) { if (DN.size > 5000) DN.clear(); DN.set(d, n = Math.floor(Date.parse(d + 'T12:00:00Z') / 864e5)); } return n; }
   function dstr(n) { return new Date(n * 864e5).toISOString().slice(0, 10); }
   function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
 

@@ -74,7 +74,8 @@
     var over = function (a, b) { return M.reduce(function (n, m) { return n + Math.max(0, Math.min(b, ms(m.end)) - Math.max(a, ms(m.start))); }, 0); };
     return Math.min(+e.min, Math.max(over(t, t + len), over(t - len, t)) / 60000);
   }
-  function addDays(day, n) { var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  // score.js steps a plain date with arithmetic, to the same answer; on its own, through Date.
+  function addDays(day, n) { if (root.LumenScore) return root.LumenScore.addDays(day, n); var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 
   /* Bring the log in line with the walks in S.days. Returns the new entries. today: the calendar day.
      S.walkFrom is the first day walks are logged for: the day before this first ran, so old days stay as they were. */
