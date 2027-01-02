@@ -157,5 +157,7 @@ open(os.path.join(OUT, 'errors.log'), 'w').write(cat('errors.log')); sh('sync');
 check('the reminder that came due while it was off shows', until(lambda: 'Came due while off' in posted(), 150), '')
 al = sh(f'dumpsys alarm | grep -B1 -A3 "{PKG}"'); jobs = sh('dumpsys jobscheduler | grep "com.ev.lumen/"')
 check('the morning read and the daytime reads are set again', '/41' in jobs and '/43' in jobs, jobs[:200] if '/41' not in jobs else '')
+put('actions.json', '{"items":[{"type":"wat'); front()
+check('a damaged list of taps is set aside instead of stopping every later reminder', until(lambda: 'wat' in cat('actions-damaged.json') and not cat('actions.json').endswith('wat'), 60), cat('actions.json'))
 print('Lumen\'s own list of errors:'); print(cat('errors.log')[-3000:])
 print(f'{sum(results)} of {len(results)} passed'); sys.exit(0 if all(results) else 1)

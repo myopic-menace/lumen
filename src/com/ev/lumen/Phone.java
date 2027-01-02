@@ -75,11 +75,16 @@ public final class Phone extends BroadcastReceiver {
     private static JSONObject actionFile(Context c) throws Exception {
         File f = file(c, "actions.json");
         if (!f.exists()) return new JSONObject();
-        // Unlike the disposable widget cache, never treat an unreadable queue as empty.
+        // Unlike the disposable widget cache, never treat a queue that can't be read right now as empty.
         String raw = new String(App.readAll(new java.io.FileInputStream(f)), StandardCharsets.UTF_8);
-        JSONObject o = new JSONObject(raw);
-        if (o.has("items") && o.optJSONArray("items") == null) throw new IOException("Invalid action queue");
-        return o;
+        try {
+            JSONObject o = new JSONObject(raw);
+            if (!o.has("items") || o.optJSONArray("items") != null) return o;
+        } catch (org.json.JSONException e) { /* damaged, below */ }
+        // Damaged for good: kept beside it. Left in place it would turn down every new reminder and widget from then on.
+        if (!f.renameTo(file(c, "actions-damaged.json"))) throw new IOException("Invalid action queue");
+        App.logError(c, "phone: the list of taps was damaged and is set aside");
+        return new JSONObject();
     }
     /* Reading never consumes actions. Acknowledge only IDs included in a confirmed state save. */
     static synchronized JSONArray takeActions(Context c) throws Exception {
