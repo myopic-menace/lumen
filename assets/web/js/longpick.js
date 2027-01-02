@@ -117,7 +117,10 @@
       return out;
     };
     var cut = weeks.length; while (cut > 0 && !(ok(weeks[cut - 1]) && weeks[cut - 1].src !== now.src)) cut--;
-    var late = weeks.slice(cut).filter(ok), o = find(now.src, weeks.length); if (o || !cut || weeks.length - cut > 6) return o;
+    var late = weeks.slice(cut).filter(ok), o = find(now.src, weeks.length);
+    // The two newest weeks back near where it began: it has come down, so it is no longer climbing.
+    if (o && all.length > 1 && Math.max(now.bpm, all[all.length - 2].bpm) < o.from + 3) return null;
+    if (o || !cut || weeks.length - cut > 6) return o;
     o = find(weeks[cut - 1].src, cut); return o && median(late) >= o.from + 4 ? o : null;
   }
 

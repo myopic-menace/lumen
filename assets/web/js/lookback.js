@@ -110,7 +110,7 @@
       if (b.v !== null) {
         // The change is between the two numbers on the page, so 47 after 67 is down 20 and never 21.
         var av = shown(m, a.v), bv = shown(m, b.v), x = av - bv, rel = bv ? Math.abs(x / bv) : 0;
-        var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : b.v === 0 ? x === 0 : rel < 0.03;
+        var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : b.v === 0 ? x === 0 : rel < (m.k === 'hrv' ? 0.1 : 0.03); // a week's HRV swings this much by itself
         if (!small) {
           r.change = m.diff ? (m.k === 'bed' ? m.diff(x) : (x > 0 ? 'up ' : 'down ') + m.diff(x))
             : m.abs ? (x > 0 ? 'up ' : 'down ') + m.fmt(Math.abs(x)) + (m.unit === ' points' && Math.abs(x) === 1 ? ' point' : m.unit || '')

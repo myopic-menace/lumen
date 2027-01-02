@@ -61,7 +61,8 @@ walks 4,000 steps a day strength and a bedtime, and no walking.
 are done or put off (`S.longPlan.off`, `.taken`), so the day's step is never hidden for long.
 
 1. **slide**: average heart rate asleep up 5 or more in two months, or 7 in four, inside one ring or app. It offers a line for the
-   appointment notes, and hard minutes wait. Judgment, guided by Nauman 2011.
+   appointment notes, and hard minutes wait. Judgment, guided by Nauman 2011. Once the two newest weeks
+   are back within 3 of where it began, it no longer counts as climbing.
 2. **check**: one missing number, ordered by how often it turns something up, what that is worth and how long it takes. At most one a
    week, and a blood pressure begun is finished. None while unwell. A timed mile waits for blood pressure when the heart has sped up.
 3. **extra**: past sleep and exercise. Stopping smoking (Cho 2024), wall sits for blood pressure of 130 over 80 up to 160 over 100
