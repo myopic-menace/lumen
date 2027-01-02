@@ -13,7 +13,7 @@ function phone(o) {
   const now = { t: new Date(2026, 5, 20, 12, 0).getTime() }, A = { now, calls: [], allowed: false, says: true, live: null, timers: [] };
   const S = LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 }, hrAge: 40, sex: 'm', altFt: o.altFt });
   P.ingestFile(S.days, 'sample.json', JSON.stringify(SM.make('2026-06-20', 40)));
-  let state = JSON.stringify(S); A.st = () => JSON.parse(state);
+  let state = JSON.stringify(o.state || S); A.st = () => JSON.parse(state);
   const Real = Date; function Clock(...a) { return a.length ? new Real(...a) : new Real(now.t); }
   Object.assign(Clock, { now: () => now.t, parse: Real.parse, UTC: Real.UTC, prototype: Real.prototype });
   const els = {}; ['view', 'tabs', 'toast', 'filein', 'app'].forEach(i => { els[i] = el(i); }); els.view.querySelectorAll = () => [];
@@ -120,5 +120,10 @@ function phone(o) {
   check('and nothing is kept for cardio fitness', Object.keys(A.st().fitWalks).length === 1);
   await again(1.75, 140, 1700, 0.02); check('a hilly mile says so', /The route was too hilly/.test(A.html())); A.click('fwdrop'); check('discarding leaves nothing', !A.st().workout && Object.keys(A.st().fitWalks).length === 1);
   await again(2.9, 165, 1700, 0); check('a run says so', /fast enough to be a run/.test(A.html())); A.click('fwdrop');
+  // The mile's time is corrected, then the walk is deleted: its result follows both times.
+  const M = A.st(), e = M.log.filter(x => x.type === 'cardio' && x.hr === 'lumen-' + Object.keys(kept)[0].slice(1))[0];
+  LS.update(M, e.id, { at: '2026-06-18T09:00' }); let B = phone({ altFt: 7000, state: M }); B.page();
+  check('a mile moved to another day is dated that day', /your timed mile on [^,.]*(June|Jun) 18/.test(B.html()), (B.html().match(/your timed mile on[^.]*/) || [''])[0]);
+  LS.remove(M, e.id); B = phone({ altFt: 7000, state: M }); B.page(); check('and a deleted one gives no number', !/your timed mile on/.test(B.html()));
   console.log(n + ' walking fitness screen checks');
 })();

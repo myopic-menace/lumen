@@ -100,10 +100,12 @@ jobs:
           mkdir -p verify/bsim
           javac -nowarn -cp verify/json/json.jar -d verify/bsim $(find test/ringsim/android test/backupsim -name '*.java') src/com/ev/lumen/{Vault,VaultCrypto,Keep,StateDisk,App,RingLink,RingProto}.java
           java -cp verify/bsim:verify/json/json.jar com.ev.lumen.BackupSim
-          # The real Live against a pretend chest strap and a pretend ring (test/strapsim), about half a minute.
+          # The real Live against a pretend chest strap and a pretend ring (test/strapsim), in parts side by side.
           mkdir -p verify/ssim
           javac -nowarn -cp verify/json/json.jar -d verify/ssim $(find test/ringsim test/strapsim -name '*.java') src/com/ev/lumen/{RingLink,RingProto,Strap,StrapProto,Live}.java
-          java -cp verify/ssim:verify/json/json.jar com.ev.lumen.StrapSim
+          pids=()
+          for part in 1 2 3; do java -cp verify/ssim:verify/json/json.jar com.ev.lumen.StrapSim $part > verify/ssim/$part.log 2>&1 & pids+=($!); done
+          for pid in "${pids[@]}"; do wait "$pid" || { cat verify/ssim/*.log; exit 1; }; done
 
   visual:
     runs-on: ubuntu-24.04

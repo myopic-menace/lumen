@@ -3646,8 +3646,9 @@
   // The walks and runs still in the log: one that was deleted there says nothing about fitness anymore.
   function fitKept() {
     if (cache.fitKept) return cache.fitKept;
-    var gone = {}, W = {}; (S.log || []).forEach(function (e) { if (e.del && e.type === 'cardio') gone[String(e.at).slice(0, 16)] = 1; });
-    Object.keys(S.fitWalks || {}).forEach(function (k) { var t = +k.slice(1); if (!(t > 1e12 && gone[stampOf(t)])) W[k] = S.fitWalks[k]; });
+    // A walk whose time was corrected is known by its heart rate (store.js hrLink), and its result goes to the day it is on now.
+    var gone = {}, day = {}, W = {}; (S.log || []).forEach(function (e) { if (e.type !== 'cardio') return; if (e.hr) { var id = e.hr.slice(6); if (e.del) gone[id] = 1; else day[id] = String(e.at).slice(0, 10); } else if (e.del) gone[String(e.at).slice(0, 16)] = 1; });
+    Object.keys(S.fitWalks || {}).forEach(function (k) { var t = +k.slice(1), id = k.slice(1), f = S.fitWalks[k]; if (t > 1e12 && !day[id] && (gone[id] || gone[stampOf(t)])) return; W[k] = f && day[id] && day[id] !== f.d ? Object.assign({}, f, { d: day[id] }) : f; });
     return cache.fitKept = { fitWalks: W };
   }
   function restMedian(d) { var rs = []; for (var i = 0; i < 14; i++) { var v = restHR(S.days[SC.addDays(d, -i)]); if (v != null) rs.push(v); } rs.sort(function (a, b) { return a - b; }); return rs.length >= 5 ? rs[rs.length >> 1] : null; }
@@ -8949,7 +8950,7 @@
     toastUndo(!old ? 'Check-in' + llFor(LS.find(S, made)) : made ? 'Saved' : 'Check-in removed', function () {
       if (!old) LS.remove(S, made);
       else if (!made) LS.undelete(S, old);
-      else { var x = LS.find(S, made); if (x && !x.del) { Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, old); x.mod = Date.now(); } }
+      else { var x = LS.find(S, made); if (x && !x.del) { Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, old); x.mod = Date.now(); LS.touch(); } }
       if (ll.sheet === s) { s.ci = Object.assign(JSON.parse(was), { id: old ? old.id : null, words: c.words }); s.last = was; if (old && s.pick) { s.day = old.at.slice(0, 10); s.t0 = old.at.slice(11, 16); } }
       cache = {}; save(); render(); toast('Put back');
     });
@@ -8979,7 +8980,7 @@
     if (top && top.key === key && t - top.t < 6000) top.t = t; else past.push({ key: key, t: t, es: snap, x: x0 });
     var back = function () {
       var p = past.pop(); if (!p) return;
-      p.es.forEach(function (w) { var x = LS.find(S, w.id); if (!x || x.del) return; Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, w); x.mod = Date.now(); });
+      p.es.forEach(function (w) { var x = LS.find(S, w.id); if (!x || x.del) return; Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, w); x.mod = Date.now(); }); LS.touch();
       if (ll.sheet && ll.sheet.arg === mine) { if (p.key === 'x') ll.sheet.x = p.x; ll.sheet.back = (ll.sheet.back || 0) + 1; }
       cache = {}; save(); render(); past.length ? toastUndo('Put back', back, 'Undo one more') : toast('Put back as it was');
     };
@@ -11400,7 +11401,9 @@
     if (w.kind === 'cardio') {
       var at = document.getElementById('lf-at') ? readWhen({ at: start }) : start, mins = parseFloat(val('wf-min'));
       done.push(LS.add(S, 'cardio', { activity: w.activity, min: mins >= 1 ? mins : Math.max(1, Math.round(wElapsed(w, Date.now()) / 60000)), effort: eff, note: w.note, source: 'manual', out: w.gps && wDist(w) >= 300 || undefined, mps: w.gps && wDist(w) >= 300 ? Math.round(wDist(w) / wElapsed(w, Date.now()) * 1e5) / 100 : undefined }, { at: at }));
-      done[0].timed = Math.max(1, Math.round(((w.endAt || Date.now()) - w.t0) / 60000)); // its start and end are known (autowalk.js)
+      // Its start and end are known (autowalk.js): the clock's minutes, less what was taken off by hand.
+      var ran = wElapsed(w, Date.now()) / 60000; done[0].timed = Math.max(1, Math.round(((w.endAt || Date.now()) - w.t0) / 60000 - Math.max(0, mins >= 1 ? ran - mins : 0)));
+      if (hs) done[0].hr = 'lumen-' + w.t0; // whatever time is typed for it
     } else {
       var rows = w.ex.filter(function (x) { return x.done.length; });
       rows.forEach(function (x) { done.push(LS.add(S, 'strength', { exercise: x.exercise, variant: x.variant, mode: x.mode, sets: x.done, effort: eff || GP.effort(x.done), note: w.note }, { at: start })); });
