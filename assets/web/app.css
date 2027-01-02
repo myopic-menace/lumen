@@ -3119,3 +3119,4 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 /* First or last of its kind: no line above nothing, no frame inside a frame, room before the next card. */
 .card > .lg-set:first-child { margin-top: 0; padding-top: 0; border-top: 0; } .view .week-view .sk-sleep .glass.card.wkb { box-shadow: none !important; }
 .view .rule-row { align-items: center; } .rule-row > span:first-child { display: flex; align-items: center; } .view .rule-row + .glass { margin-top: 16px !important; }
+.setrow.ns { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); } .setrow.bw.ns { grid-template-columns: 44px minmax(0, 1fr); }

@@ -6486,7 +6486,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     var h = '<div class="tagwhen"><div class="chips seg2"><button class="chip' + (!t ? ' on' : '') + '" aria-pressed="' + !t + '" data-act="ltagwhen" data-id="day">Any time</button>' +
       '<button class="chip' + (t ? ' on' : '') + '" aria-pressed="' + t + '" data-act="ltagwhen" data-id="time">' + ic('clock') + 'At a time</button></div>';
     if (t) h += '<div class="when"><label class="field"><span>Started</span><input id="tag-at" type="time" value="' + esc(d.at || LS.localStamp(new Date()).slice(11, 16)) + '"></label>' +
-      '<label class="field"><span>How long <i>optional</i></span><input id="tag-min" type="number" inputmode="numeric" min="1" max="1440" placeholder="min" value="' + esc(d.min == null ? '' : d.min) + '"></label></div>' +
+      '<label class="field"><span>Minutes</span><input id="tag-min" type="number" inputmode="numeric" min="1" max="1440" placeholder="min" value="' + esc(d.min == null ? '' : d.min) + '"></label></div>' +
       '<div class="chips tagmins">' + [15, 30, 45, 60].map(function (m) { return '<button class="chip sm' + (+d.min === m ? ' on' : '') + '" data-act="ltagmin" data-id="' + m + '">' + m + ' min</button>'; }).join('') + '</div>';
     return h + '</div>';
   }
@@ -6756,7 +6756,10 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     var more = '';
     T.fields.forEach(function (f) {
       if (f.hide || type === 'food' && f.k === 'meal' && !byMeal()) return;
-      var fold = f.more || type === 'food' && /^(carbs|fat|fiber|sugar|sodium)$/.test(f.k), keep = h; if (fold) h = '';
+      var fold = f.more || type === 'food' && /^(carbs|fat|fiber|sugar|sodium)$/.test(f.k), keep = h;
+      // An entry opened to change shows what it holds. What it has nothing for is in the fold.
+      if (e && type !== 'food' && !f.req && !/^(score|energy|stress|severity)$/.test(f.k) && (e[f.k] === undefined || e[f.k] === '' || Array.isArray(e[f.k]) && !e[f.k].length)) fold = true;
+      if (fold) h = '';
       if (type === 'food' && /^(qty|kcal)$/.test(f.k)) h += '<div class="when">';
       var v = e ? e[f.k] : pre[f.k] !== undefined ? pre[f.k] : type === 'food' && f.k === 'meal' ? (flow === 'food' ? mealNow() : LS.mealFor(new Date().getHours())) : undefined, id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) && shown(f) !== 'min' ? ' (' + esc(shown(f)) + ')' : '') + '';
       if (f.kind === 'n' && v !== undefined && f.unit) v = toShow(f, v);
@@ -6780,7 +6783,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (type === 'food' && (e ? e.db : pre.db)) h += '<p class="small muted">Nutrition from ' + esc(e ? e.db : pre.db) + (logForm.base || e && e.qty > 0 ? '. Change the amount and Lumen scales the numbers you left alone.' : '') + '</p>';
     // The gratitude folded into a morning check-in is edited with it.
     var good = LR.gratitude(S, e);
-    if (good) h += '<label class="field"><span>Good things <i>optional</i></span><textarea id="lf-good" rows="4">' + esc(good.text) + '</textarea></label>';
+    if (good) h += '<label class="field"><span>Good things</span><textarea id="lf-good" rows="4">' + esc(good.text) + '</textarea></label>';
     h += whenField(e ? e.at : flow === 'food' ? flowStamp() : logForm.pre && logForm.pre.at || nowAt(logDay));
     if (type === 'food' && e) { var fi = savedFood(e.name); if (fi) h += toggle('lfav', !!fi.fav, 'Favorite', 'Keep ' + e.name + ' first in your usuals.'); }
     if (type === 'food' && !e) h += toggle('lnfav', !!logForm.fav, 'Keep it first in my usuals', 'Every food you log becomes a usual, one tap next time. This keeps it at the front.');
@@ -7549,7 +7552,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       else if (a === 'lnums') { var sf = scaledFood(logForm.base, logForm.qty); sf.meal = logForm.meal; logForm.pre = sf; logForm.base = Object.assign({}, sf); logForm.editNums = true; }
       else if (a === 'lcombo') { quickCombo(id); return true; }
       else if (a === 'lsavecombo') { saveMealCombo(id); return true; }
-      else if (a === 'lmode') { keepSets(); logForm.mode = id; keepInputs(); return true; }
+      else if (a === 'lsides') { keepSets(); logForm.sides = logForm.moreOpen = true; keepInputs(); return true; }
+      else if (a === 'lmode') { logForm.moreOpen = true; keepSets(); logForm.mode = id; keepInputs(); return true; }
       else if (a === 'lsetadd') { keepSets(); var ls = logForm.sets[logForm.sets.length - 1] || {}; logForm.sets.push({ reps: ls.reps, kg: ls.kg, side: ls.side, secs: ls.secs }); keepInputs(); return true; }
       else if (a === 'lsetdel') { keepSets(); if (logForm.sets.length > 1) logForm.sets.pop(); keepInputs(); return true; }
       else if (a === 'lplan') {
@@ -7658,21 +7662,25 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     VARIANTS.forEach(function (v) { vars[v] = 1; });
     var h = '<div class="glass card" id="logform"><h2>' + (e ? 'Edit strength' : 'Strength') + '</h2>';
     h += fld('Exercise', inp('lf-exercise', pre.exercise, ' list="lf-exlist"')) + '<datalist id="lf-exlist">' + Object.keys(names).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
-    h += fld('Variant <i>optional, e.g. incline or single-arm</i>', inp('lf-variant', pre.variant, ' list="lf-varlist"')) + '<datalist id="lf-varlist">' + Object.keys(vars).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
+    var body = h; h = '';
+    h += fld('Variant', inp('lf-variant', pre.variant, ' list="lf-varlist" placeholder="Incline, single-arm"')) + '<datalist id="lf-varlist">' + Object.keys(vars).sort().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
     h += '<div class="field"><span>Load counted</span><div class="chips">' + [['total', 'Total weight'], ['perHand', 'Per hand'], ['bodyweight', 'Bodyweight']].map(function (m) {
       return '<button class="chip' + (mode === m[0] ? ' on' : '') + '" data-act="lmode" data-id="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div></div>';
+    var more = h, sides = logForm.sides || logForm.sets.some(function (x) { return x.side; }); h = body;
     logForm.sets.forEach(function (x, i) {
       // The words over the fields show on the first set only; the rest keep them for a screen reader.
-      h += '<div class="setrow' + (i ? '' : ' first') + (mode === 'bodyweight' ? ' bw' : '') + '"><span class="t">Set ' + (i + 1) + '</span>' +
+      h += '<div class="setrow' + (i ? '' : ' first') + (mode === 'bodyweight' ? ' bw' : '') + (sides ? '' : ' ns') + '"><span class="t">Set ' + (i + 1) + '</span>' +
         fld(x.secs ? 'Seconds' : 'Reps', '<input id="lf-r' + i + '" type="number" inputmode="numeric" value="' + esc(x.secs || (x.reps === undefined ? '' : x.reps)) + '">') +
         (mode === 'bodyweight' ? '' : fld('Weight (' + unit + ')', '<input id="lf-k' + i + '" type="number" inputmode="decimal" step="any" value="' + esc(x.kg === undefined || x.kg === '' ? '' : toShow({ unit: 'kg' }, x.kg)) + '">')) +
-        fld('Side', sel('lf-s' + i, [['', 'Both'], ['L', 'Left'], ['R', 'Right']], x.side || '')) + '</div>';
+        (sides ? fld('Side', sel('lf-s' + i, [['', 'Both'], ['L', 'Left'], ['R', 'Right']], x.side || '')) : '') + '</div>';
     });
-    h += '<div class="chips" style="margin-top:8px"><button class="chip" data-act="lsetadd">+ Set (copy last)</button>' + (logForm.sets.length > 1 ? '<button class="chip" data-act="lsetdel">− Set</button>' : '') + '</div>';
-    h += fld('Effort <i>1 easy to 10 nothing left; helps suggestions</i>', inp('lf-effort', pre.effort, ' type="number" inputmode="numeric"'));
-    h += fld('Note <i>optional</i>', inp('lf-note', pre.note));
+    h += '<div class="chips" style="margin-top:8px"><button class="chip" data-act="lsetadd">+ Set</button>' + (logForm.sets.length > 1 ? '<button class="chip" data-act="lsetdel">− Set</button>' : '') + '</div>';
+    if (!sides) more += '<div class="chips"><button class="chip" data-act="lsides">Left and right apart</button></div>';
+    more += fld('Effort, 1 to 10', inp('lf-effort', pre.effort, ' type="number" inputmode="numeric"')) + fld('Note', inp('lf-note', pre.note));
+    var held = [pre.variant, mode === 'perHand' ? 'Per hand' : mode === 'bodyweight' ? 'Bodyweight' : '', pre.effort ? 'Effort ' + pre.effort : '', pre.note ? 'Note' : ''].filter(Boolean).join(', ');
+    h += '<details class="more"' + (logForm.moreOpen ? ' open' : '') + '><summary>' + (held ? esc(held) : 'Variant, load, effort, note') + '</summary>' + more + '</details>';
     h += whenField(e ? e.at : nowAt(logDay));
-    h += '<button class="btn" data-act="lsave">Save</button><button class="btn ghost" data-act="lcancel">Cancel</button>' + (e ? '<button class="btn danger" data-act="ldel" data-id="' + esc(e.id) + '">Delete</button>' : '') + '</div>';
+    h += '<button class="btn" data-act="lsave">Save</button>' + (e ? '<div class="ll-acts"><button class="linkbtn ll-bad" data-act="ldel" data-id="' + esc(e.id) + '">' + ic('trash') + 'Delete</button></div>' : '') + '</div>';
     return h;
   }
   function readSets() {
@@ -7730,7 +7738,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   }
   function deleteWithUndo(id) {
     var e = LS.find(S, id); if (!e || e.del) return;
-    var ids = BP.whole(S, [id]), copies = JSON.parse(JSON.stringify(ids.map(function (x) { return LS.find(S, x); }))), name = ids.length > 1 ? 'Blood pressure' : fmtEntry(e).name;
+    var ids = BP.whole(S, [id]), copies = JSON.parse(JSON.stringify(ids.map(function (x) { return LS.find(S, x); }))), name = ids.length > 1 ? 'Blood pressure' : cap(entryShown(e).name);
     if (!ids.filter(function (x) { return LS.remove(S, x); }).length) return;
     if (ids.indexOf(logEdit) >= 0) logEdit = null;
     save(); render();
@@ -8854,7 +8862,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (s.day === today() && !s.pick && !s.times) { var say = (ended ? 'Ended ' : '') + (now ? 'now' : s.ago === 30 ? '30 minutes ago' : '1 hour ago'); return '<div class="ll-when"><button class="ll-time" data-act="lltimes" aria-expanded="false" aria-label="' + cap(say) + '">' + ic('clock') + '<span>' + (now ? ended ? 'Just ended' : 'Now' : cap(say).replace('minutes', 'min')) + '</span></button></div>'; }
     // Food on an earlier day: the times this person usually eats, and a clock for any other.
     if (s.k === 'food' && s.day < today() && s.pick && !s.own) return '<div class="ll-when" role="group" aria-label="When"><div class="chips ll-usual">' + mealOrder().filter(function (m) { return m !== 'snack' || byMeal() || s.t0 === mealTimes()[m]; }).map(function (m) { var t = mealTimes()[m]; return '<button class="chip' + (s.t0 === t ? ' on' : '') + '" data-act="llusual" data-id="' + t + '" aria-pressed="' + (s.t0 === t) + '">' + mealWord(m) + '</button>'; }).join('') + '<button class="chip" data-act="llusual" data-id="own" aria-label="Another time">' + ic('clock') + '</button></div></div>';
-    return '<div class="ll-when" role="group" aria-label="When">' + (s.day === today() ? '<div class="chips">' + chip(0, ended ? 'Just ended' : 'Now', 'now') + chip(30, '−30 min', '30 minutes ago') + chip(60, '−1 h', '1 hour ago') + '<button class="chip' + (s.pick ? ' on' : '') + '" data-act="llago" data-id="pick" aria-label="Pick a time" aria-pressed="' + s.pick + '">' + ic('clock') + '</button></div>' : '') +
+    return '<div class="ll-when" role="group" aria-label="When">' + (s.day === today() && !s.fix ? '<div class="chips">' + chip(0, ended ? 'Just ended' : 'Now', 'now') + chip(30, '−30 min', '30 minutes ago') + chip(60, '−1 h', '1 hour ago') + '<button class="chip' + (s.pick ? ' on' : '') + '" data-act="llago" data-id="pick" aria-label="Pick a time" aria-pressed="' + s.pick + '">' + ic('clock') + '</button></div>' : '') +
       (s.pick ? '<div class="grid2"><label class="field"><span>Day</span><input id="ll-day" type="date" max="' + today() + '" value="' + esc(s.day) + '"></label><label class="field"><span>' + (ended ? 'Started' : 'Time') + '</span><input id="ll-at" type="time" value="' + esc(s.t0) + '"></label></div>' : '') + '</div>';
   }
 
@@ -9045,7 +9053,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     },
     checkin: function (s) { // saved as it is filled in, like a fix
       ci = s.ci = s.ci || { tags: [] };
-      return ['Check-in', feelingPicker(ci) + llWhen() + '<div class="ll-links"><button class="linkbtn" data-act="llcimore">Soreness, a note</button></div>'];
+      return ['Check-in', feelingPicker(ci) + llWhen() + (s.fix && ci.id ? '<div class="ll-acts"><button class="linkbtn" data-act="llpage" data-id="ledit|' + esc(ci.id) + '">' + ic('pen') + 'Details</button><button class="linkbtn ll-bad" data-act="llgone" data-id="' + esc(ci.id) + '">' + ic('trash') + 'Delete</button></div>' : '<div class="ll-links"><button class="linkbtn" data-act="llcimore">Soreness, a note</button></div>')];
     },
     size: function (s) { // a place opens with the last size in it; saving it leaves the list up for the next
       var last = {}, u = LS.shownUnit('cm', S.units), got = s.got || {}; LS.ofType(S, 'measure').forEach(function (e) { if (e.day <= today() && (!last[e.site] || e.at >= last[e.site].at)) last[e.site] = e; });
@@ -9294,7 +9302,9 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       var es = fdHadAll(d, l); save(); haptic(); render(); toastUndo(FY.labelOf(l[0].routine) + ' ×' + es.length + ' logged', function () { es.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
     },
     llmany: function (id) { llOpen('many', id); },
-    llfix: function (id) { var l = id.split(' '), e = LS.find(S, l[0]); if (!e || e.del) return render(); if (l.length < 2 && !llQuick(e) && !llPair(e)) return llGo(['ledit', id]); llOpen('fix', id); ll.sheet.was = JSON.parse(JSON.stringify(BP.whole(S, l).map(function (i) { return LS.find(S, i); }))); },
+    llfix: function (id) { var l = id.split(' '), e = LS.find(S, l[0]); if (!e || e.del) return render();
+      // A check-in opens as it was filled in, sliders and all.
+      if (e.type === 'mood' && !e.backfilled && !/^(hc|review)$/.test(e.src || '') && (e.energy || e.stress || e.score)) { llOpen('checkin'); var k = { energy: e.energy, stress: e.stress, mood: e.score, tags: (e.tags || []).slice() }; Object.assign(ll.sheet, { fix: true, last: JSON.stringify(k), ci: Object.assign(k, { id: e.id }), pick: true, day: e.at.slice(0, 10), t0: e.at.slice(11, 16) }); return render(); } if (l.length < 2 && !llQuick(e) && !llPair(e)) return llGo(['ledit', id]); llOpen('fix', id); ll.sheet.was = JSON.parse(JSON.stringify(BP.whole(S, l).map(function (i) { return LS.find(S, i); }))); },
     llx: function (id) { var x0 = ll.sheet.x; ll.sheet.x = +id; llFixSave(null, 'x', x0); },
     llbris: function (id) { ll.sheet.bris = +id; llFixSave(null, 'bris'); },
     lldel: function (id) { deleteWithUndo(id); var s = ll.sheet; if (s && s.k === 'fix') { s.arg = s.arg.split(' ').filter(function (x) { return x !== id; }).join(' '); if (!s.arg) ll.sheet = s.prev; render(); } },
@@ -9319,7 +9329,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     try { at = old && !moved ? old.at : llAt(); } catch (x) { toast(x.message); return; }
     if (old && now === was && old.at.slice(0, 16) === at.slice(0, 16)) return;
     var f = { score: c.mood, energy: c.energy, stress: c.stress, tags: c.tags, at: old && old.at.slice(0, 16) === at.slice(0, 16) ? old.at : at };
-    if (!hasFeeling(c)) { if (!old) return; LS.remove(S, old.id); c.id = null; }
+    if (!hasFeeling(c) && !(old && ['sore', 'soreAt', 'sleepFeel', 'night', 'issue', 'note'].some(function (k) { return old[k] !== undefined && old[k] !== '' && String(old[k]); }))) { if (!old) return; LS.remove(S, old.id); c.id = null; }
     else if (old) LS.update(S, old.id, f);
     else { delete f.at; c.id = LS.add(S, 'mood', f, { at: at }).id; }
     var made = c.id; s.last = now; cache = {}; save(); haptic();
