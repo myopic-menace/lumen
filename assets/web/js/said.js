@@ -541,7 +541,7 @@
 
   function lift(q) { q = String(q || '').toLowerCase().trim(); var l = liftOf(q); return l ? l.name : ''; }
 
-  var api = { plain: plain, lift: lift, tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, panel: panel, pill: pill, drug: drug, doses: doses };
+  var api = { plain: plain, lift: lift, tag: tag, held: held, read: read, rows: rows, mark: mark, journal: journal, panel: panel, pill: pill, isMed: function (n) { return PILLS.test(String(n || '').toLowerCase().split(' ')[0]) && !/^melatonin/i.test(n); }, drug: drug, doses: doses };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenSaid = api;
 })(this);
