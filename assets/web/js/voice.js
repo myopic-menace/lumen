@@ -410,6 +410,19 @@
     var lab = SD.panel(text, S, opts.now || opts.day); if (lab) return { items: lab, unknown: [], left: [], other: false, either: null, meal: '', named: '' };
     // A speech app that has never met the name writes "fuel" or "heel" for a Huel that is among your foods.
     if (/\b(?:fuels?|hewel|heels?|hughes|hugh|hulu|you[’']?ll)\b/i.test(text) && (S && S.items && S.items.food || []).some(function (x) { return !x.del && /\bhuel\b/i.test(x.name); })) text = text.replace(/\b(?:fuels?(?! up| tank| pump)|hewel|hughes|hugh|hulu)\b/gi, 'huel').replace(/^((?:i )?(?:had |drank |another |an? |\d |two )*)(?:heels?|you[’']?ll)(?=$| (?:for|at|and|this|last|yesterday)\b)/i, '$1huel');
+    // However two things are joined, they are two things: "advil washed down with orange juice".
+    text = String(text || '').replace(/,? (?:as well as|followed (?:up )?(?:by|with)|(?:all )?(?:washed|chased) (?:it |them |that )?(?:down )?(?:with|by)|(?:along|together) with|and also|and then(?= (?:had|drank|took|ate)\b)) (?=[a-z0-9])/gi, ', ').replace(/([a-z0-9)]) \+ (?=[a-z0-9])/gi, '$1, ').replace(/ w\/ ?(?=[a-z0-9])/gi, ' with ').replace(/\b(at (?:1[0-2]|[1-9])(?::[0-5]\d)?(?: ?[ap]m)?) (?=\d{1,2} (?!am|pm|a\.m|p\.m|min|hour|hr|sec|lb|kg|pound|set|rep|mg|mcg|percent|degree|for|of|and|or|to|in|on|at|the|today|this|last|yester|tonight)[a-z]{3,})/gi, '$1, ').replace(/,? so (?:i|we) (?=(?:took|had|ate|drank|went|did|ran|walked|napped) )/gi, ', ').replace(/\bpopcorn (?:at|during) the movies?\b/gi, 'movie popcorn')
+      // "After lunch I had a cookie" is "a cookie after lunch"; "coffee before and after lunch" is two.
+      .replace(/(^|, ?| and | then |\. )((?:right |just )?(?:after|before|during)) ((?:my |the |a )?(?:breakfast|brunch|lunch|dinner|supper|bed|bedtime|work|school|movie|gym|game|show|concert|party|meeting|church|class|run|walk|workout|ride|swim|nap|shower|coffee)),? (?:i |we )?((?:had|ate|drank|took|weighed|walked|ran|biked|napped|lifted|stretched|did|went|felt) (?:(?!,| and then | then )[^.])+|(?:an? |\d|some |half )(?:(?!,| and | then )[^.])+)(?=$|,|\.| and then | then | and )/gi, function (x, p, w, m, d) { return p + d.replace(/ and (?=(?:an? |\d|some )?[a-z])/g, ' ' + w.replace(/^(?:right|just) /i, '') + ' ' + m + ' and ') + ' ' + w.replace(/^(?:right|just) /i, '') + ' ' + m; })
+      .replace(/^(.{3,40}?) before and after ((?:my |the )?[a-z]+)$/i, '$1 before $2, $1 after $2');
+    // "Ran 30 min after coffee" is the run; the coffee only says when. "After 2 eggs" tells of the eggs too.
+    var aft = !opts.inner && /^([^,]{3,60}?) (?:after|before) (?:my |having |eating |drinking |taking |doing )?([^,]{3,40})$/i.exec(text.trim());
+    if (aft && !/\b(?:after|before|and|then|plus)\b|&/i.test(aft[2])) {
+      var inn = Object.assign({}, opts, { inner: true }), at1 = parse(aft[1], S, inn), at2 = parse(aft[2], S, inn), all = function (r, re) { return r.items.length > 0 && !r.unknown.length && !r.left.length && r.items.every(function (x) { return re.test(x.type); }); };
+      if (all(at1, /^(?:cardio|strength|workout|weight|bp|metric|measure|dailyTag)$/) && all(at2, /^(?:food|caffeine|water|alcohol|supplement)$/)) text = aft[1] + (/^(?:\d|an? |half|one|two|three|some )/i.test(aft[2]) ? ', ' + aft[2] : '');
+      else if (/\d|\bhour\b/.test(aft[2]) && all(at2, /^(?:cardio|strength|workout)$/) && all(at1, /^(?:food|caffeine|water|alcohol|supplement)$/)) text = aft[1] + ', ' + aft[2];
+      else if (all(at1, /^(?:food|caffeine|water|alcohol|supplement)$/) && all(at2, /^(?:food|caffeine|water|alcohol|supplement)$/) && !/^(?:breakfast|brunch|lunch|dinner|supper|food|work|bed|eating|dessert|snack)/i.test(aft[2])) text = aft[1] + ', ' + aft[2];
+    }
     text = ownDose(String(text || ''), (S && S.items && S.items.supplement || []).filter(function (x) { return !x.del; }));
     text = SD.plain(text, S && S.units === 'us');
     var grams = 0; // "40g protein shake": what is in it, not how much of it there was
@@ -446,7 +459,7 @@
     var mw = raw.replace(/\bbreakfast (?:burrito|sandwich|sausage|potato|taco|bar|plate|bowl)\w*|\bdinner rolls?\b|\bsnack (?:mix|bar|pack|size)\w*|\b(?:thanksgiving|christmas|turkey|steak|holiday|tv|frozen|salmon|chicken|fish) dinner\b|\blunch ?meat\b|\b(?:skip(?:ped|ping)?|no|missed|without|nothing for|fasted through|didnt (?:have|eat)|did not (?:have|eat)) (?:breakfast|brunch|lunch|dinner|supper)\b/g, ' ');
     var mm = mw.match(/\b(breakfast|brunch|lunch|dinner|supper|snack)\b/), meal = mm ? MEALS[mm[1]] : LS.mealFor(opts.hour !== undefined ? opts.hour : new Date().getHours());
     var keep = KEEP.concat(FD.JOINED, foods.map(function (f) { return String(f.name).toLowerCase(); }));
-    var mealAt = {}, out = [], unknown = [], left = [], cur = null, seenAt = [], other = false, taken = false, either = null;
+    var mealAt = {}, out = [], unknown = [], left = [], cur = null, seenAt = [], relAt = [], other = false, taken = false, either = null;
     var clock = opts.now ? { now: opts.now, day: opts.day || LS.dayOf(S, opts.now) } : null;
     // When each meal is usually eaten, for a meal said without an hour.
     // The middle of the clock times this was last logged at, once it has been there three times.
@@ -558,6 +571,15 @@
     /* "Big Mac 560", "500 calorie burrito", "300 calories": the number is the calories, whatever the list says. And "burger no bun"
        is the burger less its bun. Both are taken off the words, then put on the food the rest of them named. */
     function piece(p0, pi, div) {
+      var ds = /^(.{3,50}) (?:for|as) (?:my |a |an )?(?:little )?(?:dessert|(?:evening |late night |midnight |afternoon |morning )?snack|treat)$/.exec(p0.trim()), dr9 = ds && !opts.inner && parse(ds[1], S, Object.assign({}, opts, { inner: true })); if (dr9 && dr9.items.length && !dr9.unknown.length && !dr9.left.length) p0 = ds[1]; // "a cookie for dessert" is a cookie
+      // "Yoga after lunch", "30 pushups before bed": the meal only says when, and is never a plate of food.
+      var mb = !opts.inner && /^(.{3,60}?) (after|before|at|during) (?:my |the |a )?(breakfast|brunch|lunch|dinner|supper|bed|bedtime|work|school|movies?|game|show|concert|party|meeting|church|class|practice|gym|flight)$/.exec(p0.trim()), mr = mb && parse(mb[1], S, Object.assign({}, opts, { inner: true }));
+      if (mr && !mr.items.length && mr.unknown.length === 1 && !/^(?:snack|dessert|food|treat|something|drinks?)s?$/.test(mr.unknown[0].phrase)) { unknown.push({ phrase: mr.unknown[0].phrase, qty: null }); return; }
+      if (mr && !mr.items.length && !mr.unknown.length && mr.left.length && !/\d/.test(mb[1]) && /^(?:after|before)$/.test(mb[2])) { left.push(p0); other = true; return; }
+      if (mr && mr.items.length && !mr.unknown.length && !mr.left.length && mr.items.every(function (x) { return /^(?:cardio|strength|workout|metric|dailyTag|bp|weight|measure|mood|symptom)$/.test(x.type) || (mb[2] !== 'at' || !MEALS[mb[3]]) && /^(?:food|water|caffeine|alcohol|supplement)$/.test(x.type); })) {
+        p0 = mb[1]; var mk = MEALS[mb[3]] || mb[3];
+        if (clock && !seenAt[pi] && usual[mk]) { var mt9 = new Date(LS.stampFor(S, clock.day, usual[mk]) + ':00Z'); mt9.setUTCMinutes(mt9.getUTCMinutes() + { after: 45, before: -45, at: 0, during: 0 }[mb[2]]); mt9 = mt9.toISOString().slice(0, 16); if (mt9 <= clock.now) seenAt[pi] = relAt[pi] = { at: mt9, about: true }; }
+      }
       var mp = /\b(breakfast|brunch|lunch|dinner|supper)\b/.exec(p0); if (mp) mealAt[pi] = MEALS[mp[1]];
       if (other1(p0, pi)) return;
       // "Walked 20 min this morning and 15 min after lunch": the second length is the same exercise again. A length alone is never food.
@@ -670,7 +692,7 @@
       return true;
     }
     function piece1(p0, pi, div) {
-      if (clock) { var wh = when(p0, S, clock); p0 = wh.rest; seenAt[pi] = wh.at ? { at: wh.at, about: wh.about, bare: wh.bare, part: wh.part, open: wh.open } : null; }
+      if (clock) { var wh = when(p0, S, clock); p0 = wh.rest; seenAt[pi] = wh.at ? { at: wh.at, about: wh.about, bare: wh.bare, part: wh.part, open: wh.open } : relAt[pi] || null; }
       var p = tidy(p0);
       if (PLACE.test(p)) { left.push(p); other = true; return; }
       if (/^(?:i |we )?(?:went |ate |eating |dined )?out(?: to eat| for (?:food|a meal))?$/.test(p) && /\b(?:ate|eating|dined|dinner|lunch|breakfast|brunch|to eat|food)\b/.test(raw)) { vagueMeal = vagueMeal || (mm ? mm[1] : 'meal') + ' out'; return; }
