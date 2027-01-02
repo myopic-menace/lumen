@@ -9169,6 +9169,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       if (e.type === 'food' && es.length === 1 && e.name !== f.name) h = '<p class="small muted ll-full">' + esc(e.name) + '</p>';
       if (es.length > 1) h = es.map(function (x) { return '<div class="ll-pair"><button class="ll-li" data-act="llfix" data-id="' + esc(x.id) + '"><span><b>' + esc(x.type === 'supplement' ? suppShort(x.name) : x.name) + '</b></span><i>' + esc(x.skipped ? 'Skipped' : LS.doseWords(x.dose, x.unit)) + '</i>' + ic('chev') + '</button><button class="iconbtn sm" data-act="lldel" data-id="' + esc(x.id) + '" aria-label="Delete ' + esc(x.name) + '">' + ic('trash') + '</button></div>'; }).join('');
       else if (p) h = llBpBoxes(p.s.value, p.d.value);
+      else if (e.type === 'food' && llCounted(s, e)) h += llBig('ll-q', e.qty, llFoodStep(e), llFoodUnit(e), f.name) + '<p class="ll-mid ll-kcal" id="ll-kcal">' + esc(f.detail) + '</p>';
       else if (e.type === 'food') h += '<div class="chips ll-three" role="group" aria-label="How much">' + [[.5, '½', 'Half'], [1, '1×', 'As logged'], [1.5, '1½', 'One and a half'], [2, '2×', 'Double']].map(function (x) { return '<button class="chip' + ((s.x || 1) === x[0] ? ' on' : '') + '" data-act="llx" data-id="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + ((s.x || 1) === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="ll-mid ll-kcal">' + esc(f.detail) + '</p>';
       else if (q) h = llBig('ll-q', q[1] ? toShow({ unit: q[1] }, e[q[0]]) : e[q[0]], q[2] || (S.units === 'us' ? q[4] : q[3]), q[1] ? LS.shownUnit(q[1], S.units) : e.type === 'metric' ? e.unit || '' : q[5], f.name);
       else if (e.type === 'stool') h = '<div class="chips ll-seven" role="group" aria-label="Type">' + BR.BRISTOL.map(function (x) { return '<button class="chip' + (e.bristol === x.n ? ' on' : '') + '" data-act="llbris" data-id="' + x.n + '" aria-label="Type ' + x.n + ', ' + esc(x.word) + '" aria-pressed="' + (e.bristol === x.n) + '">' + x.n + '</button>'; }).join('') + '</div><p class="ll-mid">' + esc(f.detail) + '</p>';
@@ -9189,6 +9190,10 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   var LLQ = { cardio: ['min', '', 5, 0, 0, 'min'], workout: ['min', '', 5, 0, 0, 'min'], weight: ['kg', 'kg', 0, .1, .2], measure: ['cm', 'cm', 0, .5, .25], water: ['ml', 'ml', 0, 50, 1], caffeine: ['mg', '', 5, 0, 0, 'mg'], alcohol: ['drinks', '', .5, 0, 0, 'drinks'], metric: ['value', '', 1] };
   // A dose counts by ones, a strength in steps that fit it.
   function llQOf(e) { return e.type === 'supplement' ? !e.skipped && +e.dose > 0 ? ['dose', '', /^(?:mg|mcg|g|iu|ml)$/i.test(e.unit || '') ? +e.dose >= 1000 ? 500 : +e.dose >= 100 ? 50 : +e.dose >= 10 ? 5 : 1 : +e.dose % 1 ? .5 : 1, 0, 0, LS.doseUnit(e.dose, e.unit)] : e.skipped ? null : ['dose', '', 1, 0, 0, LS.doseUnit(2, llUnitOf(e))] : LLQ[e.type]; }
+  // Two eggs or 6 oz change by the number itself. One bottle or one plate keeps half, one and a half, double.
+  function llCounted(s, e) { var q = +(s.was && s.was[0] || e).qty; return !s.x && q > 0 && q !== 1 && FN.amount(q, e.unit || 'serving')[0] === q; }
+  function llFoodStep(e) { var u = String(e.unit || ''); return /^(?:g|ml)\b/i.test(u) ? 10 : /^(?:cups?|bowls?|plates?|tbsp|scoops?|servings?)\b/i.test(u) || e.qty % 1 ? .5 : 1; }
+  function llFoodUnit(e) { return VO.foodLine({ qty: e.qty, unit: e.unit }).replace(/^[\d.,]+ /, ''); }
   // One said without an amount still takes one: tablets, or what such a thing is counted in.
   function llUnitOf(e) { return e.unit || (/inhaler|albuterol|ventolin|symbicort|advair|breo/i.test(e.name) ? 'puff' : /spray|flonase|nasacort|afrin/i.test(e.name) ? 'spray' : /drops\b/i.test(e.name) ? 'drop' : /^vitamin|^magnesium|^zinc|fish oil|omega|probiotic|multivitamin/i.test(e.name) ? 'capsule' : /shot$/i.test(e.name) ? 'shot' : 'tablet'); }
   // Entries that change here. The rest open their own page, which holds more than a number and a time.
@@ -9419,11 +9424,13 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       cache = {}; save(); render(); toast('Put back');
     });
   }
+  // An entry as it was before, with the caffeine or alcohol entry that belongs to it.
+  function llPutBack(w) { var x = LS.find(S, w.id); if (!x || x.del) return; Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, w); x.mod = Date.now(); if (x.type === 'food') LS.cafSync(S, x); }
   // One tap that changes entries already there. Undo puts them back as they were.
   function llMend(ids, to, say) {
     var es = ids.map(function (i) { return LS.find(S, i); }).filter(function (e) { return e && !e.del; }), was = JSON.parse(JSON.stringify(es)); if (!es.length) return render();
     llFromSearch(); llShut(); es.forEach(function (e) { LS.update(S, e.id, to(e)); }); save(); haptic(); render();
-    toastUndo((BP.side(es[0]) ? 'Blood pressure' : entryShown(es[0]).name) + ' ' + say, function () { was.forEach(function (w) { var x = LS.find(S, w.id); if (!x || x.del) return; Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, w); x.mod = Date.now(); }); LS.touch(); cache = {}; save(); render(); toast('Put back'); });
+    toastUndo((BP.side(es[0]) ? 'Blood pressure' : entryShown(es[0]).name) + ' ' + say, function () { was.forEach(llPutBack); LS.touch(); cache = {}; save(); render(); toast('Put back'); });
   }
   // A workout logged when it ended starts that much earlier, but never on the day before.
   function llStart(at, min) { var t = LS.localStamp(new Date(new Date(at).getTime() - min * 60000)); return LS.dayOf(S, t) === LS.dayOf(S, at) ? t : at; }
@@ -9441,19 +9448,23 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     else {
       var o = { at: at };
       if (e.type === 'food' && s.x) { var b = was[0]; o.qty = Math.round((+b.qty || 1) * s.x * 100) / 100; NUTR.forEach(function (n) { if (Number.isFinite(b[n])) o[n] = Math.round(b[n] * s.x * 10) / 10; }); }
+      else if (e.type === 'food' && llCounted(s, e) && document.getElementById('ll-q')) {
+        var fq = llNum('ll-q'), b0 = was[0]; llNeed(fq > 0, 'Type a number');
+        if (fq !== +e.qty) { o.qty = fq; NUTR.forEach(function (n) { if (Number.isFinite(b0[n])) o[n] = Math.round(b0[n] * fq / b0.qty * 10) / 10; }); }
+      }
       if (e.type === 'stool' && s.bris) { o.bristol = s.bris; s.bris = 0; }
       if (e.type === 'symptom' && s.sev) { o.severity = s.sev; s.sev = 0; }
       if (q && !(e.type === 'supplement' && !(+e.dose > 0) && !String(llVal('ll-q') || '').trim())) { var v = llNum('ll-q'), shown = q[1] ? toShow({ unit: q[1] }, e[q[0]]) : +e[q[0]]; llNeed(Number.isFinite(v) && (v > 0 || e.type !== 'supplement'), 'Type a number'); if (v !== shown) { o[q[0]] = q[1] && S.units === 'us' ? LS.fromUS(v, q[1]) : v; if (e.type === 'supplement' && !e.unit) o.unit = llUnitOf(e); if (e.type === 'metric') o.entered = ''; } }
       put(e, o);
     }
     // After typing, the page stays as it is: drawing it again here would swallow the tap that left the box.
-    save(); if (typed) typed.defaultValue = typed.value; else llDraw();
+    save(); if (typed) { typed.defaultValue = typed.value; var kl = e.type === 'food' && document.getElementById('ll-kcal'); if (kl) kl.textContent = entryShown(e, true).detail; } else llDraw();
     var dd = document.getElementById('ll-day'); if (typed && dd && at.slice(0, 10) !== dd.value) dd.value = at.slice(0, 10);
     var top = past[past.length - 1], t = Date.now();
     if (top && top.key === key && t - top.t < 6000) top.t = t; else past.push({ key: key, t: t, es: snap, x: x0 });
     var back = function () {
       var p = past.pop(); if (!p) return;
-      p.es.forEach(function (w) { var x = LS.find(S, w.id); if (!x || x.del) return; Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, w); x.mod = Date.now(); }); LS.touch();
+      p.es.forEach(llPutBack); LS.touch();
       if (ll.sheet && ll.sheet.arg === mine) { if (p.key === 'x') ll.sheet.x = p.x; ll.sheet.back = (ll.sheet.back || 0) + 1; }
       cache = {}; save(); render(); past.length ? toastUndo('Put back', back, 'Undo one more') : toast('Put back as it was');
     };
