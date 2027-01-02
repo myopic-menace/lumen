@@ -81,6 +81,7 @@ public final class Background extends BroadcastReceiver {
             if (r != null) o.put("lastMorning", r);
             NotificationManager nm = c.getSystemService(NotificationManager.class);
             o.put("notes", nm.areNotificationsEnabled());
+            o.put("reminders", Phone.waiting(c));
             o.put("remindersMuted", muted(nm, Phone.CHANNEL));
             o.put("moveMuted", muted(nm, CHANNEL_MOVE)); o.put("hrMuted", muted(nm, CHANNEL_HR)); o.put("summaryMuted", muted(nm, BgScore.CHANNEL));
             // "Restricted" battery use: Android then holds back Lumen's alarms and jobs, without a word.

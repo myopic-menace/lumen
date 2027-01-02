@@ -429,7 +429,7 @@
      Anything the phone may have changed on its side starts this over: a tap on a widget or a reminder's Done button
      (phoneFresh, from pullActions and on coming back to Lumen), and ten minutes passing. */
   var phoneSent = {};
-  function phoneFresh() { phoneSent = {}; }
+  function phoneFresh() { phoneSent = {}; stopCk = null; }
   function phoneOnce(method, args, same) {
     var t = same || JSON.stringify(args), was = phoneSent[method], now = Date.now();
     if (was && was.t === t && now - was.at >= 0 && now - was.at < 600000) return;
@@ -3468,7 +3468,7 @@
     roadmap(); // first, so the day's targets are this week's before anything is measured against them
     var r = S.days[cur] || {}, isToday = cur === today(), sc = isToday ? liveScores(cur) : scores(cur);
     // 0.79: crisis support comes before anything else on the page, for the rest of the day it was shown on.
-    var h = skyBox + dayHead(days, isToday) + (isToday ? supportCard() + ringNote() : '');
+    var h = skyBox + dayHead(days, isToday) + (isToday ? supportCard() + (ringNote() || stopNote()) : '');
     // 0.85 Skyglass, layout A (Ev's pick, Dec 19): Readiness leads with its note beside the number; Sleep and Movement sit
     // under it as two tiles. The scores are the actual ones, missing and rest states included.
     var notes = dayNotes(sc);
@@ -6020,6 +6020,7 @@
       var thr = null; try { thr = hrAlertBpm(); } catch (e) { thr = null; }
       set.push(quietFold('al:hr', 'Heart rate hours', span(B.hr), '<p>' + (thr ? 'For you now, about ' + thr + ' bpm or more.' : 'Lumen needs a few days of daytime readings from the ring to learn your normal first. Until then there are no nudges.') + '</p>' + hours('al-hfrom', B.hr.from, 'al-hto', B.hr.to, 'xalhrhours')));
     }
+    var stop = phoneStop(); if (stop) sw = '<p class="hint warn">' + ic('info') + esc(stop.t) + '</p><button class="btn ghost" data-act="' + stop.act + '">' + stop.btn + '</button>' + sw;
     return quietCard(sw, 'qsw') + quietCard(set);
   }
   function alertsAct(a, id) {
@@ -11863,6 +11864,37 @@
     return '<div class="rnote warn ringnote" role="status">' + ic('alert') + '<div><p><b>' + esc(w.title) + '.</b> ' + esc(w.text) + (r.lastSync ? ' Last synced ' + esc(ago(r.lastSync)) + '.' : '') + '</p>' +
       '<button class="chip sm aq" data-act="' + w.act + '">' + esc(w.button) + '</button></div></div>';
   }
+  /* What would otherwise stop without a word: notifications switched off with reminders set, Android holding Lumen back
+     while it is closed, a folder or GitHub that hasn't taken a copy for three days. One line, with the way to fix it. */
+  var stopCk = null, stopAt = 0;
+  function phoneStop() {
+    if (!hasNative() || S.sample) return null;
+    if (!stopCk || Date.now() - stopAt > 15000) { try { stopCk = call('bgStatus') || {}; } catch (e) { stopCk = {}; } stopAt = Date.now(); }
+    var st = stopCk, B = bgS(), rem = st.reminders > 0, more = B.move.on || B.morning.on && B.morning.summary;
+    if (st.notes === false && (rem || more)) return { k: 'notes', t: 'Notifications are off, so ' + (rem ? 'reminders' : 'nudges') + ' can\'t show.', act: 'stopnotes', btn: 'Turn on' };
+    if (st.remindersMuted && rem) return { k: 'muted', t: 'Reminders are off in your phone\'s settings.', act: 'stopmuted', btn: 'Turn on' };
+    if (st.restricted && (rem || more || B.morning.on)) return { k: 'held', t: 'Your phone holds Lumen back while it\'s closed, so reminders can be late.', act: 'stopheld', btn: 'Battery settings' };
+    return null;
+  }
+  function copyStop() {
+    if (!hasNative() || S.sample) return null;
+    var old = SC.addDays(today(), -2), when = function (d) { return d ? ' since ' + nice(d, true) : ''; };
+    if (S.exportAuto && gh && !gh.folder && S.backedUp) return { k: 'folder', t: 'Lumen has no folder to save copies to anymore.', act: 'stopcopy', btn: 'Fix' };
+    if (S.exportAuto && S.exportError && !(S.backedUp >= old)) return { k: 'copy', t: 'No copy saved' + (gh && gh.folder ? ' to ' + gh.folder : '') + when(S.backedUp) + '.', act: 'stopcopy', btn: 'Fix' };
+    if (S.ghAuto && S.ghError && !(S.ghLast >= old)) return { k: 'git', t: 'No copy on GitHub' + when(S.ghLast) + '.', act: 'stopcopy', btn: 'Fix' };
+    return null;
+  }
+  function stopNote() {
+    var w = [phoneStop(), copyStop()].filter(function (x) { return x && !((S.stopSeen || {})[x.k] > SC.addDays(today(), -30)); })[0];
+    return w ? '<div class="rnote warn ringnote" role="status">' + ic('alert') + '<div><p>' + esc(w.t) + '</p><button class="chip sm aq" data-act="' + w.act + '">' + w.btn + '</button> <button class="chip sm" data-act="stopleave" data-id="' + w.k + '">Leave it</button></div></div>' : '';
+  }
+  function stopAct(a, id) {
+    stopCk = null;
+    if (a === 'stopleave') { (S.stopSeen = S.stopSeen || {})[id] = today(); save(); render(); } // asked again after a month
+    else if (a === 'stopcopy') toSettings('export');
+    else if (a === 'stopheld') call('openAppInfo', { pkg: 'com.ev.lumen' });
+    else call('notifyOpen', { kind: a === 'stopmuted' ? 'reminders' : '' });
+  }
   // Toast for a failed sync, unless the screen already shows the reason with its button.
   function ringSay() {
     var w = ringWhy(); if (!w) return;
@@ -14492,6 +14524,7 @@
     else if (a === 'setback') { if (tab === 'data' && setSub) { setSub = setUp(); haptic(); render(true); } else leaveSettings(); }
     else if (a === 'howto') { openSet('ring'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { var up = el.parentElement && el.parentElement.closest('details'); if (up) up.open = true; el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
     else if (a === 'backup') backup();
+    else if (/^stop(notes|muted|copy|leave|held)$/.test(a)) stopAct(a, b.getAttribute('data-id'));
     else if (/^past/.test(a)) pastAct(a);
     else if (a === 'ringpair') {
       ask('Pair a factory-reset ring with Lumen?', 'After this, the ring works with Lumen instead of the maker\'s app. The maker\'s app and your account with the maker won\'t get new data from it, Health Connect gets nothing, and the ring maker\'s terms don\'t allow this, so it may affect the warranty. The ring must already be reset and on its charger next to this phone.', 'Pair', function () {

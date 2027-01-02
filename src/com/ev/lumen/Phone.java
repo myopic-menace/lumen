@@ -197,6 +197,13 @@ public final class Phone extends BroadcastReceiver {
         Fired.prune(m, System.currentTimeMillis());
         return m;
     }
+    /* How many reminders are still to come. */
+    static int waiting(Context c) {
+        JSONArray l = readJson(c, "reminders.json").optJSONArray("items");
+        int n = 0;
+        for (int i = 0; l != null && i < l.length(); i++) if (l.optJSONObject(i).optLong("at") > System.currentTimeMillis()) n++;
+        return n;
+    }
     private static boolean overdue(Context c) {
         JSONArray l = readJson(c, "reminders.json").optJSONArray("items");
         long now = System.currentTimeMillis();

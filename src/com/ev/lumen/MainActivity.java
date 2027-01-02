@@ -1008,6 +1008,18 @@ public class MainActivity extends Activity {
                 } });
                 return "{\"ok\":true}";
             }
+            // Android asks about notifications twice at most, and never about a kind switched off: this is its own page for them.
+            case "notifyOpen": {
+                final String kind = a.optString("kind", "");
+                ui.post(new Runnable() { @Override public void run() {
+                    boolean one = kind.matches("[a-z]{2,12}") && getSystemService(android.app.NotificationManager.class).getNotificationChannel(kind) != null;
+                    Intent i = new Intent(one ? android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS : android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    if (one) i.putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, kind);
+                    try { startActivity(i); } catch (Exception e) { App.logError(MainActivity.this, "notification settings: " + e); }
+                } });
+                return "{\"ok\":true}";
+            }
             case "vaultStatus": o.put("set", Vault.ready(this)); return o.toString();
             case "vaultSet": {
                 final int cb = a.getInt("cb"); final String pass = a.getString("pass");
