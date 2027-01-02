@@ -106,7 +106,7 @@
   // No caffeine to speak of: decaf and herbal teas are logged as what they are, not as a coffee or a black tea.
   var NOCAF = /\bdecaf|\bcaffeine[- ]free\b|\b(herbal|chamomile|camomile|peppermint|spearmint|mint|rooibos|hibiscus|ginger|turmeric|lemon balm|valerian|sleepytime) (herbal )?teas?\b/;
   var CARDIO = [[/\b(ran|run|running|jog|jogged|jogging)\b/, 'Run'], [/\b(walk|walked|walking)\b/, 'Walk'], [/\b(bike|biked|biking|cycling|cycled|bike ride|spin)\b/, 'Bike'],
-    [/\b(swim|swam|swimming)\b/, 'Swim'], [/\b(hike|hiked|hiking)\b/, 'Hike'], [/\b(row|rowed|rowing)\b/, 'Row'], [/\belliptical\b/, 'Elliptical'], [/\bruck(?:ed|ing)?\b/, 'Rucking'],
+    [/\b(swim|swam|swimming)\b/, 'Swim'], [/\b(hike|hiked|hiking)\b/, 'Hike'], [/\b(row|rowed|rowing|rower)\b/, 'Row'], [/\belliptical\b/, 'Elliptical'], [/\bruck(?:ed|ing)?\b/, 'Rucking'],
     [/\btreadmill\b/, 'Treadmill'], [/\b(stairs|stair ?master|stair climber)\b/, 'Stairs']];
   var FEEL = { awful: 1, terrible: 1, rough: 2, bad: 2, low: 2, meh: 3, okay: 3, ok: 3, fine: 3, alright: 3, good: 4, great: 5, amazing: 5, fantastic: 5, excellent: 5 };
   // A feeling in one word, and where it goes on the check-in.
@@ -216,6 +216,9 @@
       var mon = MONTHS.indexOf(m[1].slice(0, 3)), yr = +now.slice(0, 4), on = function (y) { return Date.UTC(y, mon, +m[2]); }, d0 = Date.parse(o.day + 'T00:00:00Z'); if (on(yr) > stampMs(now)) yr--;
       if (new Date(on(yr)).getUTCMonth() === mon) { day = Math.round((on(yr) - d0) / 864e5); part = m[3] || m[4] || ''; }
     }
+    else if ((m = take(/\s(?:from |on )?(?:the )?day before yesterday(?: (?:in the )?(morning|afternoon|evening|night))?(?=\s)/))) { day = -2; part = m[1] || ''; }
+    // "On the 6th": the last time that day of the month came round.
+    else if ((m = take(/\son the (\d{1,2})(?:st|nd|rd|th)(?=\s)/))) { for (var dn = 0; dn < 62 && day === null; dn++) if (+shiftDay(o.day, -dn).slice(8) === +m[1]) day = -dn; }
     else if ((m = take(/\s(?:from )?last night(?=\s)/))) { day = -1; part = 'night'; }
     else if ((m = take(/\s(?:from )?yesterday(?: (morning|afternoon|evening|night))?(?=\s)/))) { day = -1; part = m[1] || ''; }
     else if ((m = take(/\s(?:in )?this (morning|afternoon|evening)(?=\s)/))) part = m[1];
@@ -369,6 +372,11 @@
     var out = [], unknown = [], left = [], cur = null, seenAt = [], other = false, taken = false, either = null;
     var clock = opts.now ? { now: opts.now, day: opts.day || LS.dayOf(S, opts.now) } : null;
     // When each meal is usually eaten, for a meal said without an hour.
+    // The middle of the clock times this was last logged at, once it has been there three times.
+    function usualHour(x) {
+      var key = x.fields.activity || x.fields.name || '', l = /^(food|caffeine|supplement|alcohol|weight|cardio|workout)$/.test(x.type) ? LS.ofType(S, x.type).filter(function (e) { return (e.activity || e.name || '') === key; }).slice(-15).map(function (e) { return e.at.slice(11, 16); }).sort() : [];
+      return l.length > 2 ? l[l.length >> 1] : '';
+    }
     var usual = Object.assign({ breakfast: '08:00', lunch: '12:30', dinner: '18:30', snack: '15:00' }, opts.mealTimes || {});
     if (clock) { clock.meal = mm ? meal : ''; clock.late = !mm && LATE.test(raw) && !EARLY.test(raw); }
     function put(x) { x.piece = cur; out.push(x); }
@@ -652,7 +660,7 @@
         return;
       }
       // Cardio
-      for (var j = 0; j < CARDIO.length; j++) if (CARDIO[j][0].test(p) && /\b(\d|minute|min|hour|hr|mile|km|kilomet)/.test(p) || CARDIO[j][0].test(p) && /^(?:i )?(?:walked|jogged|biked|hiked|swam|rowed|rucked)\b/.test(p0.trim()) || CARDIO[j][0].test(p) && /^(went |a )?(for )?(a )?(run|walk|jog|bike ride|swim|hike)\b/.test(p0.replace(/^(i |i've |i )?(went|did|had)\s+/, ''))) {
+      for (var j = 0; j < CARDIO.length; j++) if (CARDIO[j][0].test(p) && /\b(\d|minute|min|hour|hr|mile|km|kilomet)/.test(p) || CARDIO[j][0].test(p) && /^(?:i )?(?:walked|jogged|biked|hiked|swam|rowed|rucked)\b/.test(p0.trim()) || CARDIO[j][0].test(p) && /^(went |a )?(for )?(a )?(run|walk|jog|bike ride|swim|hike)\b/.test(p0.replace(/^(i |i've |i )?(went|did|had)\s+/, '')) || CARDIO[j][0].test(p) && /^(?:i )?(?:(?:went|did|rode|used|had|took) )?(?:(?:for|on) )?(?:(?:a|an|the|my|some) )?(?:ran|run|running|jog|jogging|walk|bike|bike ride|cycling|spin|spin class|swim|hike|row|rowing|rower|elliptical|treadmill|stairs|stair ?master|stair climber)$/.test(p0.trim())) {
         var min = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:-\s*)?(?:minutes?|mins?)\b/), hrs = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+|half an?)\s*(?:hours?|hrs?)\b/);
         if (/half an hour/.test(p)) hrs = 0.5;
         var mi = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:miles?|mi)\b/), km = anyNum(p, /(\d+(?:\.\d+)?|[a-z]+)\s*(?:km|kilomet(?:er|re)s?|k)\b(?! steps)/);
@@ -762,14 +770,18 @@
       nx = sa.at;
     }
     var said = seenAt.filter(Boolean);
+    // Things said together go together: one with no usual hour takes the first one that has it.
+    var hour1 = ''; if (said.length) out.forEach(function (x) { hour1 = hour1 || usualHour(x); });
     if (said.length) out.forEach(function (x) {
       var i = x.piece || 0, t = null, j;
       for (j = i; j < seenAt.length && !t; j++) t = seenAt[j];
       for (j = i - 1; j >= 0 && !t; j--) t = seenAt[j];
       if (!t) return;
-      // "Two beers yesterday" says no hour: the evening for a drink, midday for anything else.
-      x.at = t.bare && x.fields.drinks ? t.at.slice(0, 11) + '20:00' : t.at; if (t.about) x.about = true;
-      if (x.type === 'food' && !mm && !x.drink) x.fields.meal = LS.mealFor(+t.at.slice(11, 13));
+      // "Slept badly last night" is how this morning feels, not an entry on the evening before.
+      if (x.fields.sleepFeel && t.part === 'night') { delete x.at; return; }
+      // "Two beers yesterday" says no hour: the hour that drink, dose or food usually has, else the evening for a drink, midday for the rest.
+      var u0 = t.bare && !mm && (usualHour(x) || !x.fields.drinks && hour1); x.at = u0 ? LS.stampFor(S, LS.dayOf(S, t.at), u0) : t.bare && x.fields.drinks ? t.at.slice(0, 11) + '20:00' : t.at; if (t.about) x.about = true;
+      if (x.type === 'food' && !mm && !x.drink) x.fields.meal = LS.mealFor(+x.at.slice(11, 13));
       // "Sushi last night", "lunch yesterday": the usual hour of that meal.
       if (x.type === 'food' && t.about && (t.part === 'night' || t.part === 'evening' || mm && t.bare)) {
         if (!mm && !x.drink) x.fields.meal = 'dinner';

@@ -34,6 +34,10 @@ const hear = s => { const r = V.parse(s, shelf(), now2); return r.items.map(i =>
   ['peanut butter toast', 'Toast with peanut butter'], ['coffee ice cream', 'Coffee ice cream'], ['milk tea', 'Milk tea'], ['chicken pasta', 'Pasta with chicken Alfredo'], ['turkey bacon avocado sandwich', 'Turkey bacon avocado sandwich'], ['put down 500 calories for dinner', 'Dinner']
 ].forEach(x => assert.strictEqual(hear(x[0]).map(i => i[1]).join(), x[1], x[0]));
 { const b = V.parse('bench 135 for 10 155 for 8 175 for 5', shelf(), now2).items[0].fields.sets; assert.deepStrictEqual(b.map(x => [x.reps, Math.round(x.kg * 2.20462)]), [[10, 135], [8, 155], [5, 175]]); }
+// An earlier day: the hour this usually has, and days named other ways.
+{ const W = fresh(); for (let i = 2; i < 7; i++) LS.add(W, 'caffeine', { name: 'Coffee', mg: 95 }, { at: '2026-12-0' + i + 'T07:30' });
+  const at = q => V.parse(q, W, { now: '2026-12-09T17:20', day: '2026-12-09', hour: 17, tags: [], water: 0 }).items.map(i => i.at || 'now').join(' ');
+  [['coffee yesterday', '2026-12-08T07:30'], ['coffee yesterday and a banana', '2026-12-08T07:30 2026-12-08T07:30'], ['day before yesterday pizza', '2026-12-07T12:00'], ['wine on the 6th', '2026-12-06T20:00'], ['coffee on the 30th', '2026-11-30T07:30'], ['slept badly last night', 'now']].forEach(x => assert.strictEqual(at(x[0]), x[1], x[0])); }
 // Exercise, numbers and clock times said the other way round.
 [['coffee around 8ish', 'Caffeine|95 mg, coffee (typical)|12-09T08:00'], ['huel half past nine', 'Huel Black|1 bottle · 400 kcal|12-09T09:30'], ['bp 120 80 60', 'Blood pressure|120 over 80|;Pulse at rest (manual)|60 bpm|'], ['181.4 lbs 18% body fat', 'Weight|181.4 lbs, body fat 18%|'], ['5k in 27:45', 'Cardio|Run, 28 min, 5 km|'], ['rowed 2000 meters in 8 min', 'Cardio|Row, 8 min, 2 km|'],
   ['bench 185x5x3', 'Bench press|3 × 5 at 185 lb|'], ['bench 185 lbs 5 reps 3 sets', 'Bench press|3 × 5 at 185 lb|'], ['50 push ups in sets of 10', 'Push-up|5 × 10|'], ['sprints', 'HIIT|how long?|'], ['finished my 40 oz bottle', 'Water|40 oz|'], ['bench 225 185 135', '']

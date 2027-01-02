@@ -40,7 +40,7 @@ A.click('llkind', 'drink'); A.click('llamts', 'caffeine'); A.click('llall'); A.c
 A.click('llkind', 'drink'); A.click('llamts', 'alcohol'); A.click('llamtof', 'Cocktail'); A.field('ll-amt', '1.5'); A.click('llamt'); A.flush(); check('alcohol', live(A, 'alcohol')[0].name === 'Cocktail' && live(A, 'alcohol')[0].drinks === 1.5, A);
 
 // Change beside Undo.
-check('Change sits beside Undo, without the time', /^Alcohol logged Change Undo/.test(toast(A).trim()), A); fix(A); check('it opens the entry', sheet(A) && /id="ll-q"[^>]*value="1.5"/.test(A.html()), A);
+check('Change sits beside Undo, without the time', /^Cocktail logged Change Undo/.test(toast(A).trim()), A); fix(A); check('it opens the entry', sheet(A) && /id="ll-q"[^>]*value="1.5"/.test(A.html()), A);
 A = open(); A.tab('today'); A.tab('log'); A.click('llkind', 'bp'); A.field('ll-sys', '120'); A.field('ll-dia', '80'); A.click('llbp'); A.flush(); fix(A); check('also both blood pressure numbers', /id="ll-sys"[^>]*value="120"/.test(A.html()) && /id="ll-dia"[^>]*value="80"/.test(A.html()), A);
 
 // Several foods.

@@ -3091,3 +3091,4 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .sc-wake #sc-anchor::-webkit-calendar-picker-indicator { width: 20px; height: 20px; margin-left: 8px; opacity: .7; } .view .chips + .glass.card.au-disc { margin-top: 16px !important; } .au-disc .bar { margin: 6px 0 12px; } .rwrap:has(> .rpaired:last-child) { margin-bottom: var(--sk-gap); }
 .view .hl-i .cfoot { margin: 6px 0; }
 .view .qb .lr-note { padding: 0; border: 0; margin: 0 0 12px; } .qb .lr-bar { margin: 4px 0 8px; } .view .qb .lr-pr { margin: 0 0 8px; } .view .qb .lr-p { margin: 0 0 12px; } .qb .au-map { margin-bottom: 12px; }
+.ffstar { width: 44px; height: 44px; font-size: 20px; color: var(--sk-muted-frost); } .ffstar.on { color: var(--sk-a1); }

@@ -130,8 +130,12 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
 - Typed in the plus, a saved food or a dose not taken yet is one tap on today, with Undo. An earlier day asks the time first.
 - Food on an earlier day offers the usual times of day (`llusual`); the clock beside them opens day and time.
 - Words Lumen does not know can be a tag in one tap (`llastag`). Only words that could be food are asked how big it was (`NO_FOOD`).
-- The time word on a due dose opens that one dose (`dose`): took it now, took it at its usual time, skip. Several doses at one time
-  open the list, where Skip a dose asks which.
+- The time word on a due dose opens its choices (`dose`): took it now, took it at its usual time, skip. Several doses at one time
+  say the same for all of them, and One by one is the list.
+- A dose's reminder opens that dose (`dose`, `arg` time|day|item); a food time's opens Log. Nothing is logged by the tap. What was
+  answered in Lumen goes to the phone as `done`, and its reminder leaves the shade.
+- Forms: a medicine shows name, dose, when and Remind me; on hand, ingredients and the note for the doctor are one fold. A food
+  shows what, amount, calories and protein; the other nutrients are one fold.
 - A row on the Food page opens the same small sheet as a row on Log (`llfix`). The time shows when a food is there twice.
 - `LumenSaid.plain` turns everyday ways of putting it ("legs", "double espresso", "nap 1-1:30") into words the rest reads. Add a
   new one there. A medicine typed without an amount takes the one it had last time and says so.

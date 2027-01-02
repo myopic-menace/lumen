@@ -6662,8 +6662,9 @@
     var more = '';
     T.fields.forEach(function (f) {
       if (f.hide || type === 'food' && f.k === 'meal' && !byMeal()) return;
-      var keep = h; if (f.more) h = '';
-      var v = e ? e[f.k] : pre[f.k] !== undefined ? pre[f.k] : type === 'food' && f.k === 'meal' ? (flow === 'food' ? mealNow() : LS.mealFor(new Date().getHours())) : undefined, id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) ? ' (' + esc(shown(f)) + ')' : '') + (f.req ? '' : ' <i>optional</i>');
+      var fold = f.more || type === 'food' && /^(carbs|fat|fiber|sugar|sodium)$/.test(f.k), keep = h; if (fold) h = '';
+      if (type === 'food' && /^(qty|kcal)$/.test(f.k)) h += '<div class="when">';
+      var v = e ? e[f.k] : pre[f.k] !== undefined ? pre[f.k] : type === 'food' && f.k === 'meal' ? (flow === 'food' ? mealNow() : LS.mealFor(new Date().getHours())) : undefined, id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) ? ' (' + esc(shown(f)) + ')' : '') + '';
       if (f.kind === 'n' && v !== undefined && f.unit) v = toShow(f, v);
       if (type==='mood' && CHECKIN[f.k]?.steps) {
         const c=CHECKIN[f.k];
@@ -6677,8 +6678,9 @@
       else h += '<label class="field"><span>' + lab + '</span><input id="' + id + '"' + (f.kind === 'n' ? ' type="number" inputmode="decimal" step="any"' : ' autocomplete="off"') + ' value="' + esc(Array.isArray(v) ? v.join(', ') : v === undefined ? '' : v) + '"></label>';
       if (type === 'water' && f.k === 'ml') h += waterPresets();
       if (type === 'weight' && f.k === 'kg' && !e) h += lastTime('weight');
-      if (type === 'food' && e && f.k === 'qty' && e.db === EST && e.qty > 0) h += '<div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { return '<button class="chip" data-act="lesize" data-id="' + z[2] + '">' + (z[2] < 1 ? 'Smaller' : z[2] > 1 ? 'Larger' : 'As logged') + '</button>'; }).join('') + '</div>';
-      if (f.more) { more += h; h = keep; }
+      if (type === 'food' && /^(unit|protein)$/.test(f.k)) h += '</div>';
+      if (type === 'food' && e && f.k === 'unit' && e.db === EST && e.qty > 0) h += '<div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { return '<button class="chip" data-act="lesize" data-id="' + z[2] + '">' + (z[2] < 1 ? 'Smaller' : z[2] > 1 ? 'Larger' : 'As logged') + '</button>'; }).join('') + '</div>';
+      if (fold) { more += h; h = keep; }
     });
     if (more) h += '<details class="more"' + (logForm.moreOpen ? ' open' : '') + '><summary>' + (type === 'food' ? 'More nutrients' : 'More details') + '</summary>' + more + '</details>';
     if (type === 'food' && (e ? e.db : pre.db)) h += '<p class="small muted">Nutrition from ' + esc(e ? e.db : pre.db) + (logForm.base || e && e.qty > 0 ? '. Change the amount and Lumen scales the numbers you left alone.' : '') + '</p>';
@@ -6689,7 +6691,7 @@
     if (type === 'food' && e) { var fi = savedFood(e.name); if (fi) h += toggle('lfav', !!fi.fav, 'Favorite', 'Keep ' + e.name + ' first in your usuals.'); }
     if (type === 'food' && !e) h += toggle('lnfav', !!logForm.fav, 'Keep it first in my usuals', 'Every food you log becomes a usual, one tap next time. This keeps it at the front.');
     if (e && type === 'cardio') h += ringHrRow(e);
-    h += '<button class="btn" data-act="lsave">Save</button>' + (type === 'metric' && !e ? '<button class="btn ghost" data-act="lsavemore">Save and add another</button>' : '') + '<button class="btn ghost" data-act="lcancel">Cancel</button>' + (e ? '<button class="btn danger" data-act="ldel" data-id="' + esc(e.id) + '">Delete</button>' : '') + '</div>';
+    h += '<button class="btn" data-act="lsave">Save</button>' + (type === 'metric' && !e ? '<button class="btn ghost" data-act="lsavemore">Save and add another</button>' : '') + (e ? '<div class="ll-acts"><button class="linkbtn ll-bad" data-act="ldel" data-id="' + esc(e.id) + '">' + ic('trash') + 'Delete</button></div>' : '') + '</div>';
     return h;
   }
   /* ---------- food search: your foods first, then USDA and Open Food Facts ---------- */
@@ -6698,7 +6700,7 @@
   function foodSearchBox(pre) {
     return '<div class="logsearch"><input id="lf-q" aria-label="Search foods" type="search" autocomplete="off" placeholder="Search foods" value="' + esc((fsearch && fsearch.q) || '') + '">' +
       '<button class="iconbtn sm" data-act="xfsearch" aria-label="Search">' + ICON.search + '</button><button class="iconbtn sm" data-act="xscan" aria-label="Scan a barcode">' + ICON.scan + '</button></div>' +
-      (pre.miss ? '<p class="small scanmiss" role="status">' + ic('info') + '<span>' + esc(pre.miss) + '</span></p>' : pre.barcode ? '<p class="small muted">Barcode ' + esc(pre.barcode) + '</p>' : '<p class="small muted" style="margin:-6px 2px 10px">Search, Scan a barcode, or type it in below.</p>') + (fsearch ? searchResults() : '');
+      (pre.miss ? '<p class="small scanmiss" role="status">' + ic('info') + '<span>' + esc(pre.miss) + '</span></p>' : pre.barcode ? '<p class="small muted">Barcode ' + esc(pre.barcode) + '</p>' : '') + (fsearch ? searchResults() : '');
   }
   /* 37.4 The Log search box also finds Settings pages and Trends metrics, by name or a few plain synonyms.
      Private areas (bathroom, sexual health) are never offered here. */
@@ -8379,7 +8381,7 @@
     }
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
     const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
-    const mend = plain ? '' : mendRows(q, d || today()); if (mend) return mend;
+    const mend = plain ? '' : mendRows(q, d || today()) || moveRows(q, d || today()) || askRows(q, d || today()); if (mend) return mend;
     if (said || rows) return said + rows;
     let none = '<p class="muted">No matching events</p>';
     if (!plain && cycleOn() && /\bperiod\b/.test(q)) return llLi('llkind', 'cycle', 'Cycle', '', 'chev', '<em class="ll-ki">' + ic('cycle') + '</em>');
@@ -8405,12 +8407,48 @@
     const st = suppState(today()), sl = suppSlots(x).filter(k => !st[x.id + '|' + k])[0]; return sl ? { x: x, sl: sl } : null;
   }
   function skipRow(r, q) { const o = llDay() === today() && skipOf(q); return o ? llLi('llsuppskip', o.x.id + '|' + o.sl, 'Skip ' + suppShort(o.x.name), 'Today', 'ban', '<em class="ll-ki">' + ic('pill') + '</em>') : ''; }
+  function saysName(e, w) { return [entryShown(e).name, e.name || '', e.type === 'caffeine' ? 'coffee caffeine' : e.type === 'food' ? 'food' : LumenBP.side(e) ? 'bp blood pressure' : ''].join(' ').toLowerCase().includes(w); }
+  // "Did I take my magnesium?", "when did I last have coffee?", "how much water today?": the answer, and nothing is logged.
+  function askRows(q0, d) {
+    const q = q0.replace(/[?.!]+$/, '').trim(), live = d === today(), much = /^how (?:much|many) (water|calories|kcal|protein|caffeine|coffees?|alcohol|drinks)(?: (?:today|so far|did i|have i|i had)\b.*)?$/.exec(q);
+    if (much) {
+      const t = LS.summary(S, d), k = much[1];
+      return k === 'water' ? llLi('llkind', 'drink', 'Water', num(toShow({ unit: 'ml' }, t.waterMl || 0)) + ' ' + LS.shownUnit('ml', S.units)) : /^(?:caff|coff)/.test(k) ? llLi('llkind', 'drink', 'Caffeine', num(t.caffeineMg || 0) + ' mg')
+        : /^(?:alc|dri)/.test(k) ? llLi('llkind', 'drink', 'Alcohol', (t.alcohol || 0) + (t.alcohol === 1 ? ' drink' : ' drinks')) : llLi('lpane', 'food', k === 'protein' ? 'Protein' : 'Calories', k === 'protein' ? num(t.protein || 0) + ' g' : num(t.kcal || 0) + ' kcal');
+    }
+    const did = /^(?:did|have) i (?:already |ever )?(?:take|taken|have|had|eat|eaten|drink|drunk|drank|log|logged|do|done) (?:(?:any|my|the|a|an) )*(.+?)((?: (?:today|yet|already|this morning|tonight|yesterday|last night))*)$/.exec(q),
+      m = did || /^when (?:did i|was|have i) (?:(?:last|my|the|take|have|had|eat|drink|log|do) )*(.+?)(?: last)?$/.exec(q) || /^last (?:time (?:i )?)?(?:(?:took|had|ate|drank|did) )?(?!night|week|month|year|time)(.+)$/.exec(q); if (!m) return '';
+    const w = m[1].trim(), st = live ? suppState(d) : {};
+    if (did && /^(?:meds?|medicines?|medications?|pills?|vitamins|supplements?|everything|doses?)$/.test(w)) {
+      let all = 0, got = 0; suppActive().forEach(x => suppSlots(x).forEach(k => { all++; if (st[x.id + '|' + k]) got++; }));
+      return all && live ? llLi('llkind', 'supp', 'Supplements', got === all ? 'All taken' : got + ' of ' + all + ' taken') : '';
+    }
+    const e = S.log.filter(x => !x.del && x.at && x.day <= d && !x.skipped && !SX.isSexual(x) && !CR.isHistory(x) && saysName(x, w)).sort((a, b) => a.at < b.at ? 1 : -1)[0], x = live && suppActive().find(i => i.name.toLowerCase().includes(w)), sl = x && suppSlots(x).filter(k => !st[x.id + '|' + k])[0];
+    if (!e && !sl) return /^last/.test(q) ? '' : '<p class="muted ll-cant">Nothing logged by that name.</p>';
+    return (e ? llLi('llfix', e.id, LumenBP.side(e) ? 'Blood pressure' : entryShown(e).name, (did && live && e.day !== d && !/yesterday|last night/.test(did[2]) ? 'Not today. Last ' + (e.day === SC.addDays(d, -1) ? 'yesterday' : nice(e.day, true)) : nice(e.day)) + ', ' + clock(e.at.slice(11))) : '<p class="muted ll-cant">Not logged yet.</p>') +
+      (sl ? llLi('llsuppgo', x.id + '|' + sl, 'Log ' + suppShort(x.name) + ' now', LS.doseWords(x.dose, x.unit), 'plus') : '');
+  }
+  // "Move coffee to 9", "huel was at 10", "make that 2": one tap changes what is there instead of logging it again.
+  function moveRows(q, d) {
+    const newest = w => llEntries(d).filter(e => !SX.isSexual(e) && (!w || saysName(e, w))).sort((a, b) => (b.mod || 0) - (a.mod || 0) || (a.at < b.at ? 1 : -1))[0];
+    const amount = (e, n) => llLi('llqto', e.id + '|' + n, 'Make ' + foodShort(e) + ' ' + foodAmount({ qty: n, unit: e.unit }), clock(e.at.slice(11)), 'pen');
+    let m = /^make (?:that|it) (?:an? )?(\d{1,2}(?:\.5)?|half|two|three|four)(?: (?!at\b)[a-z ]+)?$/.exec(q), e = m && newest('');
+    if (m) {
+      const n = { half: .5, two: 2, three: 3, four: 4 }[m[1]] || +m[1], k = e && { caffeine: 'mg', water: 'ml', alcohol: 'drinks' }[e.type];
+      return e && e.type === 'food' && +e.qty > 0 ? amount(e, n) : k && e[k] > 0 && n > 0 ? llLi('llqto', e.id + '|' + n + '|' + k, 'Make ' + entryShown(e).name + ' ×' + n, clock(e.at.slice(11)), 'pen') : '<p class="muted ll-cant">Nothing to change yet.</p>';
+    }
+    m = /^(?:(move|change|set|make) )?(?:(?:my|the|last) )*(.+?) (to|was (?:really |actually )?at|at) (\d{1,2})(?::([0-5]\d))? ?([ap]m)?(?: not .+)?$/.exec(q); if (!m || !m[1] && !/^was/.test(m[3]) || +m[4] > 23) return '';
+    e = newest(m[2].replace(/\b(?:it|that)\b/, '').trim()); if (!e) return m[1] === 'move' ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '';
+    if (e.type === 'food' && m[3] === 'to' && !m[5] && !m[6] && +m[4] && +m[4] < 5 && m[1] !== 'move' && +e.qty > 0) return amount(e, +m[4]);
+    const h = +m[4], now = LS.localStamp(new Date()), gap = a => Math.abs(new Date(a) - new Date(e.at)), at = (m[6] ? [h % 12 + (m[6] === 'pm' ? 12 : 0)] : h > 12 ? [h] : [h % 12, h % 12 + 12]).map(x => LS.stampFor(S, d, pad(x) + ':' + (m[5] || '00'))).filter(a => a <= now).sort((a, b) => gap(a) - gap(b))[0];
+    return at ? llLi('llmoveto', e.id + '|' + at, 'Move ' + (LumenBP.side(e) ? 'blood pressure' : entryShown(e).name), clock(e.at.slice(11)) + ' to ' + clock(at.slice(11)), 'clock') : '';
+  }
   // "Undo", "delete last huel", "change my coffee": what was logged that day by that name, newest first. Delete has Undo, as everywhere.
   function mendRows(q, d) {
     const m = /^(undo|delete|remove|erase|take back|cancel|change|edit|fix|correct)\b ?(.*)$/.exec(q.replace(/[.!]+$/, '')); if (!m) return '';
     const fix = /^(?:change|edit|fix|correct)$/.test(m[1]), w = m[2].replace(/\b(?:that|it|this|the|my|last|latest|one|ones|entry|entries|thing|what|i|just|logged|time|of|for|todays|from|today)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (!m[2] && (fix || m[1] === 'cancel')) return '';
-    const l = llEntries(d).filter(e => !SX.isSexual(e) && (!w || [entryShown(e).name, e.name || '', e.type === 'caffeine' ? 'coffee caffeine' : e.type === 'food' ? 'food' : ''].join(' ').toLowerCase().includes(w) || (LumenBP.side(e) ? 'bp blood pressure'.includes(w) : false)))
+    const l = llEntries(d).filter(e => !SX.isSexual(e) && (!w || saysName(e, w)))
       .filter((e, i, a) => !LumenBP.side(e) || !a.slice(0, i).some(o => LumenBP.side(o) && o.at === e.at)).sort((a, b) => (b.mod || 0) - (a.mod || 0) || (a.at < b.at ? 1 : -1)).slice(0, w ? 3 : 1);
     return l.map(e => { const n = LumenBP.side(e) ? 'Blood pressure' : entryShown(e).name; return llLi(fix ? 'llfix' : 'llgone', e.id, (fix ? 'Change ' : 'Delete ') + n, clock(e.at.slice(11)), fix ? 'pen' : 'trash'); }).join('') || (/^(?:undo|delete|remove|erase|take back|edit)$/.test(m[1]) ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '');
   }
@@ -9076,6 +9114,8 @@
     llx: function (id) { var x0 = ll.sheet.x; ll.sheet.x = +id; llFixSave(null, 'x', x0); },
     llbris: function (id) { ll.sheet.bris = +id; llFixSave(null, 'bris'); },
     lldel: function (id) { deleteWithUndo(id); var s = ll.sheet; if (s && s.k === 'fix') { s.arg = s.arg.split(' ').filter(function (x) { return x !== id; }).join(' '); if (!s.arg) ll.sheet = s.prev; render(); } },
+    llmoveto: function (id) { var p = id.split('|'); llMend(BP.whole(S, [p[0]]), function () { return { at: p[1] }; }, 'moved to ' + clock(p[1].slice(11))); },
+    llqto: function (id) { var p = id.split('|'); llMend([p[0]], function (e) { var o = {}; if (p[2]) { o[p[2]] = Math.round(e[p[2]] * p[1] * 10) / 10; return o; } o.qty = +p[1]; NUTR.forEach(function (n) { if (Number.isFinite(e[n])) o[n] = Math.round(e[n] * p[1] / e.qty * 10) / 10; }); return o; }, 'changed'); },
     llgone: function (id) { llFromSearch(); llShut(); deleteWithUndo(id); },
     llagain: function (id) { llFromSearch(); llShut(); logAgain(id); }
   };
@@ -9100,6 +9140,12 @@
       if (ll.sheet === s) { s.ci = Object.assign(JSON.parse(was), { id: old ? old.id : null, words: c.words }); s.last = was; if (old && s.pick) { s.day = old.at.slice(0, 10); s.t0 = old.at.slice(11, 16); } }
       cache = {}; save(); render(); toast('Put back');
     });
+  }
+  // One tap that changes entries already there. Undo puts them back as they were.
+  function llMend(ids, to, say) {
+    var es = ids.map(function (i) { return LS.find(S, i); }).filter(function (e) { return e && !e.del; }), was = JSON.parse(JSON.stringify(es)); if (!es.length) return render();
+    llFromSearch(); llShut(); es.forEach(function (e) { LS.update(S, e.id, to(e)); }); save(); haptic(); render();
+    toastUndo((BP.side(es[0]) ? 'Blood pressure' : entryShown(es[0]).name) + ' ' + say, function () { was.forEach(function (w) { var x = LS.find(S, w.id); if (!x || x.del) return; Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, w); x.mod = Date.now(); }); LS.touch(); cache = {}; save(); render(); toast('Put back'); });
   }
   // A workout logged when it ended starts that much earlier, but never on the day before.
   function llStart(at, min) { var t = LS.localStamp(new Date(new Date(at).getTime() - min * 60000)); return LS.dayOf(S, t) === LS.dayOf(S, at) ? t : at; }
@@ -9282,13 +9328,13 @@
       if (saved) h+='<div class="pin-head"><span class="kicker">My usuals</span><button class="linkbtn" data-act="ffedit">'+(foodEdit?'Done':'Edit')+'</button></div>';
       const row = x => {
         if (saved && foodEdit) return foodNaming === x.id ? nameRow(x) : '<div class="line"><button class="k" data-act="ffname" data-id="'+esc(x.id)+'" aria-label="Rename '+esc(x.name)+'"><b>'+esc(x.name)+'</b><i>'+esc(foodPortion(x))+'</i></button>'+
-          '<button class="chip" data-act="ffstar" data-id="'+esc(x.id)+'" aria-pressed="'+!!x.fav+'" aria-label="'+(x.fav?'Take '+esc(x.name)+' off your favorites':'Make '+esc(x.name)+' a favorite')+'">'+(x.fav?'★ Remove':'☆ Add')+'</button></div>';
+          '<button class="iconbtn ffstar'+(x.fav?' on':'')+'" data-act="ffstar" data-id="'+esc(x.id)+'" aria-pressed="'+!!x.fav+'" aria-label="'+(x.fav?'Take '+esc(x.name)+' off your favorites':'Make '+esc(x.name)+' a favorite')+'">'+(x.fav?'★':'☆')+'</button></div>';
         const c = n[String(x.name).toLowerCase()];
         return '<div class="line"><button class="k" data-act="ffopen" data-id="'+esc(x.id)+'"><b>'+(x.fav && !saved?'★ ':'')+esc(foodShort(x))+(c>1?' <em>×'+c+'</em>':'')+
           '</b><i>'+esc([foodKind(x),Number.isFinite(x.kcal)?kcalWords(x):''].filter(Boolean).join(' · '))+'</i></button>'+
           '<button class="addb'+(c?' done':'')+'" data-act="lfood" data-id="'+esc(x.id)+'" aria-label="Add '+esc(foodWhole(x))+'">'+ic(c?'check':'plus')+'</button></div>';
       };
-      if (saved && foodEdit) return h+'<p>Tap a name to change it. The star keeps a food first.</p><div class="lines">'+foods.map(row).join('')+'</div>'+
+      if (saved && foodEdit) return h+'<div class="lines">'+foods.map(row).join('')+'</div>'+
         (cmb.length?'<div class="kicker">Saved meals</div><div class="lines">'+cmb.map(c=>foodNaming===c.id?nameRow(c):'<div class="line"><button class="k" data-act="ffname" data-id="'+esc(c.id)+'" aria-label="Rename '+esc(c.name)+'"><b>'+esc(c.name)+'</b><i>'+c.foods.length+' foods</i></button></div>').join('')+'</div>':'')+'</div>';
       const main=saved?foods.filter(x=>x.fav):foods.slice(0,3);
       const rest=saved?foods.filter(x=>!x.fav):foods.slice(3);
@@ -9479,18 +9525,16 @@
     h += '<div class="glass card" id="suppform">';
     h += '<div class="chips">' + [['0', 'Supplement'], ['1', 'Medication']].map(function (k) { return '<button class="chip' + ((f.med ? '1' : '0') === k[0] ? ' on' : '') + '" data-act="fpmed" data-id="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>';
     h += fld('Name', inp('sf-name', f.name, ' placeholder="' + (f.med ? 'e.g. Sertraline' : 'e.g. Creatine') + '" autocapitalize="words"'));
-    h += '<div class="when">' + fld('Dose <i>optional</i>', inp('sf-dose', f.dose, ' type="number" inputmode="decimal" step="any" placeholder="5"')) +
+    h += '<div class="when">' + fld('Dose', inp('sf-dose', f.dose, ' type="number" inputmode="decimal" step="any" placeholder="5"')) +
       fld('Unit', pickSel('sf-unit', pickList('dose', 'supplement'), f.unit, true)) + '</div>';
-    h += '<div class="field"><span>When you take it <i>pick each time of day for more than one dose</i></span><div class="chips">' + TOD.map(function (t) { return '<button class="chip' + (f.doses.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-act="fptod" data-id="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></div>';
-    if (f.doses.some(function (k) { return todOf(k)[2]; })) h += toggle('fpremind', !!f.remind, 'Remind me at each dose', f.doses.filter(function (k) { return todOf(k)[2]; }).map(function (k) { return clock(todOf(k)[2]); }).join(', ') + (f.med ? '. Tap it to log.' : ', with a Taken button'));
-    h += fld('On hand <i>optional, in doses; Lumen counts down as you take them</i>', inp('sf-stock', f.stock, ' type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 60"'));
+    h += '<div class="field"><span>When</span><div class="chips">' + TOD.map(function (t) { return '<button class="chip' + (f.doses.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-act="fptod" data-id="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div></div>';
+    if (f.doses.some(function (k) { return todOf(k)[2]; })) h += toggle('fpremind', !!f.remind, 'Remind me', f.doses.filter(function (k) { return todOf(k)[2]; }).map(function (k) { return clock(todOf(k)[2]); }).join(', ') + (f.med ? '. Tap it to log.' : ', with a Taken button'));
     // Several ingredients (a multivitamin, gummies): copied from the label, per serving. Folded away unless used.
     var ingN = String(f.ingsText || '').trim() ? String(f.ingsText).trim().split('\n').length : 0;
-    h += '<details class="more"' + (ingN || f.ingsOpen ? ' open' : '') + '><summary>' + (ingN ? 'What is in it · ' + ingN + (ingN === 1 ? ' ingredient' : ' ingredients') : 'What is in it <i>optional, for multi-ingredient products</i>') + '</summary>' +
-      fld('Label serving size <i>how many make one serving on the label</i>', inp('sf-serv', f.serving, ' type="number" inputmode="decimal" min="0" step="any" placeholder="1"')) +
-      fld('Supplement Facts, per serving <i>one a line, like Vitamin C 750 mg</i>', '<textarea id="sf-ings" rows="5" placeholder="Vitamin C 750 mg\nZinc 8 mg\nVitamin D 25 mcg">' + esc(f.ingsText || '') + '</textarea>') +
-      '<p class="small muted">Lumen divides these by the serving size, so taking more or fewer counts the right amount of each. Vitamin C, D, calcium, iron, potassium and sodium also add to the day\'s nutrients.</p></details>';
-    h += fld('For my doctor <i>optional: a question or note, shown in the appointment summary</i>', '<textarea id="sf-doc" rows="2" maxlength="300" placeholder="e.g. Still need this dose?">' + esc(f.doc || '') + '</textarea>');
+    var moreH = fld('Doses on hand', inp('sf-stock', f.stock, ' type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 60"')) + fld('One serving on the label', inp('sf-serv', f.serving, ' type="number" inputmode="decimal" min="0" step="any" placeholder="1"')) +
+      fld('What is in a serving, one a line', '<textarea id="sf-ings" rows="5" placeholder="Vitamin C 750 mg\nZinc 8 mg\nVitamin D 25 mcg">' + esc(f.ingsText || '') + '</textarea>') +
+      fld('Ask my doctor', '<textarea id="sf-doc" rows="2" maxlength="300" placeholder="e.g. Still need this dose?">' + esc(f.doc || '') + '</textarea>');
+    h += '<details class="more"><summary>' + (ingN ? 'On hand, doctor, ' + ingN + (ingN === 1 ? ' ingredient' : ' ingredients') : 'On hand, ingredients, doctor') + '</summary>' + moreH + '</details>';
     if (isNew) {
       var d = LS.dayOf(S, flowStamp());
       h += '<div class="field"><span>' + (d === today() ? 'Taken today already?' : 'Taken on ' + esc(nice(d, true)) + '?') + '</span><div class="chips">' +
@@ -9498,11 +9542,8 @@
       if (f.took) h += fld('At', '<input id="sf-at" type="time" value="' + esc(f.at) + '">');
     }
     h += '<button class="btn" data-act="fpsave">' + (isNew ? 'Add to my list' : 'Save') + '</button>';
-    if (isNew) h += '<button class="btn ghost" data-act="fpsave" data-id="more">Add, then add another</button>';
-    h += '<button class="btn ghost" data-act="fpcancel">Cancel</button>';
-    if (!isNew) h += '<button class="btn ghost" data-act="fppause">Pause it for now</button><button class="btn danger" data-act="fpdel">Remove from my list</button>';
-    h += '<p class="small muted" style="margin-top:12px">' + (isNew ? 'Adding it here only puts it on your list. It is not logged as taken unless you say so above.' : 'Removing it takes it off your list. What you already logged stays.') + '</p></div>';
-    return h;
+    return h + '<div class="ll-acts">' + (isNew ? '<button class="linkbtn" data-act="fpsave" data-id="more">Add, then another</button>' :
+      '<button class="linkbtn" data-act="fppause">Pause</button><button class="linkbtn ll-bad" data-act="fpdel">' + ic('trash') + 'Remove from my list</button>') + '</div></div>';
   }
   function suppFormRead() {
     if (!sForm || !document.getElementById('sf-name')) return;
@@ -11649,7 +11690,8 @@
         }
         else if (a === 'fptook') { sForm.took = id === '1'; }
         else if (a === 'fpcancel') sForm = null;
-        else if (a === 'fpdel') { LS.dropItem(S, 'supplement', sForm.id); save(); toast(sForm.name0 + ' removed from your list'); sForm = null; }
+        else if (a === 'fpdel') { const gone = JSON.parse(JSON.stringify(LS.items(S, 'supplement').filter(x => x.id === sForm.id)[0])); LS.dropItem(S, 'supplement', sForm.id); save(); sForm = null;
+          toastUndo(gone.name + ' removed from your list', () => { S.items.supplement = S.items.supplement.map(x => x.id === gone.id ? Object.assign({}, gone, { mod: Date.now() }) : x); save(); render(); toast('Put back'); }); }
         else if (a === 'fpsave') { suppFormSave(id === 'more'); return true; }
         else if (a === 'fpat') { flowAt = id; flowWhen = false; }
         else return false;
