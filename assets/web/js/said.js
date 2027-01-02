@@ -50,7 +50,7 @@
     ['rock ?climb(?:ing|ed)?|climb(?:ing|ed) (?:gym|wall)|boulder(?:ing|ed)?', 'Climbing'], ['wrestl(?:ing|ed)', 'Wrestling'], ['martial arts|karate|judo|taekwondo|kick ?boxing|muay thai|bjj|jiu ?-?jitsu', 'Martial arts'],
     ['(?:physical therapy|pt|rehab) exercises|physical therapy|physio', 'Physical therapy'], ['play(?:ing|ed)?(?: outside)? (?:with )?(?:the |my |our )?(?:kids?|dog|nieces?|nephews?)(?: outside)?|play(?:ed|ing)(?: outside)?', 'Active play'], ['(?:went to |at )?(?:the )?gym(?: workout| session)?', 'Workout'],
     ['jump(?:ing|ed)? ?rope', 'Jump rope'], ['volley ?ball', 'Volleyball'], ['frisbee|disc golf', 'Disc golf'], ['(?:ice |roller )?skat(?:ing|ed)', 'Skating'], ['surf(?:ing|ed)', 'Surfing'], ['(?:kayak|paddle ?board|cano)(?:e|ing|ed|eing)?', 'Paddling'], ['tai ?chi', 'Tai chi'], ['bowl(?:ing|ed)', 'Bowling'], ['sledd(?:ing|ed)', 'Sledding'],
-    ['(?:hot )?yoga', 'Yoga'], ['pilates', 'Pilates'], ['tennis', 'Tennis'], ['pickle ?ball', 'Pickleball'], ['basketball', 'Basketball'], ['soccer', 'Soccer'], ['golf(?:ing)?', 'Golf'], ['danc(?:e|ed|ing)', 'Dancing'], ['ski(?:ing|ed)?', 'Skiing'], ['snow ?board(?:ing|ed)?', 'Snowboarding'], ['snow ?shoe(?:ing|d)?', 'Snowshoeing'], ['climb(?:ing|ed)', 'Climbing'], ['box(?:ing|ed)', 'Boxing'], ['work(?:ed)? ?out', 'Workout'], ['hiit', 'HIIT']];
+    ['(?:hot )?yoga', 'Yoga'], ['pilates', 'Pilates'], ['tennis', 'Tennis'], ['pickle ?ball', 'Pickleball'], ['basketball', 'Basketball'], ['soccer', 'Soccer'], ['golf(?:ing)?', 'Golf'], ['danc(?:e|ed|ing)', 'Dancing'], ['ski(?:ing|ed)?', 'Skiing'], ['snow ?board(?:ing|ed)?', 'Snowboarding'], ['snow ?shoe(?:ing|d)?', 'Snowshoeing'], ['climb(?:ing|ed)', 'Climbing'], ['box(?:ing|ed)', 'Boxing'], ['work(?:ed)? ?out', 'Workout'], ['(?:hiit|intervals?|sprints?)(?: training| workout)?', 'HIIT']];
   var LIFTS = [['(?:barbell )?bench(?: ?press(?:ed)?)?|benched', 'Bench press'], ['(?:back )?squats?|squatted', 'Squat'], ['dead ?lifts?|dead ?lifted', 'Deadlift'], ['ohp|overhead press', 'Overhead press'], ['shoulder press', 'Shoulder press'],
     ['leg press', 'Leg press'], ['chest press', 'Chest press'], ['lat pull ?downs?|pull ?downs?', 'Lat pulldown'], ['seated rows?', 'Seated row'], ['(?:barbell |bent over )?rows?', 'Row'], ['(?:bicep |dumbbell )?curls?', 'Biceps curl'], ['leg curls?', 'Leg curl'], ['leg extensions?', 'Leg extension'],
     ['kettlebell swings?|kb swings?', 'Kettlebell swing', 1], ['goblet squats?', 'Goblet squat'], ['(?:body ?weight|air) squats?', 'Bodyweight squat', 1], ['(?:romanian dead ?lifts?|rdls?)', 'Romanian deadlift'], ['(?:dumbbell|db) (?:bench )?press(?:es)?', 'Dumbbell bench press'], ['(?:dumbbell|db) rows?', 'One-arm dumbbell row'],
@@ -227,7 +227,7 @@
     var r = list.match(/\d+/g).map(Number), l = load.replace(/at |,/g, '').trim(), body = LIFTS.some(function (x) { return x.body && x.re.test(name); });
     if (at && !(+at > 12 && (unit || !body))) return m;
     if (at) l = at + ' ' + (unit || ''); else if (!l && !body && r[0] >= 45 && r.length > 2) l = String(r.shift());
-    if (!l && !body && r.some(function (n) { return n > 50; }) || r.length < 2 || r.length > 20 || r.some(function (n) { return !n; })) return m;
+    if (!body && r.some(function (n) { return n > 50; }) || r.length < 2 || r.length > 20 || r.some(function (n) { return !n; })) return m;
     return name + ' setsof' + r.join('_') + (l ? ' load' + l.trim() : '');
   }
   // "Bench press 135 for 10, 10, 8": the weight first, then the sets one after another.
@@ -352,7 +352,23 @@
   var T1 = '(1[0-2]|0?[1-9])(?::([0-5]\\d))?', KC = '\\d{2,4} ?-?(?:k?cals?|calories?)';
   function plain(text, us) {
     var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
+    var HOUR = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+    s = s.replace(/\b(weigh(?:t|ed)?|energy|stress|mood|pulse|temp(?:erature)?)( is| was| at)? (?:about|around|roughly) (?=\d)/gi, '$1 ');
+    // "Around 8ish", "half past nine", "quarter to 7": clock times.
+    s = s.replace(/\b(?:at |around |about )?(\d{1,2}(?::\d\d)?) ?ish\b/gi, 'at $1').replace(/^(.*[a-z]) (?:around|about) (\d{1,2})$/i, function (x, a, h) { return +h <= 12 && !/\b(?:ran|run|walk(?:ed)?|biked?|swam|swim|drank|had|ate|for|of|is|was)$/i.test(a) ? a + ' at ' + h : x; }).replace(/\b(?:at )?(half|quarter) (past|to|after|till) (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])\b/gi, function (x, a, b, h) { h = HOUR[h.toLowerCase()] || +h; var back = /^t/i.test(b); return 'at ' + (back ? h === 1 ? 12 : h - 1 : h) + (/^h/i.test(a) ? ':30' : back ? ':45' : ':15'); });
+    // Sets and reps the other way round, and a total in sets.
+    s = s.replace(/\b(\d{1,2}) reps?,? (?:x |for )?(\d{1,2}) sets?\b/gi, '$2x$1').replace(/\b(\d{1,2}) ?x ?(\d{1,2}) ?x ?(\d{3})\b/gi, '$1x$2 $3').replace(/\b(\d{2,3}) ?x ?(\d{1,2}) ?x ?(\d{1,2})\b/gi, function (x, a, b, c) { return +a > 40 ? a + ' ' + c + 'x' + b : x; })
+      .replace(/^(?:did )?(\d{2,3}) ([a-z][a-z -]+?) in sets of (\d{1,2})$/i, function (x, n, l, k) { return n % k || !liftOf(l.toLowerCase()) ? x : n / k + ' sets of ' + k + ' ' + l; }).replace(/^(\d{1,2}) sets of ([a-z][a-z -]+?) (?:at|with) (\d{2,3}) for (\d{1,2})$/i, '$2 $3 $1x$4');
+    // Metres and yards, said of a row, a swim or a run.
+    if (/^(?:i )?(?:row|swim|swam|ran|run|erg)/i.test(s)) s = s.replace(/\b(\d{3,5}) ?(m|meters?|metres?|yards?|yds?)\b/i, function (x, n, u) { return Math.round(n * (/^y/i.test(u) ? .9144 : 1)) / 1000 + ' km'; });
+    t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim();
+    if ((m = /^(?:bp |blood pressure )?(\d{2,3})(?: ?\/ ?| over | )(\d{2,3}),? (\d{2,3})$/.exec(t)) && +m[1] > +m[2] + 10 && +m[1] >= 80 && +m[2] >= 40 && +m[3] >= 35 && +m[3] <= 150 && (/^b/.test(t) || /\/|over/.test(t))) return 'bp ' + m[1] + '/' + m[2] + ' pulse ' + m[3];
+    if ((m = /^(\d{2,3}(?:\.\d+)?) ?(lbs?|pounds?|kgs?)?,? (?:and |at )?(\d{1,2}(?:\.\d+)?) ?% ?(?:body ?)?fat$/.exec(t))) return 'weight ' + m[1] + ' ' + (m[2] || '') + ' body fat ' + m[3];
     var WHOLE = [
+      [/^(?:i )?(?:just )?(?:re ?fill?ed|filled|finished|drank|emptied) (?:my |the |a )?(\d{2,3}) ?(?:oz|ounces?) bottle$/, '$1 oz water'],
+      [/^(?:a |one |took a )?caffeine (?:pill|tablet)$/, '200 mg caffeine'],
+      [/^(\d+(?:\.\d+)? ?(?:k|km)) (?:in )?(\d{1,3}:\d\d)$/, 'ran $1 $2'],
+      [/^((?:lifted|lifting|gym|worked out)(?: for)? \d+ ?(?:min|mins|minutes|hours?)),? (?:push|pull|leg|legs|upper|lower|chest|back|arm|full body)(?: day)?$/, '$1'],
       [/^(\d{2,4}) ?(ml|oz|ounces?)$/, '$1 $2 water'],
       [/^(?:i )?(?:just )?(?:re ?fill?ed|filled(?: up)?|finished|drank|emptied) (?:my|the|a|another) (?:water )?bottle$/, 'bottle of water'],
       [/^(?:doppio|double (?:shot )?(?:of )?espresso|espresso double)$/, '2 espressos'],

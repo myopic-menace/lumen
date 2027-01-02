@@ -411,7 +411,7 @@
        part is a food, drink or supplement by its whole name, and the words together are not one. */
     function exact(w) {
       var t = toks(w).join(' '); if (!t) return '';
-      if (/^(?:coffee|tea|water|espresso|latte|diet coke|coke)$/.test(t)) return 'drink';
+      if (/^(?:coffee|tea|water|diet coke|coke)$/.test(t)) return 'drink';
       if (sups.some(function (x) { return toks(x.name).join(' ') === t; })) return 'drink';
       if (foods.some(function (x) { return toks(x.name).join(' ') === t || shortWords(x.name).join(' ') === t; })) return 'mine';
       var b = FD.find(w); return b && !b.near && (toks(b.x.name.split(',')[0]).map(stem).join(' ') === toks(w).map(stem).join(' ') || /^(?:fries|burgers?|cheeseburgers?|wings|nuggets|chips|steak|chicken|rice|oj|milk|cookies?|salad|sausages?|hash browns?)$/.test(w.trim())) ? 'food' : '';
@@ -644,6 +644,7 @@
           if (ch && ch.f > 0 && ch.f <= 60) {
             if (div > 1) { ch.f /= div; ch.qty = Math.round(ch.qty / div * 100) / 100; }
             var cg = cx.x.caffeine || (FD.cafGuess(cx.x.name) || {}).mg || (/^Sweet tea/.test(cx.x.name) ? CAFF[i][2] : 0);
+            if (/\bmatcha\b/.test(p) && cg) cg = 70 * (ca.q && ca.unit !== 'floz' ? ca.q : 1) / ch.f; // green tea, whatever the size of the cup, not two shots of espresso
             drink(Object.assign({}, cx.x, { caffeine: cg || undefined }), ch, cap1((cz ? leadQty(cz.rest).rest : ca.rest).replace(/^(?:a|an|some|of|oz) /, '')), pi, cg ? ' · ' + Math.round(cg * ch.f) + ' mg caffeine' : ''); return;
           }
         }
