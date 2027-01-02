@@ -612,7 +612,18 @@
   ["Split pea soup",1,"cup",180,10,27,4,null,null,null,1,null,"bowl=1.5","splitpea ham"],
   ["Caramel macchiato",1,"grande (16 fl oz)",250,10,35,7,null,null,null,1,null,"tall=.75 venti=1.25 small=.75 large=1.25","coffee espresso"],
   ["Apple cider vinegar",1,"tbsp",3,0,0.1,0,null,null,null,0,null,"glass=2 cup=2 shot=2","acv"],
-  ["Irish coffee",1,"drink",210,1,12,9,null,null,null,1,null,"glass=1 mug=1","whiskey coffee"]
+  ["Irish coffee",1,"drink",210,1,12,9,null,null,null,1,null,"glass=1 mug=1","whiskey coffee"],
+  ["Uncrustable",1,"sandwich",210,6,28,9,null,null,null,1,null,"",""],
+  ["Toaster strudel",1,"pastry",180,3,26,7,null,null,null,1,null,"",""],
+  ["Lunchable",1,"package",260,13,21,14,null,null,null,1,null,"","lunchables"],
+  ["Smoked salmon",2,"oz",67,10.4,0,2.5,0,0,383,0,57,"slice=.35 piece=.35","lox"],
+  ["Babybel",1,"cheese",70,5,0,6,null,null,160,1,null,"","babybels mini cheese wheel"],
+  ["Laughing Cow",1,"wedge",45,2,1,4,null,null,190,1,null,"","cheese wedge spreadable cheese"],
+  ["Seaweed snack",1,"pack",30,1,1,2,null,null,50,1,null,"sheet=.1","roasted seaweed nori snack"],
+  ["Ritz crackers",5,"crackers",80,1,10,4.5,null,null,130,1,null,"cracker=.2 sleeve=6.4","butter crackers"],
+  ["Protein cookie",1,"cookie",240,15,22,12,null,null,null,1,null,"",""],
+  ["White chicken chili",1,"cup",260,22,22,9,null,null,null,1,null,"bowl=1.5",""],
+  ["Pozole",1,"bowl",370,25,35,14,null,null,null,1,null,"cup=.6","posole"]
   ];
   if (typeof module === 'object' && module.exports) module.exports = LIST;
   root.LumenFoodList = LIST;

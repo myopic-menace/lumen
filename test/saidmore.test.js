@@ -6,7 +6,7 @@ const say = s => V.parse(s, fresh(), N), one = s => { const r = say(s); assert.s
 [['slept badly', 2], ['slept great', 5], ['slept really well', 4], ['barely slept', 1], ['rough night', 2]].forEach(a => assert.deepStrictEqual(one(a[0]).fields, { sleepFeel: a[1] }, a[0]));
 assert.strictEqual(one('stretched 10 minutes').fields.name, 'Stretching'); assert.strictEqual(one('cut the grass for 40 min').fields.name, 'Mowing'); assert.strictEqual(one('sore ribs').type, 'symptom'); assert.strictEqual(one('traveled today').fields.name, 'Travel');
 [['took vitamin d', 'Vitamin D', undefined, undefined], ['vitamin d3 2000 iu', 'Vitamin D', 2000, 'IU'], ['took a multivitamin', 'Multivitamin', 1, 'capsule'], ['took creatine 5g', 'Creatine', 5, 'g'], ['2 magnesium', 'Magnesium', 2, 'capsule']].forEach(a => { const x = one(a[0]); assert.ok(x.type === 'supplement' && x.once, a[0]); assert.deepStrictEqual([x.fields.name, x.fields.dose, x.fields.unit], a.slice(1), a[0]); });
-['vitamin d 2000', 'magnesium 400', 'quit caffeine', 'slept 6 hours'].forEach(s => assert.strictEqual(say(s).items.length, 0, s)); // no unit, or nothing to log
+['quit caffeine', 'slept 6 hours'].forEach(s => assert.strictEqual(say(s).items.length, 0, s)); // no unit, or nothing to log
 assert.strictEqual(say('walk 20 minutes and a coffee').items.length, 2); assert.strictEqual(say('chicken, 2 eggs').items.length, 2); assert.strictEqual(say('vitamin water').items[0].type, 'food');
 // On Log: one tap, and a supplement typed once never joins the daily list.
 const a = app(fresh(), { clock: { now: new Date('2026-03-18T20:00:00').getTime() } }); a.tab('log'); a.click('fopen', 'events'); a.click('xhearlog', 'took vitamin d'); a.flush();
@@ -78,9 +78,40 @@ assert.ok(!V.parse('10 rice', shelf(), now2).items.length, 'ten of something kep
 ['energy 4/5', 'knee pain 3/10', '1/2 cup rice'].forEach(s => assert.ok(!V.parse(s, shelf(), now2).items[0].at, s + ' is no date'));
 // Drinks by the names they go by.
 [['pot of coffee', 'mg', 570], ['red eye', 'mg', 158], ['5 hour energy', 'mg', 200], ['bang energy', 'mg', 300], ['mountain dew', 'caffeine', 54], ['double whiskey', 'drinks', 2], ['tall boy', 'drinks', 1.3], ['hydro flask 32 oz', 'ml', 946]].forEach(x => assert.ok(Math.abs(V.parse(x[0], shelf(), now2).items[0].fields[x[1]] - x[2]) < .5, x[0]));
+// How much, in kitchen words, and a count after the name.
+[['stick of butter', 816], ['3 egg omelet', 450], ['3 fun size snickers', 260], ['strip of bacon', 44], ['half a rotisserie chicken', 820], ['crab rangoon 4', 340], ['pizza 2', 620], ['huel 2', 800], ['pancakes 3 with butter and syrup', 630]].forEach(x => assert.strictEqual(V.parse(x[0], shelf(), now2).items[0].fields.kcal, x[1], x[0]));
+assert.strictEqual(V.parse('burrito 9', shelf(), now2).items[0].fields.qty, 1, 'nine of something big is an hour');
 // An hour with no am or pm goes by when that very thing is usually had, and never lands at three in the morning.
 { const W = fresh(); for (let i = 2; i < 8; i++) { LS.add(W, 'food', { name: 'Huel Black', qty: 1, unit: 'bottle', kcal: 400 }, { at: '2026-12-0' + i + 'T09:00' }); } LS.saveItem(W, 'supplement', { name: 'Vitamin D3', dose: 1, unit: 'softgel', tod: 'morning' });
   const at = (q, now) => { const r = V.parse(q, W, { now, day: '2026-12-09', hour: +now.slice(11, 13), tags: ['Nap'], water: 0 }).items[0]; return r.at; };
   [['huel black at 9', '23:30', '09T09:00'], ['coffee at 9', '23:30', '09T21:00'], ['coffee at 3', '12:10', '08T15:00'], ['headache at 3', '12:10', '09T03:00'], ['nap at 2 for 30 min', '07:40', '08T14:00'], ['vitamin d at 8', '23:30', '09T08:00'], ['coffee at noon', '07:40', '08T12:00']].forEach(x => assert.strictEqual(at(x[0], '2026-12-09T' + x[1]), '2026-12-' + x[2], x[0] + ' typed at ' + x[1]));
   assert.strictEqual(at('huel black at noon', '2026-12-10T00:20'), '2026-12-09T12:00'); }
+// A count after each name in a list, and bare miles: "eggs 2 at 8, toast 1", "ran 3 in 28". A lone number never makes a food.
+assert.deepStrictEqual(hear('eggs 2 at 8, toast 1').map(x => x[2] + x[3]), ['2 eggs · 144 kcal12-09T08:00', '1 slice · 73 kcal12-09T08:00']); assert.deepStrictEqual(hear('steak 2, huel').map(x => x[2]), ['8 oz · 488 kcal', '1 bottle · 400 kcal']);
+[['ran 3', 'Run, 3 mi'], ['ran 3 in 28', 'Run, 28 min, 3 mi'], ['walk 2 miles 40', 'Walk, 40 min, 2 mi'], ['run 5k 27', 'Run, 27 min, 5 km'], ['ran 10', 'Run, 10 min']].forEach(x => assert.strictEqual(hear(x[0])[0][2], x[1], x[0])); assert.strictEqual(hear('lap 4')[0][0], '?');
+[['mag and d', ['Magnesium', 'Vitamin D']], ['headache took advil', ['Headache', 'Advil']], ['vit c 500', ['Vitamin C']]].forEach(x => { const h = hear(x[0]).map(i => i[1]); assert.ok(h.length === x[1].length && x[1].every((n, i) => h[i].indexOf(n) >= 0 || h[i] === 'Symptom' || h[i] === 'Supplement'), x[0] + ' ' + h); });
+[['magnesium 400', 400, 'mg'], ['vitamin d 2000', 2000, 'IU'], ['b12 shot', undefined, undefined], ['2 puffs of my inhaler', 2, 'puff'], ['advil for my back', undefined, undefined]].forEach(x => { const f = V.parse(x[0], shelf(), now2).items[0].fields; assert.deepStrictEqual([f.dose, f.unit], [x[1], x[2]], x[0]); });
+// Medicines that aren't on the list: their strength, puffs and units, and a name nobody listed with milligrams after it.
+[['took my lexapro', 'no amount'], ['gabapentin 300', '300 mg'], ['amlodipine 5', '5 mg'], ['xanax .5', '0.5 mg'], ['advil 2', '2 tablets'], ['albuterol 2 puffs', '2 puffs'], ['insulin 10 units', '10 units'], ['foobarol 20 mg', '20 mg']].forEach(x => { const h = hear(x[0]); assert.strictEqual(h[0][0], 'supplement', x[0]); assert.strictEqual(h[0][2], x[1], x[0]); });
+assert.ok(/T20:00|T08:00/.test(hear('tylenol 8')[0][3])); assert.strictEqual(hear('sodium 500 mg')[0][0], '?');
+// Symptoms, the bathroom and lifts in the words people use.
+[['numb hand', 'Numb hand'], ['my ankle is swollen', 'Swollen ankle'], ['tight chest', 'Chest pain'], ['dizzy when standing', 'Dizziness'], ['pain 6 in my knee', 'Knee pain'], ['burning eyes', 'Irritated eyes'], ['no appetite', 'Low appetite']].forEach(x => { const i = V.parse(x[0], shelf(), now2).items; assert.ok(i.length === 1 && i[0].type === 'symptom' && i[0].fields.name === x[1], x[0]); });
+[['dark pee', 'urine', 'color', 7], ['bm 4', 'stool', 'bristol', 4], ['8/10 day', 'mood', 'score', 4], ['deadlift 1rm 315', 'strength', 'exercise', 'Deadlift'], ['squat bodyweight 20', 'strength', 'exercise', 'Bodyweight squat']].forEach(x => { const i = V.parse(x[0], shelf(), now2).items[0]; assert.ok(i && i.type === x[1] && i.fields[x[2]] === x[3], x[0]); });
+// A number in a food's own name is no count, and egg whites are counted one by one.
+[['5 guys burger', 1], ['3 bean salad', 1], ['4 cheese pizza', 2], ['3 musketeers', 1], ['5 alarm chili', 1]].forEach(x => assert.strictEqual(V.parse(x[0], shelf(), now2).items[0].fields.qty, x[1], x[0]));
+assert.ok(V.parse('3 egg whites', shelf(), now2).items[0].fields.kcal < 60); assert.strictEqual(V.parse('coffee 2 cups', shelf(), now2).items[0].fields.mg, 190);
+// Said aloud, with the words around it and a change of mind halfway.
+[['so this morning i had a huel at like 7 and then another one around 9', ['12-09T07:00', '12-09T09:00']], ['lunch was a banana and chips at noon', ['12-09T12:00', '12-09T12:00']]].forEach(x => assert.deepStrictEqual(hear(x[0]).map(i => i[3]), x[1], x[0]));
+[['i had a huel no wait make that two', 2], ['i had a huel but only drank half', .5], ['okay log that i had two huels', 2], ['double huel', 2], ['huel twice', 2]].forEach(x => assert.strictEqual(V.parse(x[0], shelf(), now2).items[0].fields.qty, x[1], x[0]));
+assert.strictEqual(hear('i did bench press 185 for 3 sets of 5 and then rows 135 3 by 10').length, 2); assert.strictEqual(hear('walked to work and back 20 minutes each way')[0][2], 'Walk, 40 min'); assert.strictEqual(hear('can you log my weight as 180')[0][0], 'weight');
+// Doses at two hours, counts after a pill's form, and things said out of ten.
+[['400 mg ibuprofen at noon and 4', ['12-09T12:00', '12-09T16:00']], ['advil at 8 and 2 at noon', ['12-09T08:00', '12-09T12:00']], ['tacos at noon and 3 tacos at 5', ['12-09T12:00', '12-09T17:00']]].forEach(x => assert.deepStrictEqual(hear(x[0]).map(i => i[3]), x[1], x[0]));
+[['sleeping pill', 'Sleep aid'], ['electrolyte packet', 'Electrolytes'], ['eye drops both eyes', 'Eye drops'], ['fish oil pills 2', 'Fish oil'], ['sharp pain in my lower back', 'Back pain'], ['pain in left shoulder 6', 'Left shoulder pain']].forEach(x => assert.strictEqual(V.parse(x[0], shelf(), now2).items[0].fields.name, x[1], x[0]));
+[['mood 10', 'score', 5], ['mood 3/10', 'score', 2], ['stress 7', 'stress', 4], ['mood 4', 'score', 4]].forEach(x => assert.strictEqual(V.parse(x[0], shelf(), now2).items[0].fields[x[1]], x[2], x[0]));
+// Lifts with nothing between them, a skipped meal that isn't the one eaten, and "with breakfast" for a dose.
+assert.deepStrictEqual(hear('bench 3x5 185 row 3x8 135').map(x => x[0]), ['strength', 'strength']); assert.strictEqual(hear('3x5 bench 185').length, 1);
+[['skipped breakfast, lunch was a burrito', '12-09T12:30'], ['took vitamin d with breakfast', '12-09T08:00']].forEach(x => assert.strictEqual(hear(x[0])[0][3], x[1], x[0]));
+// A machine's level isn't minutes, a carry in metres isn't forty minutes, and a sandwich with its fries is two things.
+[['elliptical 30 level 8', 'Elliptical, 30 min'], ['incline walk 30 3.5mph', 'Walk, 30 min']].forEach(x => assert.strictEqual(hear(x[0])[0][2], x[1], x[0]));
+assert.ok(!hear('farmers carry 70s 4x40m').some(x => x[0] === 'strength')); assert.strictEqual(hear('chicken sandwich large fry').length, 2); assert.strictEqual(V.parse('large cold brew', shelf(), now2).items[0].fields.mg, 300);
 console.log('saidmore: ok');

@@ -6363,7 +6363,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   /* Fields with a short list of likely answers get a dropdown instead of a blank box. The list also holds what
      the person used before, and "Other…" turns it back into a text box for anything else. */
   var PICKS = {
-    dose: ['mg', 'mcg', 'g', 'IU', 'mL', 'capsule', 'tablet', 'softgel', 'gummy', 'scoop', 'drop', 'spray', 'puff', 'patch'],
+    dose: ['mg', 'mcg', 'g', 'IU', 'mL', 'capsule', 'tablet', 'softgel', 'gummy', 'scoop', 'drop', 'spray', 'puff', 'patch', 'unit'],
     serving: ['serving', 'g', 'oz', 'ml', 'cup', 'tbsp', 'tsp', 'piece', 'slice', 'bowl', 'can', 'bottle', 'bar', 'scoop'],
     caffeine: ['Coffee', 'Espresso', 'Cold brew', 'Black tea', 'Green tea', 'Matcha', 'Energy drink', 'Soda', 'Pre-workout', 'Caffeine pill'],
     alcohol: ['Beer', 'Wine', 'Spirits', 'Cocktail', 'Cider', 'Hard seltzer'],
@@ -6910,10 +6910,16 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   }
   /* ---------- voice and quick text: say or type several things, check them, log them ---------- */
   var voiceRes = null;
+  // A question or a change said aloud gets what typing it gets: the sheet with its words in the box.
+  function saidAsk(text) {
+    var t = String(text).trim().replace(/[.?!]+$/, ''), q = window.LumenVoice.spell(t, S).toLowerCase(), d = llDay(); if (flow === 'food' || !q) return false;
+    var fx = mending(q); if (!(ASKS.test(q) || fx !== q && (mendRows(fx, d) || moveRows(fx, d)) || repeatRow(q) || medRows(q) || mendRows(q, d) || cmdRows(q, d) || moveRows(q, d) || countRow(q, d) || askRows(q, d) || wasRow(q, d))) return false;
+    if (tab !== 'log') go('log'); voiceRes = null; if (flow !== 'events') llGo(['fopen', 'events']); ll.said = t; render(); return true;
+  }
   function voiceStart() {
     if (!hasNative()) { toast('Type what you had in the box, or use your keyboard\'s mic, then tap Search.'); return; }
     callAsync('voiceListen', {}).then(function (r) {
-      if (r && r.ok && r.text) voiceShow(r.text);
+      if (r && r.ok && r.text) { if (!saidAsk(r.text)) voiceShow(r.text); }
       else if (!r || r.cancelled) return;
       else if (!r.error) toast('No words came through. Tap the microphone to try again.');
       else if (r.error) toast(r.error === 'none' ? 'No voice input app on this phone. Tap the box and use your keyboard\'s mic instead.' : r.error);
@@ -6941,7 +6947,12 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       if (e) { x.fields.dose = e.dose; x.fields.unit = e.unit; x.detail = LS.doseWords(e.dose, e.unit) + ', as last time'; }
     });
     // On a day gone by, food without a time takes the meal that day is missing, dinner first, and says "about".
-    if (d < today()) r.items.forEach(function (x) { if (x.type === 'food' && !x.at) { var m = flow === 'food' && foodMeal || r.named || mealMissing(d); x.fields.meal = m; x.at = flow === 'food' && flowAt || LS.stampFor(S, d, mealTimes()[m]); x.about = true; } });
+    if (d < today()) r.items.forEach(function (x) { if (x.type === 'food' && !x.at && !(x.fields.drinks > 0 && !r.named && flow !== 'food' && !r.items.some(function (y) { return y.type === 'food' && !(y.fields.drinks > 0); }))) { var m = flow === 'food' && foodMeal || r.named || (r.items.some(function (y) { return y.fields.drinks > 0; }) ? 'dinner' : mealMissing(d)); x.fields.meal = m; x.at = flow === 'food' && flowAt || LS.stampFor(S, d, mealTimes()[m]); x.about = true; } });
+    // Anything else goes at its usual hour, and says so: a weight at seven, never at noon unseen.
+    if (d < today()) r.items.forEach(function (x) {
+      if (x.at || x.type === 'dailyTag') return; var f = x.fields, n = String(f.activity || f.name || f.exercise || f.site || '').toLowerCase(), l = LS.ofType(S, x.type === 'bp' ? 'metric' : x.type).filter(function (e) { return x.type === 'bp' ? BP.side(e) === 's' : !n || String(e.activity || e.name || e.exercise || e.site || '').toLowerCase() === n; }).slice(-15).map(function (e) { return e.at.slice(11, 16); }).sort();
+      x.at = LS.stampFor(S, d, l.length > 2 ? l[l.length >> 1] : f.drinks > 0 || x.type === 'alcohol' ? '20:00' : /^(?:melatonin|sleep aid|zzzquil|unisom|ambien|trazodone)\b/.test(n) ? '22:00' : '12:00'); x.about = true;
+    });
     return r;
   }
   /* ----- 0.134: food logged roughly. An estimate is marked by its db and always reads "about". ----- */
@@ -6980,7 +6991,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   // What a heard entry is called, and the rest: "Coffee", "about 95 mg caffeine", not "Caffeine", "95 mg, coffee (typical)".
   function heardAs(i) {
     var f = i.fields, cut = function (n) { return i.detail === n ? '' : i.detail.indexOf(n + ', ') === 0 ? i.detail.slice(n.length + 2) : i.detail; };
-    if (i.type === 'food') return [i.itemId ? foodWhole(f) : i.label, i.detail];
+    if (i.type === 'food') return [i.itemId || savedFood(f.name) ? foodWhole(f) : i.label, i.detail];
     if (i.type === 'supplement') return [suppShort(f.name), cut(f.name)];
     if (i.type === 'caffeine' && f.name && f.mg >= 0) return [cap(f.name), (i.guess ? 'about ' : '') + num(f.mg) + ' mg caffeine'];
     return i.type === 'cardio' && f.activity ? [f.activity, cut(f.activity) || (i.needs ? 'how long?' : '')] : [i.label, i.detail];
@@ -6992,9 +7003,9 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     var x = r.items[0]; if (!x || !saved && r.items.length === 1 && x.type === 'food' && x.itemId && !x.at && !/\d/.test(q) && LS.items(S, 'food').some(function (f) { return f.id === x.itemId && (f.qty || 1) === x.fields.qty; })) return '';
     // A dose still to take has its own row below, one tap as well.
     if (r.items.length === 1 && x.type === 'supplement' && x.itemId && !x.at && flow === 'events' && llDay() === today() && suppActive().some(function (s) { var st = suppState(today()); return s.id === x.itemId && s.name.toLowerCase().indexOf(q.trim().toLowerCase()) >= 0 && suppSlots(s).some(function (k) { return !st[s.id + '|' + k]; }); })) return '';
-    var nm = function (i) { return heardAs(i)[0]; }, once = sameTime(r.items), rest = function (i) { return [heardAs(i)[1], i.at && !once ? whenSaid(i) : ''].filter(Boolean).join(' · '); }, say = function (i) { return [nm(i), rest(i)].filter(Boolean).join(' · '); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length && !r.left.some(function (l) { return /\d/.test(l); }); // a number left over is worth a look first
-    return '<div class="kicker">Log what you typed</div><div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '"><b>' + esc(r.items.length === 1 ? nm(x) : r.items.length + ' entries') + '</b><i>' +
-      esc(r.items.length === 1 ? rest(x) : r.items.map(say).join(', ') + (once ? ' · ' + once : '')) + (x.like && r.items.length === 1 ? esc(' · like ' + x.like) : '') + '</i></button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>' + eitherRow(r);
+    var nm = function (i) { return heardAs(i)[0]; }, rest = function (i) { return [heardAs(i)[1], i.at ? whenSaid(i) : ''].filter(Boolean).join(' · '); }, all = r.items.every(function (i) { return !i.needs; }) && !r.unknown.length && !r.left.some(function (l) { return /\d/.test(l); }); // a number left over is worth a look first
+    return '<div class="kicker">Log what you typed</div><div class="line typedrow"><button class="k" data-act="xhear" data-id="' + esc(q) + '">' +
+      (r.items.length === 1 ? '<b>' + esc(nm(x)) + '</b><i>' + esc(rest(x) + (x.like ? ' · like ' + x.like : '')) + '</i>' : r.items.map(function (i) { return '<b>' + esc(nm(i)) + '</b><i>' + esc(rest(i)) + '</i>'; }).join('')) + '</button>' + (all ? '<button class="btn sm" data-act="xhearlog" data-id="' + esc(q) + '">Log</button>' : '<button class="btn sm ghost" data-act="xhear" data-id="' + esc(q) + '">Check</button>') + '</div>' + eitherRow(r);
   }
   // "Steak 1200" can be calories or noon: the other way it could be meant is one tap away.
   function eitherRow(r) {
@@ -8055,7 +8066,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, sPick = null, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
-  function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; gp = null; glpFrom = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodSlot = null; fdPlanning = false; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; sPick = null; }
+  function flowReset0() { if (ll) ll.said = ''; moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; gp = null; glpFrom = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodSlot = null; fdPlanning = false; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; sPick = null; }
   // What each symbol means, one meaning each: docs/SYMBOLS.md.
   var SVG = {
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
@@ -8503,27 +8514,31 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   function eventOptions(d, query, plain) { // plain: only what has that name, nothing guessed from the words
     const term = window.LumenVoice.spell(query.trim(), S), q = term.toLowerCase();
     if (!term) return llTaps() + '<div class="ll-tiles">' + llFront().map(k => '<button class="ll-tile" data-act="llkind" data-id="' + k[0] + '">' + ic(k[1]) + '<span>' + esc(k[2]) + '</span></button>').join('') + '</div>' + (ll.kinds ? '' : '<div class="ll-links"><button class="linkbtn" data-act="llkinds">Everything else</button></div>');
-    let rows = llKinds().filter(k => llHit(q, k[2]) || llHit(q, k[3])).slice(0, 5).map(k => llLi('llkind', k[0], k[2], '', 'chev', '<em class="ll-ki">' + ic(k[1]) + '</em>')).join('');
+    // What the top row logs isn't listed again below it.
+    const one = !plain && term.length >= 2 && window.LumenVoice ? (() => { try { const r = hear(term); return r.items.length === 1 && /^(?:dailyTag|symptom)$/.test(r.items[0].type) && !r.unknown.length ? r.items[0].fields.name.toLowerCase() : ''; } catch (e) { return ''; } })() : '';
+    let rows = llKinds().filter(k => !(one && /^(?:tag|symptom)$/.test(k[0]) && q !== k[0])).filter(k => llHit(q, k[2]) || llHit(q, k[3])).sort((a, b) => (b[2].toLowerCase() === q) - (a[2].toLowerCase() === q)).slice(0, 5).map(k => llLi('llkind', k[0], k[2], '', 'chev', '<em class="ll-ki">' + ic(k[1]) + '</em>')).join('');
     if (term.length >= 2) {
-      const match = x => x.name.toLowerCase().includes(q);
+      const begins = new RegExp('(?:^|[^a-z0-9])' + q.replace(/[^a-z0-9 ]/g, '.')); // "gum" is no "argument", "late" no "chocolate"
+      const match = x => q.length > 4 ? x.name.toLowerCase().includes(q) : begins.test(x.name.toLowerCase());
       if (llHit(q, 'recurring tags repeating tags nightly tags') || llHit(q, 'every night repeat tags')) rows += llLi('llopen', 'rtags', 'Recurring tags', 'What you do every night', 'chev', '<em class="ll-ki">' + ic('tag') + '</em>');
       rows += llNums().filter(x => llHit(q, x.name)).slice(0, 3).map(x => llLi('llnum', x.name + '|' + x.unit, llPlain(x.name), x.e ? llShown(x.e) : x.unit)).join('');
       rows += OP.measures.filter(m => m[2] === 'Fitness' && llHit(q, m[0])).slice(0, 3).map(m => llLi('llnum', m[0] + '|' + measureUnit(m), m[0], 'Fitness result')).join('');
       rows += LS.TYPES.measure.fields[0].opts.filter(o => o !== 'other' && llHit(q, o)).map(o => llLi('llopen', 'size|' + o, cap(o), 'Body size')).join('');
-      rows += CR.SYMPTOMS.filter(n => llHit(q, n)).map(n => llLi('llopen', 'symptom|' + n, n, 'Symptom')).join('');
+      rows += CR.SYMPTOMS.filter(n => llHit(q, n) && n.toLowerCase() !== one).map(n => llLi('llopen', 'symptom|' + n, n, 'Symptom')).join('');
       // Today a dose not taken yet and a saved food are one tap, as on their own sheets, with Undo. On an earlier day the time is asked first.
       const live = (d || today()) === today(), doses = live ? suppState(today()) : {};
       rows += suppActive().filter(match).slice(0, 3).map(x => { const sl = live && suppSlots(x).filter(k => !doses[x.id + '|' + k])[0]; return sl ? llLi('llsuppgo', x.id + '|' + sl, suppShort(x.name), LS.doseWords(x.dose, x.unit) || todOf(sl)[1], 'plus') : llLi('llkind', 'supp', suppShort(x.name), live ? 'Taken today' : x.med ? 'On your list of meds' : 'On your list of supplements'); }).join('');
       rows += LS.items(S, 'food').filter(match).slice(0, 5).map(f => live ? llLi('llfood', f.id, foodShort(f), foodLineOf(f), 'plus') : llLi('lpickfood', f.id, foodShort(f), foodLineOf(f))).join('');
       // A tag opens picked and writes nothing yet.
-      const begins = new RegExp('(?:^|[^a-z0-9])' + q.replace(/[^a-z0-9 ]/g, '.')); // "gum" is no "argument"
-      rows += LS.allTags(S).filter(t => q.length > 3 ? match(t) : begins.test(t.name.toLowerCase())).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
+      rows += LS.allTags(S).filter(t => t.name.toLowerCase() !== one && !CR.SYMPTOMS.includes(t.name) && match(t)).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
     }
-    if (!plain && / (?:tomorrow|next week)$/.test(q)) return rows || '<p class="muted ll-cant">Log it when it’s done.</p>';
-    if (!plain && / (?:last week|last month|the other day)$/.test(q) && !ASKS.test(q) && !/^(?:how|what|did|when)\b/.test(q)) return rows || '<p class="muted ll-cant">Say which day, like “Monday”.</p>';
+    if (!plain && / (?:tomorrow|next week|later(?: today| tonight)?|in (?:an?|\d+) (?:hours?|hrs?|minutes?|mins?))$/.test(q)) return rows || '<p class="muted ll-cant">Log it when it’s done.</p>';
+    if (!plain && / (?:last week|last month|the other day)$/.test(q) && !/^(?:my )?(?:weight|average .+) last/.test(q) && !ASKS.test(q) && !/^(?:how|what|did|when)\b/.test(q)) return rows || '<p class="muted ll-cant">Say which day, like “Monday”.</p>';
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
     const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
-    const day = d || today(), med = plain ? '' : medRows(q), gone = plain ? '' : mendRows(q, day); if (med || gone) return (/^<p/.test(gone) && med ? '' : gone) + med;
+    const day = d || today(), med = plain ? '' : medRows(q), gone = plain || /^(?:edit|change) (?:my )?(?:recurring |repeating |nightly )?tags?$/.test(q) ? '' : mendRows(q, day); if (med || gone) return (/^<p/.test(gone) && med ? '' : gone) + med;
+    const fixed = plain ? q : mending(q); if (fixed !== q) { const f = mendRows(fixed, day) || moveRows(fixed, day) || wasRow(fixed, day); if (f) return f; }
+    const cmd = plain ? '' : cmdRows(q, day); if (cmd) return cmd;
     const mend = plain ? '' : moveRows(q, day) || countRow(q, day) || askRows(q, day) || wasRow(q, day); if (mend) return mend;
     if (!plain && ASKS.test(q)) return rows || '<p class="muted ll-cant">Lumen can’t answer that here.</p>'; // a question never logs anything
     if (said || rows) return said + rows;
@@ -8531,6 +8546,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (!plain && cycleOn() && /\bperiod\b/.test(q)) return llLi('llkind', 'cycle', 'Cycle', '', 'chev', '<em class="ll-ki">' + ic('cycle') + '</em>');
     if (!plain && /^(?:i[’']?m |i am |we[’']?re )?(?:travel+ing|travel+ed|on a trip|going away|going on a trip)\b/.test(q)) return llLi('ltag', 'Travel', 'Travel', 'Tag');
     if (!plain && /^(?:i |we )?(?:had |having )?(?:sex|intimacy|masturbat(?:ed|ion)|orgasm)(?: (?:last night|today|tonight|yesterday|this morning))?$/.test(q)) return llLi('llkind', 'sex', 'Sexual health', '', 'chev', '<em class="ll-ki">' + ic('pair') + '</em>');
+    // Said as taken, and nothing matches: how much of the list is done today.
+    if (!plain && day === today() && /^(?:i )?(?:took|take|had) (?:all )?(?:of )?(?:my )?(?:morning |evening |night |daily )?(?:meds?|medicines?|medications?|pills|vitamins|supplements?)\b/.test(q) && !/\byesterday|last night\b/.test(q)) { let all = 0, got = 0; const st = suppState(day); suppActive().forEach(x => suppSlots(x).forEach(k => { all++; if (st[x.id + '|' + k]) got++; })); if (all) return llLi('llkind', 'supp', 'Supplements', got === all ? 'All taken' : got + ' of ' + all + ' taken', 'chev', '<em class="ll-ki">' + ic('pill') + '</em>'); }
     if (!plain && /\bslept\b/.test(q)) return llLi('llpage', 'night-tag', 'Tag last night', '', 'chev', '<em class="ll-ki">' + ic('moon') + '</em>');
     if (term.length >= 4 && !plain) {
       const r = hear(term);
@@ -8539,14 +8556,15 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       const lift = window.LumenSaid.lift(q) || (r.other && /\d|fail/.test(q) ? q.split(' ').map((w, i, a) => window.LumenSaid.lift(a.slice(0, a.length - i).join(' '))).filter(Boolean)[0] || '' : ''); // a lift with no sets: as last time, or the page to put them in
       if (lift) { const was = LS.ofType(S, 'strength').filter(e => window.LumenSaid.lift(e.exercise) === lift).pop(); return (was && d === today() ? llLi('llagain', was.id, was.exercise, setsText(was) + ', as last time', 'plus', '<em class="ll-ki">' + ic('repeat') + '</em>') : '') + llLi('llkind', 'lift', was ? 'Other sets' : lift, was ? '' : 'Add the sets', 'chev', '<em class="ll-ki">' + ic('lift') + '</em>'); }
       // Words Lumen doesn't know can always be a tag. What is plainly no food is not asked how big it was.
-      const tq = term.replace(/^\d+ ?-?(?:min|minutes?|hours?|hrs?) (?:of )?/i, '').replace(/ (?:for )?\d+ ?-?(?:min|minutes?|hours?|hrs?)$/i, ''), tag = d === today() && /^[a-z][a-z '’-]{2,39}$/i.test(tq) && q.split(' ').length < 6 && !A_BITE.test(q) && !/^(?:same|no|nothing|skip\w*|how|what|why|when|where|who|is|are|can|does|did)\b/.test(q) ? llLi('llastag', tq, cap(tq), 'Add as a tag', 'plus', '<em class="ll-ki">' + ic('tag') + '</em>') : '';
-      if (r.left.length && !r.unknown.length) none = r.taken ? '<p class="muted ll-cant">Nothing on your list is left to take.</p>' : r.other ? tag || '<p class="muted ll-cant">Lumen can’t log that from words. Clear the box to pick it from the list.</p>' : '<p class="muted ll-cant">Nothing to log: that reads as something you didn’t have.</p>';
+      const tq = term.replace(/^(?:add )?tag:? (?=[a-z])/i, '').replace(/^\d+ ?-?(?:min|minutes?|hours?|hrs?) (?:of )?/i, '').replace(/ (?:for )?\d+ ?-?(?:min|minutes?|hours?|hrs?)$/i, ''), tag = d === today() && /^[a-z][a-z '’-]{2,39}$/i.test(tq) && q.split(' ').length < 6 && !A_BITE.test(q) && !/^(?:same|no|nothing|skip\w*|how|what|why|when|where|who|is|are|can|does|did)\b/.test(q) ? llLi('llastag', tq, cap(tq), 'Add as a tag', 'plus', '<em class="ll-ki">' + ic('tag') + '</em>') : '';
+      if (/^(?:i )?(?:just )?(?:(?:took|had|forgot|missed) )?(?:it|them|that|those|this|(?:my |a |the )?(?:first|second|third|last|next|half|double|full|extra)(?: a)? dose)(?: (?:late|early|again|already|twice|now|at .+|this morning|tonight|last night))*$/.test(q)) none = '<p class="muted ll-cant">Say what it was, like “magnesium at 9”.</p>';
+      else if (r.left.length && !r.unknown.length) none = r.taken ? '<p class="muted ll-cant">Nothing on your list is left to take.</p>' : r.other ? tag || '<p class="muted ll-cant">Lumen can’t log that from words. Clear the box to pick it from the list.</p>' : '<p class="muted ll-cant">Nothing to log: that reads as something you didn’t have.</p>';
       else if (/[a-z]{3}/.test(q)) none = NO_FOOD.test(q) && !/\bhuel\b/.test(q) ? tag || none : (guessRow(query) || none) + tag;
     }
     return none;
   }
   const A_BITE = /^(?:i )?(?:had |ate )?(?:an? )?(?:big |small |little )?(?:snack|bite|food|meal)\b/;
-  const NO_FOOD = /\b(?:day|night|was|were|wife|husband|presentation|meeting|screens?|massage|couch|dozed|drove|flew|fasted|felt|woke|hello|hi|hey|thanks|thank you|oops|forget it|never ?mind|ok|okay|ankle|knee|toe|back|gained|lost|down|killing|drinking|twice|happy hour|panic|attack|tipsy|pray(?:ed)?|journal(?:ed)?|up late|stayed up|on call|trash|shift|pages|hot tub|shower|morning|again|another|usual|routine|workout|lifts?|exercise|burned|steps|woke|slept|snor(?:ed|ing)|nightmares?|dreams?|dreamed|shav(?:ed|ing)|retainer|contacts|glasses|humidifier|gone|hurts?|aches?|settings?|help|yesterday|tomorrow|fine|tonight|appointment|shot|vaccine|vaccinated|haircut|hot tub|bed|screen|phone|work|meetings?|class|visit|dentist|doctor|church|traffic|argument|fight|focus|cranky|irritable|moody|grumpy|foggy|brain fog|lonely|bored|worried|nervous|sad|angry|motivated|unmotivated|restless|read(?:ing)?|book|movie|tv|shower|chores|clean(?:ed|ing)|laundry|shopping|travel|drove|driving|flight|party|concert|date|game|school|homework|exam|test|weather|rain|snow|cold|hot|mask|pillow|blanket|fan|window|light|lights)\b/;
+  const NO_FOOD = /\b(?:condom|cigarettes?|cigars?|zyn|pouch|nicotine|switched|bottle|strips?|sick|games?|volunteer(?:ed|ing)?|airport|broke|deadline|all done|them all|did them|dose|inhaler|ointment|cream for|mode|snooze|pressure|weight|settings|export|start|stop|day|night|was|were|wife|husband|presentation|meeting|screens?|massage|couch|dozed|drove|flew|fasted|felt|woke|hello|hi|hey|thanks|thank you|oops|forget it|never ?mind|ok|okay|ankle|knee|toe|back|gained|lost|down|killing|drinking|twice|happy hour|panic|attack|tipsy|pray(?:ed)?|journal(?:ed)?|up late|stayed up|on call|trash|shift|pages|hot tub|shower|morning|again|another|usual|routine|workout|lifts?|exercise|burned|steps|woke|slept|snor(?:ed|ing)|nightmares?|dreams?|dreamed|shav(?:ed|ing)|retainer|contacts|glasses|humidifier|gone|hurts?|aches?|settings?|help|yesterday|tomorrow|fine|tonight|appointment|shot|vaccine|vaccinated|haircut|hot tub|bed|screen|phone|work|meetings?|class|visit|dentist|doctor|church|traffic|argument|fight|focus|cranky|irritable|moody|grumpy|foggy|brain fog|lonely|bored|worried|nervous|sad|angry|motivated|unmotivated|restless|read(?:ing)?|book|movie|tv|shower|chores|clean(?:ed|ing)|laundry|shopping|travel|drove|driving|flight|party|concert|date|game|school|homework|exam|test|weather|rain|snow|cold|hot|mask|pillow|blanket|fan|window|light|lights)\b/;
   // "Skipped magnesium": the dose is marked as skipped, so it stops waiting.
   function skipOf(q) {
     const m = /^(?:i )?(?:skip|skipped|skipping|missed|forgot|didn[’']?t take|did not take|not taking) (?:to take )?(?:my |the )?(.+?)(?: today| tonight)?$/.exec(q), x = m && VO.matchItem(suppActive(), m[1]); if (!x) return null;
@@ -8556,7 +8574,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   function saysName(e, w) { return [entryShown(e).name, e.name || '', e.type === 'caffeine' ? 'coffee caffeine' : e.type === 'food' ? 'food' : LumenBP.side(e) ? 'bp blood pressure' : ''].join(' ').toLowerCase().includes(w); }
   // "Did I take my magnesium?", "when did I last have coffee?", "how much water today?": the answer, and nothing is logged.
   function askRows(q0, d) {
-    const q = q0.replace(/[?.!]+$/, '').replace(/^(what was .+) last time$/, '$1').trim(), live = d === today();
+    const q = q0.replace(/[?.!]+$/, '').replace(/^did i weigh(?: in| myself)?(?= today| yet|$)/, 'did i log weight').replace(/\b(?:bm|poop|pooped)$/, 'bowel movement').replace(/^(what was .+) last time$/, '$1').trim(), live = d === today();
     // "What did I eat today", "what have I logged": the day's own list, never a guess at a meal.
     const what = /^what (?:all )?(?:did i|have i|i)(?: had)? ?(?:already )?(eat|eaten|ate|had|have|log|logged|take|taken|drink|drunk|drank)(?: (?:today|yesterday|so far|already))*$/.exec(q);
     if (what) {
@@ -8578,7 +8596,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (/^(?:(?:walked |did |took )?\d[\d,]*k? steps|steps \d[\d,]*)(?: today)?$/.test(q)) return '<p class="muted ll-cant">Your phone fills in the steps.</p>';
     if (/^tag last night$/.test(q)) return llLi('llpage', 'night-tag', 'Tag last night', '', 'chev', '<em class="ll-ki">' + ic('moon') + '</em>');
     // Going to bed and waking up come from the ring: the night it has is shown, and nothing is made up when it has none.
-    if (/^(?:i )?(?:went to (?:bed|sleep)|(?:got )?in bed|fell asleep|asleep|lights out|woke(?: up)?|got up|got out of bed|up)(?: (?:at|by|around|about))? \d{1,2}(?::?[0-5]\d)?(?: ?[ap]m)?(?: (?:today|last night|this morning))?$/.test(q)) {
+    if (/^(?:i )?(?:(?:went to (?:bed|sleep)|(?:got )?in bed|fell asleep|asleep|lights out|woke(?: up)?|got up|got out of bed|up|slept)(?: (?:at|by|around|about|from))? \d{1,2}(?::?[0-5]\d)?(?: ?[ap]m)?(?: (?:today|last night|this morning))?(?:,? (?:and |then )?(?:i )?(?:to |until |till )?|$)){1,3}$/.test(q) || /^(?:i )?(?:slept|sleep|asleep) (?:from )?\d{1,2}(?::?[0-5]\d)?(?: ?[ap]m)? ?(?:to|until|till|-) ?\d{1,2}(?::?[0-5]\d)?(?: ?[ap]m)?$/.test(q)) {
       const r = S.days[d] || {}, has = r.bedStart && r.bedEnd;
       return has ? llLi('llnight', d, 'Last night', clock(r.bedStart.slice(11, 16)) + ' to ' + clock(r.bedEnd.slice(11, 16)), 'chev', '<em class="ll-ki">' + ic('moon') + '</em>') : '<p class="muted ll-cant">Your ring fills in the night.</p>';
     }
@@ -8589,9 +8607,11 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       if (e) return llLi('llover', e.id, e.name + ' gone', 'Since ' + clock(e.at.slice(11)), 'check');
       const sy = window.LumenSaid.read(over[1].trim(), S, S.units === 'us'); if (sy && sy[0] && sy[0].type === 'symptom') return '<p class="muted ll-cant">No ' + esc(sy[0].fields.name.toLowerCase()) + ' logged today.</p>';
     }
-    const much = /^how (?:much|many) (water|calories|kcal|protein|caffeine|coffees?|alcohol|drinks)(?: (?:today|so far|did i|have i|i had)\b.*)?$/.exec(q);
-    if (much) {
-      const t = LS.summary(S, d), k = much[1];
+    const steps = /^(?:how many )?steps(?: (?:today|yesterday|so far|did i (?:take|walk|do|get)))*$/.exec(q), ago = /yesterday/.test(q) ? SC.addDays(d, -1) : d;
+    if (steps) { const r = S.days[ago] || {}; return r.steps != null ? '<div class="line typedrow"><span class="k"><b>Steps</b><i>' + esc(nice(ago)) + '</i></span><b>' + num(r.steps) + '</b></div>' : '<p class="muted ll-cant">No steps from your phone yet.</p>'; }
+    const much = /^(?:how (?:much|many) )?(water|calories|kcal|protein|caffeine|coffees?|alcohol|drinks)(?: (?:(?:did i|have i|i had)\b(?! log).*|so far|today|yesterday))$/.exec(q) || /^how (?:much|many) (water|calories|kcal|protein|caffeine|coffees?|alcohol|drinks)$/.exec(q) || /^(calories|kcal)$/.exec(q);
+    if (much && !(ago !== d && !live)) {
+      const t = LS.summary(S, ago), k = much[1]; if (ago !== d && !/^(?:water|caff|coff|alc|dri)/.test(k)) return llLi('llsee', ago + '|food', k === 'protein' ? 'Protein' : 'Calories', k === 'protein' ? num(t.protein || 0) + ' g' : num(t.kcal || 0) + ' kcal');
       return k === 'water' ? llLi('llkind', 'drink', 'Water', num(toShow({ unit: 'ml' }, t.waterMl || 0)) + ' ' + LS.shownUnit('ml', S.units)) : /^(?:caff|coff)/.test(k) ? llLi('llkind', 'drink', 'Caffeine', num(t.caffeineMg || 0) + ' mg')
         : /^(?:alc|dri)/.test(k) ? llLi('llkind', 'drink', 'Alcohol', (t.alcohol || 0) + (t.alcohol === 1 ? ' drink' : ' drinks')) : llLi('lpane', 'food', k === 'protein' ? 'Protein' : 'Calories', k === 'protein' ? num(t.protein || 0) + ' g' : num(t.kcal || 0) + ' kcal');
     }
@@ -8603,7 +8623,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       return all && live ? llLi('llkind', 'supp', 'Supplements', got === all ? 'All taken' : got + ' of ' + all + ' taken') : '';
     }
     const moved = /^(?:work(?:ed)?[ -]?out|exercised?|train(?:ed)?|workout|go to the gym|went to the gym|gym)$/.test(w), e = S.log.filter(x => !x.del && x.at && x.day <= d && !x.skipped && !SX.isSexual(x) && !CR.isHistory(x) && (moved ? /^(?:cardio|workout|strength)$/.test(x.type) : saysName(x, w))).sort((a, b) => a.at < b.at ? 1 : -1)[0], x = live && suppActive().find(i => i.name.toLowerCase().includes(w)), sl = x && suppSlots(x).filter(k => !st[x.id + '|' + k])[0];
-    if (!e && !sl) return /^last/.test(q) ? '' : '<p class="muted ll-cant">Nothing logged by that name.</p>';
+    if (!e && !sl) return /^last/.test(q) && !CR.SYMPTOMS.some(n => n.toLowerCase() === w) ? '' : '<p class="muted ll-cant">Nothing logged by that name.</p>';
     return (e ? llLi('llfix', e.id, lastValue(e), (did && live && e.day !== d && !/yesterday|last night/.test(did[2]) ? 'Not today. Last ' + (e.day === SC.addDays(d, -1) ? 'yesterday' : nice(e.day, true)) : nice(e.day)) + ', ' + clock(e.at.slice(11))) : '<p class="muted ll-cant">Not logged yet.</p>') +
       (sl ? llLi('llsuppgo', x.id + '|' + sl, 'Log ' + suppShort(x.name) + ' now', LS.doseWords(x.dose, x.unit), 'plus') : '');
   }
@@ -8616,6 +8636,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       const n = { half: .5, two: 2, three: 3, four: 4 }[m[1]] || +m[1], k = e && { caffeine: 'mg', water: 'ml', alcohol: 'drinks' }[e.type];
       return e && e.type === 'food' && +e.qty > 0 ? amount(e, n) : k && e[k] > 0 && n > 0 ? llLi('llqto', e.id + '|' + n + '|' + k, 'Make ' + entryShown(e).name + ' ×' + n, clock(e.at.slice(11)), 'pen') : '<p class="muted ll-cant">Nothing to change yet.</p>';
     }
+    if ((m = /^change (.+) to x([\d.]+)$/.exec(q))) { e = newest(m[1]); const k = e && { caffeine: 'mg', water: 'ml', alcohol: 'drinks' }[e.type]; return e && e.type === 'food' && +e.qty > 0 ? amount(e, +m[2]) : k && e[k] > 0 ? llLi('llqto', e.id + '|' + m[2] + '|' + k, 'Make ' + entryShown(e).name + ' ×' + m[2], clock(e.at.slice(11)), 'pen') : ''; }
     // "Change my weight to 181": today's number, or a new one when there is none yet.
     if ((m = /^(?:change|set|make|fix) (?:my )?weight to (\d{2,3}(?:\.\d+)?)$/.exec(q))) {
       e = newest('weight'); if (!e || e.type !== 'weight') return typedRow('weight ' + m[1]);
@@ -8623,10 +8644,34 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     }
     m = /^(?:(move|change|set|make) )?(?:(?:my|the|last) )*(.+?) (to|was (?:really |actually )?at|at) (\d{1,2})(?::([0-5]\d))? ?([ap]m)?(?: not .+)?$/.exec(q); if (!m || !m[1] && !/^was/.test(m[3]) || +m[4] > 23) return '';
     const w = m[2].replace(/\b(?:it|that)\b/, '').trim(); if (w && w.length < 3) return '';
-    e = newest(w); if (!e) return m[1] === 'move' ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '';
+    const old = / not (?:at )?(1[0-2]|[1-9])(?::([0-5]\d))? ?([ap]m)?$/.exec(q); e = old && llEntries(d).find(x => !SX.isSexual(x) && (!w || saysName(x, w)) && atHour(x, old)) || newest(w); if (!e) return m[1] === 'move' ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '';
+    if (/ to x[\d.]+$/.test(q)) return '';
     if (e.type === 'food' && m[3] === 'to' && !m[5] && !m[6] && +m[4] && +m[4] < 5 && m[1] !== 'move' && +e.qty > 0) return amount(e, +m[4]);
     const h = +m[4], now = LS.localStamp(new Date()), gap = a => Math.abs(new Date(a) - new Date(e.at)), at = (m[6] ? [h % 12 + (m[6] === 'pm' ? 12 : 0)] : h > 12 ? [h] : [h % 12, h % 12 + 12]).map(x => LS.stampFor(S, d, pad(x) + ':' + (m[5] || '00'))).filter(a => a <= now).sort((a, b) => gap(a) - gap(b))[0];
     return at ? llLi('llmoveto', e.id + '|' + at, 'Move ' + (LumenBP.side(e) ? 'blood pressure' : entryShown(e).name), clock(e.at.slice(11)) + ' to ' + clock(at.slice(11)), 'clock') : '';
+  }
+  // "That huel was 2", "huel should be half", "coffee at 8 not 7:30", "weight is wrong": each put as the one way a change is asked for.
+  function mending(q) {
+    const N = '(half|\\d{1,2}(?:\\.5)?|two|three|four)', r = (re, f) => { const m = new RegExp('^' + re + '$').exec(q); return m && f(m); }, num = n => ({ half: '0.5', two: 2, three: 3, four: 4 }[n] || n);
+    return r('(?:that |the |my |last )+([a-z][a-z ]{2,}?) was (?:only |just |actually |really )*' + N, m => 'change ' + m[1] + ' to x' + num(m[2])) || r('([a-z][a-z ]{2,}?) (?:should be|should have been|should say) ' + N, m => 'change ' + m[1] + ' to x' + num(m[2])) ||
+      r('(?:make|change) (?:that |the |my |last )*([a-z][a-z ]{2,}?) (?:to )?(half)', m => 'change ' + m[1] + ' to x0.5') || r('(?:my )?([a-z][a-z ]{2,}?) (?:was )?at (\\d{1,2}(?::?\\d\\d)?(?: ?[ap]m)?),? not (?:at )?(\\d{1,2}(?::?\\d\\d)?(?: ?[ap]m)?)', m => 'move ' + m[1] + ' to ' + m[2].replace(/^(\d{1,2})(\d\d)/, '$1:$2') + ' not ' + m[3].replace(/^(\d{1,2})(\d\d)/, '$1:$2')) ||
+      r('(?:my )?weight was (\\d{2,3}(?:\\.\\d+)?),? not \\d{2,3}(?:\\.\\d+)?', m => 'change weight to ' + m[1]) || r('(?:the |my )?([a-z][a-z ]{2,}?)(?: time)? (?:is|was|looks) (?:wrong|off|not right|incorrect)', m => 'edit ' + m[1]) || r('wrong (?:time|amount|number|one)', () => 'edit last') || q;
+  }
+  // Words for the app itself: its settings, a page to write on, what is still open, and what to leave out today.
+  function cmdRows(q, d) {
+    if (/^(?:(?:open |show |go to )?(?:the )?settings?|dark mode|light mode|theme|export(?: (?:my )?data)?|back ?up|restore|import|notifications?|units|log ?out|delete (?:all )?my data)$/.test(q)) return llLi('llset', '', 'Settings', '');
+    if (/^(?:(?:add|write|new|make|log) (?:an? |my )?(?:note|journal(?: entry)?|diary)|note to self)$/.test(q)) return llLi('llkind', 'note', 'Journal', '', 'chev', '<em class="ll-ki">' + ic('pen') + '</em>');
+    if (/^(?:add|new|make|log|create) (?:an? |my )?tags?$/.test(q)) return llLi('llkind', 'tag', 'Tag', '', 'chev', '<em class="ll-ki">' + ic('tag') + '</em>');
+    if (/^(?:i )?(?:did |do )?(?:my |some )?(?:breathing|breathwork|breathing exercises?|deep breaths?)$/.test(q)) return llLi('llkind', 'breathe', 'Breathe', '', 'chev', '<em class="ll-ki">' + ic('wind') + '</em>');
+    if (/^(?:copy|repeat|redo|(?:everything |all )?(?:the )?same as) yesterday$/.test(q)) return llLi('llpage', 'lbun', 'Copy from another day', '', 'repeat');
+    if (/^(?:add |new |edit |change |manage |set up |show )(?:my |an? )?(?:(?:recurring|repeating|nightly) tags?|(?<=(?:edit|change|manage) (?:my )?)tags)$/.test(q)) return llLi('llopen', 'rtags', 'Recurring tags', '', 'chev', '<em class="ll-ki">' + ic('tag') + '</em>');
+    if (/^remind me\b/.test(q)) return '<p class="muted ll-cant">Lumen can’t set that reminder. Nothing is logged.</p>';
+    if (d !== today()) return '';
+    const open = () => llPlan(d).filter(o => !o.done);
+    if (/^what(?:[’']?s| is| do i have)? (?:still )?(?:left|missing|due|next|open)(?: (?:today|to (?:do|log|take)))*\??$/.test(q)) { const l = open(); return '<p class="muted ll-cant">' + (l.length ? esc(l.map(o => o.name).join(', ')) : 'Nothing left today.') + '</p>'; }
+    if (/^(?:(?:whats|what[’']?s|what is|when is|when[’']?s) )?(?:my |the )?next (?:dose|med|meds|pill|medicine|supplements?)(?: due)?\??$/.test(q)) { const o = open().find(o => /^supp:/.test(o.key)); return o ? llLi('llkind', 'supp', o.n ? o.sub : o.name, todOf(o.key.slice(5))[1], 'chev', '<em class="ll-ki">' + ic('pill') + '</em>') : '<p class="muted ll-cant">Nothing left today.</p>'; }
+    const m = /^(?:skip(?:ping)?|snooze|no|not doing|hide) (?:my |the )?(.{2,30}?)(?: (?:for )?(?:today|tonight))?$/.exec(q), w = m && ({ gym: 'lifting', workout: 'lifting', lift: 'lifting', weights: 'lifting', bp: 'blood pressure', 'check in': 'check-in', 'weigh in': 'weight' }[m[1]] || m[1]), o = w && open().find(o => !/^(?:food|supp|missed):/.test(o.key) && o.name.toLowerCase() === w);
+    return o ? llLi('llnot', o.key, o.name, 'Not today', 'ban') : '';
   }
   const ASKS = /^(?:how (?:many|much|long|often|am|is|are|was|did|do|come)|what(?:[’']?s| is| are| was| did| do| should| can)|when (?:do|did|is|was|should|can)|did i|have i|am i|do i|should i|can i|is (?:my|it|the|there)|are (?:my|you|there)|will|why|which|where|who|average)\b/;
   /* More questions, each answered by what is logged: "how many coffees this week", "did I log lunch", "what did I weigh last week", "how long
@@ -8635,8 +8680,14 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     const q = q0.replace(/[?.!]+$/, '').replace(/[’']/g, '').trim(), mine = e => !e.del && !e.skipped && e.at && !SX.isSexual(e) && !CR.isHistory(e), moon = '<em class="ll-ki">' + ic('moon') + '</em>';
     let m = /^(?:did|have) i (?:already )?(?:log|logged|eat|eaten|have|had) (?:my |any )?(breakfast|lunch|dinner|a snack|snacks?)(?: (?:today|yet|already))*$/.exec(q);
     if (m) { const k = /snack/.test(m[1]) ? 'snack' : m[1], l = llEntries(d).filter(e => e.type === 'food' && e.meal === k); return l.length ? llLi('llsee', d + '|food', cap(k), l.map(e => entryShown(e).name).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3).join(', ')) : '<p class="muted ll-cant">No ' + k + ' logged ' + (d === today() ? 'today.' : 'that day.') + '</p>'; }
-    m = /^(?:what|how much) (?:did i weigh|was my weight)(?: (yesterday|last week|last month))?$/.exec(q) || /^what(?:s| is) my weight$/.exec(q);
-    if (m) { const to = SC.addDays(d, { yesterday: -1, 'last week': -7, 'last month': -30 }[m[1]] || 0), e = S.log.filter(x => mine(x) && x.type === 'weight' && x.day <= to).sort((a, b) => a.at < b.at ? 1 : -1)[0]; return e ? llLi('llfix', e.id, lastValue(e), nice(e.day)) : '<p class="muted ll-cant">No weight logged by then.</p>'; }
+    m = /^(?:what|how much) (?:did i weigh|was my weight)(?: (yesterday|last week|last month))?$/.exec(q) || /^what(?:s| is) my weight$/.exec(q) || /^(?:my )?weight (?:a|one) ((?:week|month) ago)$/.exec(q) || /^(?:my )?weight (yesterday|last week|last month)$/.exec(q);
+    if (m) { const to = SC.addDays(d, { yesterday: -1, 'last week': -7, 'last month': -30, 'week ago': -7, 'month ago': -30 }[m[1]] || 0), e = S.log.filter(x => mine(x) && x.type === 'weight' && x.day <= to).sort((a, b) => a.at < b.at ? 1 : -1)[0]; return e ? llLi('llfix', e.id, lastValue(e), nice(e.day)) : '<p class="muted ll-cant">No weight logged by then.</p>'; }
+    m = /^(?:whats (?:my )?|what is (?:my )?|my )?(?:average|avg|mean) (?:weight|blood pressure|bp)(?: (this week|last week|this month|last month))?$/.exec(q);
+    if (m) {
+      const days = /month/.test(m[1]) ? 30 : 7, end = /^last/.test(m[1]) ? SC.addDays(d, -days) : d, from = SC.addDays(end, 1 - days), l = S.log.filter(x => mine(x) && x.day >= from && x.day <= end), mid = a => a.reduce((s, v) => s + v, 0) / a.length, say = nice(from) + ' to ' + nice(end), row = (n, v) => '<div class="line typedrow"><span class="k"><b>' + n + '</b><i>' + esc(say) + '</i></span><b>' + esc(v) + '</b></div>';
+      if (/weight/.test(q)) { const w = l.filter(x => x.type === 'weight'); return w.length ? row('Average weight', toShow({ unit: 'kg' }, Math.round(mid(w.map(x => x.kg)) * 10) / 10) + ' ' + LS.shownUnit('kg', S.units)) : '<p class="muted ll-cant">No weight logged then.</p>'; }
+      const s = l.filter(x => LumenBP.side(x) === 's').map(x => x.value), b = l.filter(x => LumenBP.side(x) === 'd').map(x => x.value); return s.length && b.length ? row('Average blood pressure', Math.round(mid(s)) + ' over ' + Math.round(mid(b))) : '<p class="muted ll-cant">No blood pressure logged then.</p>';
+    }
     if (/^(?:how (?:long|much|well) did i sleep|how did i sleep|sleep last night|how was my (?:sleep|night)|how many hours did i sleep)(?: last night)?$/.test(q)) { const r = S.days[d] || {}; return r.total > 0 ? llLi('llnight', d, 'Last night', SC.hm(r.total), 'chev', moon) : '<p class="muted ll-cant">No night from your ring yet.</p>'; }
     m = /^when (?:do|should) i take (?:my |the )?(.+)$/.exec(q);
     if (m) { const x = VO.matchItem(suppActive(), m[1]); return x ? llLi('llmed', x.id, suppShort(x.name), suppSlots(x).map(k => todOf(k)[1]).join(', '), 'chev', '<em class="ll-ki">' + ic('pill') + '</em>') : ''; }
@@ -8654,32 +8705,46 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   // "Run was 4 miles", "coffee was decaf", "change huel calories to 500": the entry itself, open to put right.
   function wasRow(q, d) {
     const m = /^(?:(?:my|the|that|last) )*([a-z][a-z ]{2,}?) was (?!good|great|nice|bad|fine|ok)(.+)$/.exec(q) || /^(?:change|set|make|fix) (?:(?:my|the|last) )*([a-z][a-z ]{2,}?)(?: (?:calories|protein|name|time|dose|amount|minutes|distance))? to (.+)$/.exec(q); if (!m) return '';
-    const w = m[1].trim(), meal = /^(?:breakfast|brunch|lunch|dinner|supper|snack)$/.test(w); if (meal && !/^(?:at|around|about|\d)/.test(m[2])) return '';
+    const w = m[1].trim(), meal = /^(?:breakfast|brunch|lunch|dinner|supper|snack)$/.test(w); if (meal && (!/^(?:at|around|about|\d)/.test(m[2]) || /^(?:about |around )?\d{3,4}(?: ?k?cal(?:ories)?)?$/.test(m[2]))) return '';
     const e = llEntries(d).filter(e => !SX.isSexual(e) && (meal ? e.type === 'food' && e.meal === w : saysName(e, w))).sort((a, b) => (b.mod || 0) - (a.mod || 0) || (a.at < b.at ? 1 : -1))[0];
     return e ? llLi('llfix', e.id, 'Change ' + (LumenBP.side(e) ? 'blood pressure' : entryShown(e).name), clock(e.at.slice(11)), 'pen') : meal && /^(?:at|around|about) /.test(m[2]) ? '<p class="muted ll-cant">No ' + w + ' logged ' + (d === today() ? 'today.' : 'that day.') + '</p>' : '';
   }
   // "Stop taking magnesium", "refill zinc", "remind me to take it at 9": that medicine's own page. "Add vitamin C to my list": a new one, its name filled in.
   function medRows(q) {
     const all = LS.items(S, 'supplement'), pic = '<em class="ll-ki">' + ic('pill') + '</em>', tod = { morning: 'morning', day: 'morning', daily: 'morning', noon: 'afternoon', lunch: 'afternoon', afternoon: 'afternoon', evening: 'evening', dinner: 'evening', night: 'bedtime', bedtime: 'bedtime' };
-    let m = /^(?:i |im |i[’']m |i am )?(stop(?:ped)?|quit|pause|resume|restart|remove|delete|drop|change|edit|refill(?:ed)?|ran out of|running (?:low on|out of)|low on|out of|remind me (?:to take|about)|reminder for) (?:taking )?(?:my |the )?(.+?)(?: (?:from my (?:list|meds|medicines|supplements)|dose|reminder|(?:at|to|every|in|before) .+|(?:with |x ?)?\d{1,3}(?: [a-z]+)?))?$/.exec(q) || /^()(.+?) (?:refill|reminder)$/.exec(q), x = m && VO.matchItem(all, m[2]);
+    let m = /^(?:i |im |i[’']m |i am )?(stop(?:ped)?|quit|pause|resume|restart|remove|delete|drop|(?:order|need|buy|get) more|reorder|(?:change|set|raise|lower|increase|decrease) (?:my |the )?dose of|change|edit|refill(?:ed)?|ran out of|running (?:low on|out of)|low on|out of|remind me (?:to take|about)|reminder for) (?:taking )?(?:my |the )?(.+?)(?: (?:from my (?:list|meds|medicines|supplements)|dose|reminder|(?:at|to|every|in|before) .+|(?:with |x ?)?\d{1,3}(?: [a-z]+)?))?$/.exec(q) || /^()(.+?) (?:refill|reminder)$/.exec(q), x = m && VO.matchItem(all, m[2]);
     if (x) return llLi('llmed', x.id, suppShort(x.name), x.paused ? 'Paused' : LS.doseWords(x.dose, x.unit), 'chev', pic);
+    if (m && /^remind/.test(m[1] || '')) q = 'add ' + m[2]; // one that isn't on the list yet is added first
+    // "Lexapro 10 mg every night", "magnesium twice a day": when a medicine is taken belongs on its page.
+    const often = /^(?:i )?(?:add |new |start(?:ed|ing)? |take |taking |took )?(?:my |an? |the )?(.+?)(?: |, )(?:(?:\d |one |two )?(?:every|each) (?:single |other )?(morning|day|noon|afternoon|evening|night|week|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d+ hours)|(daily|nightly|weekly)|(?:once|twice|three times|\dx?)(?: times)? (?:a |per )(?:day|week)|(?:as needed|when needed|prn))(?: .*)?$/.exec(q);
+    if (often) {
+      const o = /^(.*?) ?(\d+(?:\.\d+)?) ?(mg|mcg|iu|g|ml|capsules?|tablets?|pills?)?\b ?(.*)$/.exec(often[1]), who = (o ? o[1] + ' ' + o[4] : often[1]).trim() || often[1], own = VO.matchItem(all, who), pill = !own && who.length > 2 && hear('took ' + often[1]).items[0];
+      if (own) return llLi('llmed', own.id, suppShort(own.name), own.paused ? 'Paused' : 'On your list', 'chev', pic);
+      if (pill && pill.type === 'supplement') return llLi('llmednew', [who, o && /^(?:mc?g|iu|g|ml)$/.test(o[3]) ? o[2] : '', o && /^(?:mc?g|iu|g|ml)$/.test(o[3]) ? o[3] : '', tod[often[2] || often[3]] || (often[3] === 'nightly' ? 'bedtime' : '')].join('|'), cap(who), 'Add to my list', 'plus', pic);
+    }
+    m = /^(?:add|start(?:ed)?|new) (?:my |an? )?([a-z][a-z ]{3,30})$/.exec(q); if (m && !VO.matchItem(all, m[1]) && (hear('took ' + m[1]).items[0] || {}).type === 'supplement') return llLi('llmednew', m[1] + '|||', cap(m[1]), 'Add to my list', 'plus', pic);
     m = /^(?:i )?(?:add (.+?) to my (?:list|meds|medicines|medications|supplements|vitamins)|(?:start(?:ed|ing)?) taking (.+?)|(?:start(?:ed|ing)? )?(?:take|taking) (.+?)(?= every| each| daily)|new (?:supplement|medicine|medication|vitamin) (.+?))(?: (?:every|each) (?:single )?(morning|day|noon|afternoon|evening|night)| (daily)| (?:at|before|with) (noon|lunch|dinner|bedtime|night))?$/.exec(q); if (!m) return '';
     const said = (m[1] || m[2] || m[3] || m[4]).replace(/^(?:my|a|an|some) /, ''), n = /^(.*?) ?(\d+(?:\.\d+)?) ?(mg|mcg|iu|g|ml)\b ?(.*)$/.exec(said), name = (n ? n[1] + ' ' + n[4] : said).trim(), y = VO.matchItem(all, name); if (name.length < 3) return '';
     return y ? llLi('llmed', y.id, suppShort(y.name), y.paused ? 'Paused' : 'On your list', 'chev', pic) : llLi('llmednew', [name, n ? n[2] : '', n ? n[3] : '', tod[m[5] || m[6] || m[7]] || ''].join('|'), cap(name).replace(/\b([a-z]) ?(\d*)$/, (a, l, k) => l.toUpperCase() + k), 'Add to my list', 'plus', pic);
   }
   // "Undo", "delete last huel", "change my coffee": what was logged that day by that name, newest first. Delete has Undo, as everywhere.
-  function mendRows(q, d) {
-    const m = /^(undo|delete|remove|erase|take back|cancel|change|edit|fix|correct)\b ?(.*)$/.exec(q.replace(/[.!]+$/, '')); if (!m) return '';
-    const fix = /^(?:change|edit|fix|correct)$/.test(m[1]), w = m[2].replace(/\b(?:that|it|this|the|my|last|latest|one|ones|entry|entries|thing|what|i|just|logged|time|of|for|todays|from|today)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  // "The 9am huel", "not 7": the hour said picks which of them is meant.
+  const atHour = (e, h) => { if (!h) return true; const t = e.at.slice(11, 16).split(':'), c = +t[0] % 12 === +h[1] % 12 && (!h[3] || (+t[0] > 11) === (h[3] === 'pm')); return c && (!h[2] || Math.abs(+t[1] - +h[2]) < 6); };
+  const HOUR = /\b(?:at |from )?(1[0-2]|[1-9])(?::([0-5]\d))? ?([ap]m)?\b(?! ?(?:x|mg|oz|g|ml|lb|kcal|cal))/;
+  function mendRows(q0, d) {
+    const fixing = /^(?:undo|delete|remove|erase|take back|cancel|edit)\b/.test(q0), hr = fixing && HOUR.exec(q0), q = hr ? (q0.slice(0, hr.index) + q0.slice(hr.index + hr[0].length)).replace(/\s+/g, ' ').trim() : q0;
+    const m = /^(undo|delete|remove|erase|take back|cancel|change|edit|fix|correct)\b ?(.*)$/.exec(q.replace(/[.!]+$/, '').replace(/^(?:scratch|never ?mind|forget) (?:that|it)$/, 'undo')); if (!m) return '';
+    const fix = /^(?:change|edit|fix|correct)$/.test(m[1]), w = m[2].replace(/\b(?:that|it|this|all|both|every|of|the|my|last|latest|one|ones|entry|entries|thing|what|i|just|logged|time|of|for|todays|from|today)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (!m[2] && (fix || m[1] === 'cancel')) return '';
-    const l = llEntries(d).filter(e => !SX.isSexual(e) && (!w || saysName(e, w)))
+    const l = llEntries(d).filter(e => !SX.isSexual(e) && (!w || saysName(e, w)) && atHour(e, hr))
       .filter((e, i, a) => !LumenBP.side(e) || !a.slice(0, i).some(o => LumenBP.side(o) && o.at === e.at)).sort((a, b) => (b.mod || 0) - (a.mod || 0) || (a.at < b.at ? 1 : -1)).slice(0, w ? 3 : 1);
-    return l.map(e => { const n = LumenBP.side(e) ? 'Blood pressure' : entryShown(e).name; return llLi(fix ? 'llfix' : 'llgone', e.id, (fix ? 'Change ' : 'Delete ') + n, clock(e.at.slice(11)), fix ? 'pen' : 'trash'); }).join('') || (/^(?:undo|delete|remove|erase|take back|edit)$/.test(m[1]) ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '');
+    return l.map(e => { const n = LumenBP.side(e) ? 'Blood pressure' : entryShown(e).name; return llLi(fix ? 'llfix' : 'llgone', e.id, (fix ? 'Change ' : 'Delete ') + n, clock(e.at.slice(11)), fix ? 'pen' : 'trash'); }).join('') || (/^(?:undo|delete|remove|erase|take back|edit)$/.test(m[1]) || fix && /^(?:blood pressure|bp|weight|water|coffee|check-?in|huel)$/.test(w) ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '');
   }
   // "Earplugs every night" sets it to repeat. "No earplugs tonight" skips a tag that does.
   function repeatRow(q) {
+    const one = /^(.{2,40}?) (?:every|each) (?:other (?:night|day)|weekend|weekday|week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)s?\b/.exec(q); if (one && (one[1].split(' ').length < 4)) return '<p class="muted ll-cant">Tags repeat every night, not on single days.</p>';
     const row = (act, n, sub, say) => '<div class="kicker">Recurring tag</div><div class="line typedrow"><span class="k"><b>' + esc(n) + '</b><i>' + sub + '</i></span><button class="btn sm" data-act="' + act + '" data-id="' + esc(n) + '">' + say + '</button></div>';
-    q = q.replace(/^every (night|day) (?:i )?(.+)$/, '$2 every $1');
+    q = q.replace(/^every (night|day) (?:i )?(.+)$/, '$2 every $1').replace(/^(?:add )?(?:an? )?(?:(?:recurring |repeating |nightly |new )?tag:?|repeat) (?=[a-z])/, (x, i, all) => /^(?:add )?tag/.test(x) || /every night|every day|nightly$|daily$/.test(all) ? '' : /yesterday|last|that|same/.test(all) ? x : '\u0001').replace(/^\u0001(.+)$/, '$1 every night');
     let m = /^(?:i )?(?:use |wear |do |take |have )?(?:an? |my |the )?(.{2,40}?) (?:every (?:single )?night|each night|nightly|every day|daily)$/.exec(q), t;
     if (m) { const n = LS.allTags(S).map(x => x.name).find(x => x.toLowerCase() === m[1].trim()); return n ? rtOf(n) ? llLi('llopen', 'rtag|' + n, n, 'Already repeats') : row('llrtadd', n, 'Counts as yes every night', 'Repeat') : repeatNew(m[1].trim(), row); }
     m = /^(?:stop|end|quit|remove|delete|change|edit) (?:repeating |using |wearing |the |my )*(.{2,40}?)(?: (?:every night|each night|nightly|from (?:my )?(?:repeating|recurring)(?: tags)?|repeating))?$/.exec(q); t = m && rtOf(m[1]); if (t) return llLi('llopen', 'rtag|' + t.name, t.name, 'Recurring tag');
@@ -8866,7 +8931,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   // Closed for good: the plus sheet under it goes too.
   // Logged from the search on Today: it closes, and the entry belongs to today whatever day Log was on.
   function llFromSearch() { if (!panel) return; panel = ''; jumpQ = ''; logDay = today(); }
-  function llShut() { ll.kinds = false; if (ll.sheet && ll.sheet.k === 'checkin') ci = null; ll.sheet = null; if (flow === 'events') flowReset(); }
+  function llShut() { ll.kinds = false; ll.said = ''; if (ll.sheet && ll.sheet.k === 'checkin') ci = null; ll.sheet = null; if (flow === 'events') flowReset(); }
   function llBack() { llLeave(); if (ll.sheet.k === 'checkin') ci = null; ll.sheet = ll.sheet.prev; render(); }
   // A short sheet opened from a page of Health: closed with nothing saved, that page is back.
   function sheetFrom() { if (tab === 'log' && !ll.sheet && !flow && !rcp && !(S.workout && !wHide) && dayFrom && dayFrom.sheet && dayFrom.at === 'log') dayBack(); }
@@ -9129,13 +9194,14 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     },
     fix: function (s) {
       var es = llFixed(s), e = es[0], h = ''; if (!e) return null;
-      var p = llPair(e), f = entryShown(e, true), q = LLQ[e.type];
+      var p = llPair(e), f = entryShown(e, true), q = llQOf(e);
       if (e.type === 'food' && es.length === 1 && e.name !== f.name) h = '<p class="small muted ll-full">' + esc(e.name) + '</p>';
       if (es.length > 1) h = es.map(function (x) { return '<div class="ll-pair"><button class="ll-li" data-act="llfix" data-id="' + esc(x.id) + '"><span><b>' + esc(x.type === 'supplement' ? suppShort(x.name) : x.name) + '</b></span><i>' + esc(x.skipped ? 'Skipped' : LS.doseWords(x.dose, x.unit)) + '</i>' + ic('chev') + '</button><button class="iconbtn sm" data-act="lldel" data-id="' + esc(x.id) + '" aria-label="Delete ' + esc(x.name) + '">' + ic('trash') + '</button></div>'; }).join('');
       else if (p) h = llBpBoxes(p.s.value, p.d.value);
       else if (e.type === 'food') h += '<div class="chips ll-three" role="group" aria-label="How much">' + [[.5, '½', 'Half'], [1, '1×', 'As logged'], [1.5, '1½', 'One and a half'], [2, '2×', 'Double']].map(function (x) { return '<button class="chip' + ((s.x || 1) === x[0] ? ' on' : '') + '" data-act="llx" data-id="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + ((s.x || 1) === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="ll-mid ll-kcal">' + esc(f.detail) + '</p>';
       else if (q) h = llBig('ll-q', q[1] ? toShow({ unit: q[1] }, e[q[0]]) : e[q[0]], q[2] || (S.units === 'us' ? q[4] : q[3]), q[1] ? LS.shownUnit(q[1], S.units) : e.type === 'metric' ? e.unit || '' : q[5], f.name);
       else if (e.type === 'stool') h = '<div class="chips ll-seven" role="group" aria-label="Type">' + BR.BRISTOL.map(function (x) { return '<button class="chip' + (e.bristol === x.n ? ' on' : '') + '" data-act="llbris" data-id="' + x.n + '" aria-label="Type ' + x.n + ', ' + esc(x.word) + '" aria-pressed="' + (e.bristol === x.n) + '">' + x.n + '</button>'; }).join('') + '</div><p class="ll-mid">' + esc(f.detail) + '</p>';
+      else if (e.type === 'symptom') h = '<div class="chips ll-three" role="group" aria-label="How strong">' + ['Mild', 'Moderate', 'Strong'].map(function (w, i) { return '<button class="chip' + (e.severity === i + 1 ? ' on' : '') + '" data-act="llsev" data-id="' + (i + 1) + '" aria-pressed="' + (e.severity === i + 1) + '">' + w + '</button>'; }).join('') + '</div>' + (e.note ? '<p class="small muted ll-mid">' + esc(e.note) + '</p>' : '');
       else if (f.detail) h = '<p class="muted">' + esc(f.detail) + '</p>';
       // back: counts the Undos, so the boxes are drawn again and lose what was typed.
       h += '<div class="grid2 ll-at" data-back="' + (s.back || 0) + '"><label class="field"><span>Day</span><input id="ll-day" type="date" max="' + today() + '" value="' + e.at.slice(0, 10) + '"></label><label class="field"><span>Time</span><input id="ll-at" type="time" value="' + e.at.slice(11, 16) + '"></label></div>';
@@ -9150,6 +9216,10 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   }
   // The one number a quick fix changes: field, stored unit, step (metric, US) and the word beside it.
   var LLQ = { cardio: ['min', '', 5, 0, 0, 'min'], workout: ['min', '', 5, 0, 0, 'min'], weight: ['kg', 'kg', 0, .1, .2], measure: ['cm', 'cm', 0, .5, .25], water: ['ml', 'ml', 0, 50, 1], caffeine: ['mg', '', 5, 0, 0, 'mg'], alcohol: ['drinks', '', .5, 0, 0, 'drinks'], metric: ['value', '', 1] };
+  // A dose counts by ones, a strength in steps that fit it.
+  function llQOf(e) { return e.type === 'supplement' ? !e.skipped && +e.dose > 0 ? ['dose', '', /^(?:mg|mcg|g|iu|ml)$/i.test(e.unit || '') ? +e.dose >= 1000 ? 500 : +e.dose >= 100 ? 50 : +e.dose >= 10 ? 5 : 1 : +e.dose % 1 ? .5 : 1, 0, 0, LS.doseUnit(e.dose, e.unit)] : e.skipped ? null : ['dose', '', 1, 0, 0, LS.doseUnit(2, llUnitOf(e))] : LLQ[e.type]; }
+  // One said without an amount still takes one: tablets, or what such a thing is counted in.
+  function llUnitOf(e) { return e.unit || (/inhaler|albuterol|ventolin|symbicort|advair|breo/i.test(e.name) ? 'puff' : /spray|flonase|nasacort|afrin/i.test(e.name) ? 'spray' : /drops\b/i.test(e.name) ? 'drop' : /^vitamin|^magnesium|^zinc|fish oil|omega|probiotic|multivitamin/i.test(e.name) ? 'capsule' : /shot$/i.test(e.name) ? 'shot' : 'tablet'); }
   // Entries that change here. The rest open their own page, which holds more than a number and a time.
   function llQuick(e) { return !e.backfilled && !e.food && !/^(hc|review)$/.test(e.src || '') && (/^(food|supplement|stool|urine|symptom)$/.test(e.type) || LLQ[e.type] && Number.isFinite(+e[LLQ[e.type][0]]) && e[LLQ[e.type][0]] !== '' && e[LLQ[e.type][0]] !== undefined && !(e.type === 'metric' && (CR.isResult(e) || !!BP.side(e) && !llPair(e)))); }
   function llPair(e) { var p = e.type === 'metric' && BP.side(e) ? BP.of(S, e) : null; return p && p.s && p.d ? p : null; }
@@ -9200,7 +9270,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     var s = ll.sheet, r = s ? LLS[s.k](s) : null;
     while (s && !r) { s = ll.sheet = s.prev; r = s ? LLS[s.k](s) : null; }
     if (!s && flow !== 'events') return '';
-    if (!s) r = ['Log', llFind('event-search', 'Type or say anything', '', llMic('xvoice')) + '<div id="event-options">' + eventOptions(llDay(), '') + '</div>'];
+    if (!s) { var sd = ll.said || ''; r = ['Log', llFind('event-search', 'Type or say anything', sd, llMic('xvoice')) + '<div id="event-options">' + eventOptions(llDay(), sd) + '</div>']; }
     return sheetBox({ act: 'llshut', cls: 'll-sheet', label: r[0], head: (s && (s.prev || flow === 'events') ? '<button class="iconbtn sm" data-act="llback" aria-label="Back">' + ic('back') + '</button>' : '') + '<b>' + esc(r[0]) + '</b>', body: r[1] });
   }
 
@@ -9328,7 +9398,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       o.go ? llGo(o.go) : llOpen(o.sheet, o.arg);
     },
     llmore: function (id) { /^food:/.test(id) ? llOpen('slot', id) : /^supp:/.test(id) ? llSuppMore(id.slice(5)) : /^missed:/.test(id) ? llOpen('missed', id.slice(7)) : llOpen('due', id); },
-    llnot: function (id) { var d = ll.sheet.day, k = 'due@' + id; FY.setSkip(S, d, k, true); llShut(); save(); haptic(); render(); toastUndo('Off today’s list', function () { FY.setSkip(S, d, k, false); save(); render(); toast('Back on the list'); }); },
+    llset: function () { llLeave(); llShut(); toSettings(); },
+    llnot: function (id) { var d = ll.sheet && ll.sheet.day || llDay(), k = 'due@' + id; FY.setSkip(S, d, k, true); llShut(); save(); haptic(); render(); toastUndo('Off today’s list', function () { FY.setSkip(S, d, k, false); save(); render(); toast('Back on the list'); }); },
     llslot: function (id) { var i = id.indexOf('|'); llShut(); fdAct(id.slice(0, i), id.slice(i + 1)); },
     llslotat: function (id) { fdAct('lzat', id); },
     llslotall: function (id) {
@@ -9341,11 +9412,12 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       // A check-in opens as it was filled in, sliders and all.
       if (e.type === 'mood' && !e.backfilled && !/^(hc|review)$/.test(e.src || '') && !(e.src === 'morning' && e.day === today()) && (e.energy || e.stress || e.score)) { llOpen('checkin'); var k = { energy: e.energy, stress: e.stress, mood: e.score, tags: (e.tags || []).slice() }; Object.assign(ll.sheet, { fix: true, last: JSON.stringify(k), ci: Object.assign(k, { id: e.id }), pick: true, day: e.at.slice(0, 10), t0: e.at.slice(11, 16) }); return render(); } if (l.length < 2 && !llQuick(e) && !llPair(e)) return llGo(['ledit', id]); llOpen('fix', id); ll.sheet.was = JSON.parse(JSON.stringify(BP.whole(S, l).map(function (i) { return LS.find(S, i); }))); },
     llx: function (id) { var x0 = ll.sheet.x; ll.sheet.x = +id; llFixSave(null, 'x', x0); },
+    llsev: function (id) { ll.sheet.sev = +id; haptic(); llFixSave(null, 'sev'); },
     llbris: function (id) { ll.sheet.bris = +id; llFixSave(null, 'bris'); },
     lldel: function (id) { deleteWithUndo(id); var s = ll.sheet; if (s && s.k === 'fix') { s.arg = s.arg.split(' ').filter(function (x) { return x !== id; }).join(' '); if (!s.arg) ll.sheet = s.prev; render(); } },
     llskin: function () { llGo(['fopen', 'care']); careAct('fkgo', 'skin'); },
     llmed: function (id) { llGo(['fopen', 'supp']); flowAct('fpedit', id); },
-    llmednew: function (id) { var p = id.split('|'); llGo(['fopen', 'supp']); flowAct('fpnew'); sForm.name = cap(p[0]).replace(/\b([a-z]) ?(\d*)$/, function (a, l, k) { return l.toUpperCase() + k; }); if (p[1]) { sForm.dose = p[1]; sForm.unit = p[2]; } if (p[3]) { sForm.tod = p[3]; sForm.doses = [p[3]]; } render(true); },
+    llmednew: function (id) { var p = id.split('|'); llGo(['fopen', 'supp']); flowAct('fpnew'); sForm.name = cap(p[0]).replace(/\b([a-z]) ?(\d*)$/, function (a, l, k) { return l.toUpperCase() + k; }); if (window.LumenSaid.isMed(p[0])) sForm.med = true; if (p[1]) { sForm.dose = p[1]; sForm.unit = p[2]; } if (p[3]) { sForm.tod = p[3]; sForm.doses = [p[3]]; } render(true); },
     llsee: function (id) { var p = id.split('|'); llLeave(); llShut(); openLogDay(p[0]); if (p[1]) logPane = 'food'; else ll.done = true; render(true); },
     llnight: function () { llLeave(); llShut(); go('today'); ringSel = 'sleep'; sheet = 'score'; sheetIn = true; render(); },
     llover: function (id) { var t = 'Gone by ' + clock(LS.localStamp(new Date()).slice(11)); llMend([id], function (e) { return { note: e.note ? e.note + '. ' + t : t }; }, 'gone'); },
@@ -9389,7 +9461,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
      row are one change. */
   function llFixSave(typed, key, x0) {
     var s = ll.sheet, es = llFixed(s), e = es[0]; if (!e || !s.was) return;
-    var at = keepEvening(e.at, llVal('ll-day'), llVal('ll-at')), p = llPair(e), q = LLQ[e.type], put = function (x, f) { LS.update(S, x.id, f); }, was = s.was, mine = s.arg,
+    var at = keepEvening(e.at, llVal('ll-day'), llVal('ll-at')), p = llPair(e), q = llQOf(e), put = function (x, f) { LS.update(S, x.id, f); }, was = s.was, mine = s.arg,
         snap = JSON.parse(JSON.stringify(BP.whole(S, s.arg.split(' ')).map(function (i) { return LS.find(S, i); }).filter(Boolean))), past = s.past = s.past || [];
     key = typed ? typed.id : key;
     if (at.length < 16) return; if (at === e.at.slice(0, 16)) at = e.at; llNeed(at.slice(0, 16) <= LS.localStamp(new Date()).slice(0, 16), 'That time hasn’t come yet');
@@ -9399,7 +9471,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       var o = { at: at };
       if (e.type === 'food' && s.x) { var b = was[0]; o.qty = Math.round((+b.qty || 1) * s.x * 100) / 100; NUTR.forEach(function (n) { if (Number.isFinite(b[n])) o[n] = Math.round(b[n] * s.x * 10) / 10; }); }
       if (e.type === 'stool' && s.bris) { o.bristol = s.bris; s.bris = 0; }
-      if (q) { var v = llNum('ll-q'), shown = q[1] ? toShow({ unit: q[1] }, e[q[0]]) : +e[q[0]]; llNeed(Number.isFinite(v), 'Type a number'); if (v !== shown) { o[q[0]] = q[1] && S.units === 'us' ? LS.fromUS(v, q[1]) : v; if (e.type === 'metric') o.entered = ''; } }
+      if (e.type === 'symptom' && s.sev) { o.severity = s.sev; s.sev = 0; }
+      if (q && !(e.type === 'supplement' && !(+e.dose > 0) && !String(llVal('ll-q') || '').trim())) { var v = llNum('ll-q'), shown = q[1] ? toShow({ unit: q[1] }, e[q[0]]) : +e[q[0]]; llNeed(Number.isFinite(v) && (v > 0 || e.type !== 'supplement'), 'Type a number'); if (v !== shown) { o[q[0]] = q[1] && S.units === 'us' ? LS.fromUS(v, q[1]) : v; if (e.type === 'supplement' && !e.unit) o.unit = llUnitOf(e); if (e.type === 'metric') o.entered = ''; } }
       put(e, o);
     }
     // After typing, the page stays as it is: drawing it again here would swallow the tap that left the box.
@@ -15162,7 +15235,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       return;
     }
     if (e.target.id === 'event-search') {
-      if (ll.sheet) ll.sheet.q = e.target.value;
+      if (ll.sheet) ll.sheet.q = e.target.value; else ll.said = '';
       if (document.getElementById('ll-usual')) document.getElementById('ll-usual').hidden = e.target.value.trim().length > 1; // what is typed stands alone
       document.getElementById('event-options').innerHTML = ll.sheet ? llFoodFound(e.target.value) : eventOptions(logDay, e.target.value);
       return;

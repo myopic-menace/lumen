@@ -11,7 +11,8 @@ const search = q => { A.tab('today'); A.tab('log'); A.click('fopen', 'events'); 
 
 check('Today is called Today', />Today<\/h1>/.test(A.html()));
 check('coffee finds caffeine', /data-act="llkind" data-id="drink"/.test(search('coffee')) && /data-act="xhear" data-id="coffee"/.test(search('coffee')));
-[['beer', 'drink'], ['weigh', 'weight'], ['blood pressure', 'bp'], ['glucose', 'num'], ['waist', 'size'], ['gratitude', 'note'], ['headache', 'symptom']].forEach(x => check(x[0] + ' finds ' + x[1], search(x[0]).includes('data-act="llkind" data-id="' + x[1] + '"')));
+[['beer', 'drink'], ['weigh', 'weight'], ['blood pressure', 'bp'], ['glucose', 'num'], ['waist', 'size'], ['gratitude', 'note']].forEach(x => check(x[0] + ' finds ' + x[1], search(x[0]).includes('data-act="llkind" data-id="' + x[1] + '"')));
+check('headache is logged as a symptom from its own row, once', (h => /data-act="xhear" data-id="headache"/.test(h) && /symptom/i.test(h) && !/data-act="llkind" data-id="symptom"/.test(h))(search('headache')));
 check('a saved supplement is found', /Zinc mix/.test(search('zinc')));
 check('words with nothing to log bring no row', !/xhear/.test(search('xyzzy')) && /How big was it/.test(search('xyzzy')) && /data-act="llastag" data-id="xyzzy"/.test(search('xyzzy')));
 let was = log().length;

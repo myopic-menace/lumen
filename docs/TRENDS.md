@@ -172,6 +172,10 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
 - Numbers said as words become figures first (`figs` in said.js). "Nine thirty" is a time unless a weight or a load is meant.
 - Two things in one sentence each keep their own hour. An evening food makes only its own hour an evening one.
   "Stop taking", "refill" or "remind me" about a medicine opens its own page (`medRows`). "X gone" puts the end on that symptom's note.
+- Several things typed at once show one to a line. A number after a name is how many ("eggs 2 at 8, toast 1"); after a run it is miles ("ran 3 in 28").
+- A medicine nobody listed is known by its name (`PILLS`) or by the milligrams after it (`drug`). Words that say how often it is taken open its page (`medRows`).
+- Words for the app itself (settings, a note, what's left, "skip weight today") are `cmdRows`. An hour in "delete the 9am huel" picks which one.
+- A dose has plus and minus on its own sheet (`llQOf`), and a symptom has mild, moderate and strong.
 - An entry opened to change shows what it holds. Empty boxes are in "More details"; a lift's variant, load, sides, effort and note are
   in one fold whose line says what is set. A check-in opens on its sliders and saves as they move; Details has the rest.
 - After a one-tap log on Log, Change sits beside Undo and opens the entry.

@@ -623,7 +623,7 @@
   function tagName(v) { var n = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); return n.toLowerCase() === 'late meal' ? 'Ate late' : n; }
   /* A dose in words: "2 capsules", "1 tablet", "2,000 IU". Counted units agree with the number, whichever form was
      saved (the form offers "capsule", an imported list says "capsules"); measures like mg never change. */
-  var COUNTED = { capsule: 'capsules', tablet: 'tablets', softgel: 'softgels', gummy: 'gummies', scoop: 'scoops', drop: 'drops', spray: 'sprays', puff: 'puffs', patch: 'patches', pill: 'pills', serving: 'servings', packet: 'packets', lozenge: 'lozenges' };
+  var COUNTED = { capsule: 'capsules', tablet: 'tablets', softgel: 'softgels', gummy: 'gummies', scoop: 'scoops', drop: 'drops', spray: 'sprays', puff: 'puffs', patch: 'patches', pill: 'pills', serving: 'servings', packet: 'packets', lozenge: 'lozenges', unit: 'units', piece: 'pieces', dose: 'doses', shot: 'shots' };
   var ONE_OF = {}; Object.keys(COUNTED).forEach(function (k) { ONE_OF[COUNTED[k]] = k; });
   function doseUnit(dose, unit) {
     var u = String(unit || ''), low = u.toLowerCase(), one = +dose === 1;

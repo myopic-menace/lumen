@@ -334,10 +334,10 @@
       if (e.chain && !e.chain.some(function (w) { return pt.indexOf(w) >= 0; })) sc -= .1;
       full.forEach(function (w) { if (SKIP[w] && w.length > 2 && e.all[w]) sc += .02; });
       if (!e.all[last]) sc -= .12;
-      if (sc > bs) { bs = sc; best = { x: e.x, cov: cov, head: !!e.all[last], sc: sc }; }
+      if (sc > bs) { bs = sc; best = { x: e.x, cov: cov, head: !!e.all[last], sc: sc, word: pt.some(function (w) { return !/^\d+$/.test(w) && (e.all[w] || e.head.indexOf(w) >= 0 || e.tail.indexOf(w) >= 0); }) }; }
     });
     if (!best) return null;
-    var ok = best.cov >= .96;
+    var ok = best.cov >= .96; if (!ok && !best.word) return null; // "lap 4" shares only its number with a "Number 4" sub
     if (!ok && pt.length > 2 && !/ (?:with|and|on) /i.test(text)) { // "mocha ice cream" is ice cream first: the last two words name the food
       var two = pt.slice(-2).join(' '), tx = IDX.filter(function (e) { return e.head.join(' ') === two; })[0];
       if (tx) return { x: tx.x, cov: best.cov, near: true, q: null };
@@ -352,7 +352,7 @@
   function unitWord(u) { var w = String(u || '').toLowerCase().replace(/\(.*$/, '').replace(/^(?:\d+-inch|small|medium|large|regular|grande|tall|half|bone-in)\s*/, '').trim().split(' ')[0]; return sing(w); }
   /* Small things kept by the ounce, the cup or the order, counted one by one: how many of them make the listed helping. "15 fries" are
      fifteen fries, never fifteen orders. The second number is the fewest that are pieces: "2 fries" are two orders. */
-  var PIECES = { 'Almonds': [23, 1], 'Walnuts': [7, 1], 'Cashews': [18, 1], 'Peanuts': [28, 1], 'Pistachios': [49, 1], 'Pecans': [19, 1], 'Macadamia nuts': [11, 1], 'Mixed nuts': [20, 3], 'Strawberries': [12, 1], 'Blueberries': [105, 1], 'Raspberries': [65, 1],
+  var PIECES = { 'Sushi roll': [8, 3], 'Egg whites': [3.7, 1], 'Almonds': [23, 1], 'Walnuts': [7, 1], 'Cashews': [18, 1], 'Peanuts': [28, 1], 'Pistachios': [49, 1], 'Pecans': [19, 1], 'Macadamia nuts': [11, 1], 'Mixed nuts': [20, 3], 'Strawberries': [12, 1], 'Blueberries': [105, 1], 'Raspberries': [65, 1],
     'Blackberries': [30, 1], 'Grapes': [30, 1], 'Cherries': [17, 1], 'Raisins': [85, 5], 'Potato chips': [15, 5], 'Tortilla chips': [10, 5], 'Nacho cheese tortilla chips': [11, 5], 'Corn chips': [32, 5], 'Pretzels': [17, 5], 'Shrimp, cooked': [16, 1], 'French fries': [40, 5], 'McDonald\'s fries': [45, 5],
     'Curly fries': [25, 5], 'Sweet potato fries': [25, 5], 'Ravioli': [12, 2], 'Falafel wrap': [9, 2], 'M&M\'s': [55, 3], 'Peanut M&M\'s': [21, 3], 'Jelly beans': [10, 2], 'Green beans, cooked': [23, 3], 'Brussels sprouts, roasted': [8, 1], 'Dried fruit': [6, 1], 'Edamame, in the pod': [31, 5], 'Milk chocolate bar': [10, 1], 'Mushrooms, cooked': [4, 1], 'Celery sticks': [25, 2] };
   function pieceOf(name, nouns) {
@@ -392,7 +392,7 @@
         else return null;
         own = !G[bu];
       }
-      else if (u === bu) f = n / bq;
+      else if (u === bu || bu === 'slice' && /^(?:strip|rasher|piece)$/.test(u) && one === null) f = n / bq;
       else if (one !== null) { f = n * one; own = true; }
       else if (MEASURE[u] && fluid(x.unit)) { f = n * ML[u] / 29.57 / fluid(x.unit) / bq; own = true; }
       else if (ML[u] && ML[bu]) { f = n * ML[u] / ML[bu] / bq; own = true; }
@@ -424,7 +424,8 @@
       if (f === q && q > 5 && x.words && (G[bu] || ML[bu] || /^(?:order|plate|bowl|basket|bag|box|share|meal)$/.test(bu)) && !/^(?:glass|mug|can|bottle|cup of)$/.test(bu) && !WET.test(x.name)) return null;
     }
     return end(null);
-    function end(n) {
+    function end(n) { var r = ends(n); if (r && r.qty === 1 && /^(?:slice|link|strip|spear|piece|wing|nugget|cookie|cracker|pancake|egg|date|olive|tot|bite|rib|sheet|stalk|ring|tender|meatball|dumpling|stick|marshmallow|donut hole|hole)s$/.test(r.unit)) r.unit = r.unit.slice(0, -1); return r; }
+    function ends(n) {
       var k = a.k;
       if (sz && by(sz) !== null) k = k / SIZES[sz] * by(sz) * (scale === 1 ? 1 : 1 / scale);
       else if (sz && /\((?:.*\D)?(\d+) fl oz/.test(x.unit) && /^(tall|grande|venti)$/.test(sz)) k = a.k;
