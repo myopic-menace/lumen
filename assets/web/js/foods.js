@@ -488,8 +488,8 @@
   }
 
   // Every word the list goes by, for telling a slip of the thumb from a food.
-  function words() { var out = Object.create(null); BASICS.forEach(function (x) { String(x.words || x.name).toLowerCase().split(/[^a-z]+/).forEach(function (w) { if (w.length > 2) out[w] = 1; }); }); return Object.keys(out); }
-  var api = { words: words, BASICS: BASICS, amount: amount, find: find, share: share, scaled: scaled, usual: usual, toks: toks, fraction: fraction, UNITRE: UNITRE, suggest: suggest, rankOnline: rankOnline, score: score, cafGuess: cafGuess };
+  function allWords() { var out = Object.create(null); BASICS.forEach(function (x) { String(x.words || x.name).toLowerCase().split(/[^a-z]+/).forEach(function (w) { if (w.length > 2) out[w] = 1; }); }); return Object.keys(out); }
+  var api = { allWords: allWords, BASICS: BASICS, amount: amount, find: find, share: share, scaled: scaled, usual: usual, toks: toks, fraction: fraction, UNITRE: UNITRE, suggest: suggest, rankOnline: rankOnline, score: score, cafGuess: cafGuess };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenFoods = api;
 })(this);

@@ -357,7 +357,7 @@
   var KNOWN = null;
   function spell(text, S) {
     text = String(text || ''); if (/^\s*(?:journal|note|dear diary)\b/i.test(text) || !/[a-z]{3}/i.test(text)) return text;
-    if (!KNOWN) { KNOWN = Object.create(null); SPELL.concat(SOUND).forEach(function (w) { KNOWN[w] = 1; }); FD.words().forEach(function (w) { KNOWN[w] = 1; }); }
+    if (!KNOWN) { KNOWN = Object.create(null); SPELL.concat(SOUND).forEach(function (w) { KNOWN[w] = 1; }); FD.allWords().forEach(function (w) { KNOWN[w] = 1; }); }
     var mine = null, near = null;
     return text.replace(/[a-z]+(?![a-z]*[’'\d])/gi, function (w0, at) {
       var w = w0.toLowerCase(); if (w.length < 3 || KNOWN[w] || /[\d’']$/.test(text.slice(0, at))) return w0;
