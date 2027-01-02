@@ -8497,11 +8497,12 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       const begins = new RegExp('(?:^|[^a-z0-9])' + q.replace(/[^a-z0-9 ]/g, '.')); // "gum" is no "argument"
       rows += LS.allTags(S).filter(t => q.length > 3 ? match(t) : begins.test(t.name.toLowerCase())).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
     }
-    if (!plain && / (?:tomorrow|next week)$/.test(q)) return rows || '<p class="muted ll-cant">Log it when it’s done.</p>';
+    if (!plain && / (?:tomorrow|next week|later(?: today| tonight)?|in (?:an?|\d+) (?:hours?|hrs?|minutes?|mins?))$/.test(q)) return rows || '<p class="muted ll-cant">Log it when it’s done.</p>';
     if (!plain && / (?:last week|last month|the other day)$/.test(q) && !/^(?:my )?(?:weight|average .+) last/.test(q) && !ASKS.test(q) && !/^(?:how|what|did|when)\b/.test(q)) return rows || '<p class="muted ll-cant">Say which day, like “Monday”.</p>';
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
     const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
     const day = d || today(), med = plain ? '' : medRows(q), gone = plain ? '' : mendRows(q, day); if (med || gone) return (/^<p/.test(gone) && med ? '' : gone) + med;
+    const fixed = plain ? q : mending(q); if (fixed !== q) { const f = mendRows(fixed, day) || moveRows(fixed, day) || wasRow(fixed, day); if (f) return f; }
     const cmd = plain ? '' : cmdRows(q, day); if (cmd) return cmd;
     const mend = plain ? '' : moveRows(q, day) || countRow(q, day) || askRows(q, day) || wasRow(q, day); if (mend) return mend;
     if (!plain && ASKS.test(q)) return rows || '<p class="muted ll-cant">Lumen can’t answer that here.</p>'; // a question never logs anything
@@ -8599,6 +8600,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       const n = { half: .5, two: 2, three: 3, four: 4 }[m[1]] || +m[1], k = e && { caffeine: 'mg', water: 'ml', alcohol: 'drinks' }[e.type];
       return e && e.type === 'food' && +e.qty > 0 ? amount(e, n) : k && e[k] > 0 && n > 0 ? llLi('llqto', e.id + '|' + n + '|' + k, 'Make ' + entryShown(e).name + ' ×' + n, clock(e.at.slice(11)), 'pen') : '<p class="muted ll-cant">Nothing to change yet.</p>';
     }
+    if ((m = /^change (.+) to x([\d.]+)$/.exec(q))) { e = newest(m[1]); const k = e && { caffeine: 'mg', water: 'ml', alcohol: 'drinks' }[e.type]; return e && e.type === 'food' && +e.qty > 0 ? amount(e, +m[2]) : k && e[k] > 0 ? llLi('llqto', e.id + '|' + m[2] + '|' + k, 'Make ' + entryShown(e).name + ' ×' + m[2], clock(e.at.slice(11)), 'pen') : ''; }
     // "Change my weight to 181": today's number, or a new one when there is none yet.
     if ((m = /^(?:change|set|make|fix) (?:my )?weight to (\d{2,3}(?:\.\d+)?)$/.exec(q))) {
       e = newest('weight'); if (!e || e.type !== 'weight') return typedRow('weight ' + m[1]);
@@ -8607,9 +8609,17 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     m = /^(?:(move|change|set|make) )?(?:(?:my|the|last) )*(.+?) (to|was (?:really |actually )?at|at) (\d{1,2})(?::([0-5]\d))? ?([ap]m)?(?: not .+)?$/.exec(q); if (!m || !m[1] && !/^was/.test(m[3]) || +m[4] > 23) return '';
     const w = m[2].replace(/\b(?:it|that)\b/, '').trim(); if (w && w.length < 3) return '';
     const old = / not (?:at )?(1[0-2]|[1-9])(?::([0-5]\d))? ?([ap]m)?$/.exec(q); e = old && llEntries(d).find(x => !SX.isSexual(x) && (!w || saysName(x, w)) && atHour(x, old)) || newest(w); if (!e) return m[1] === 'move' ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '';
+    if (/ to x[\d.]+$/.test(q)) return '';
     if (e.type === 'food' && m[3] === 'to' && !m[5] && !m[6] && +m[4] && +m[4] < 5 && m[1] !== 'move' && +e.qty > 0) return amount(e, +m[4]);
     const h = +m[4], now = LS.localStamp(new Date()), gap = a => Math.abs(new Date(a) - new Date(e.at)), at = (m[6] ? [h % 12 + (m[6] === 'pm' ? 12 : 0)] : h > 12 ? [h] : [h % 12, h % 12 + 12]).map(x => LS.stampFor(S, d, pad(x) + ':' + (m[5] || '00'))).filter(a => a <= now).sort((a, b) => gap(a) - gap(b))[0];
     return at ? llLi('llmoveto', e.id + '|' + at, 'Move ' + (LumenBP.side(e) ? 'blood pressure' : entryShown(e).name), clock(e.at.slice(11)) + ' to ' + clock(at.slice(11)), 'clock') : '';
+  }
+  // "That huel was 2", "huel should be half", "coffee at 8 not 7:30", "weight is wrong": each put as the one way a change is asked for.
+  function mending(q) {
+    const N = '(half|\\d{1,2}(?:\\.5)?|two|three|four)', r = (re, f) => { const m = new RegExp('^' + re + '$').exec(q); return m && f(m); }, num = n => ({ half: '0.5', two: 2, three: 3, four: 4 }[n] || n);
+    return r('(?:that |the |my |last )+([a-z][a-z ]{2,}?) was (?:only |just |actually |really )*' + N, m => 'change ' + m[1] + ' to x' + num(m[2])) || r('([a-z][a-z ]{2,}?) (?:should be|should have been|should say) ' + N, m => 'change ' + m[1] + ' to x' + num(m[2])) ||
+      r('(?:make|change) (?:that |the |my |last )*([a-z][a-z ]{2,}?) (?:to )?(half)', m => 'change ' + m[1] + ' to x0.5') || r('(?:my )?([a-z][a-z ]{2,}?) (?:was )?at (\\d{1,2}(?::?\\d\\d)?(?: ?[ap]m)?),? not (?:at )?(\\d{1,2}(?::?\\d\\d)?(?: ?[ap]m)?)', m => 'move ' + m[1] + ' to ' + m[2].replace(/^(\d{1,2})(\d\d)/, '$1:$2') + ' not ' + m[3].replace(/^(\d{1,2})(\d\d)/, '$1:$2')) ||
+      r('(?:my )?weight was (\\d{2,3}(?:\\.\\d+)?),? not \\d{2,3}(?:\\.\\d+)?', m => 'change weight to ' + m[1]) || r('(?:the |my )?([a-z][a-z ]{2,}?)(?: time)? (?:is|was|looks) (?:wrong|off|not right|incorrect)', m => 'edit ' + m[1]) || r('wrong (?:time|amount|number|one)', () => 'edit last') || q;
   }
   // Words for the app itself: its settings, a page to write on, what is still open, and what to leave out today.
   function cmdRows(q, d) {
@@ -8617,6 +8627,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (/^(?:(?:add|write|new|make|log) (?:an? |my )?(?:note|journal(?: entry)?|diary)|note to self)$/.test(q)) return llLi('llkind', 'note', 'Journal', '', 'chev', '<em class="ll-ki">' + ic('pen') + '</em>');
     if (/^(?:add|new|make|log|create) (?:an? |my )?tags?$/.test(q)) return llLi('llkind', 'tag', 'Tag', '', 'chev', '<em class="ll-ki">' + ic('tag') + '</em>');
     if (/^(?:i )?(?:did |do )?(?:my |some )?(?:breathing|breathwork|breathing exercises?|deep breaths?)$/.test(q)) return llLi('llkind', 'breathe', 'Breathe', '', 'chev', '<em class="ll-ki">' + ic('wind') + '</em>');
+    if (/^(?:copy|repeat|redo|(?:everything |all )?(?:the )?same as) yesterday$/.test(q)) return llLi('llpage', 'lbun', 'Copy from another day', '', 'repeat');
     if (d !== today()) return '';
     const open = () => llPlan(d).filter(o => !o.done);
     if (/^what(?:[’']?s| is| do i have)? (?:still )?(?:left|missing|due|next|open)(?: (?:today|to (?:do|log|take)))*\??$/.test(q)) { const l = open(); return '<p class="muted ll-cant">' + (l.length ? esc(l.map(o => o.name).join(', ')) : 'Nothing left today.') + '</p>'; }
@@ -8682,13 +8693,13 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   const atHour = (e, h) => { if (!h) return true; const t = e.at.slice(11, 16).split(':'), c = +t[0] % 12 === +h[1] % 12 && (!h[3] || (+t[0] > 11) === (h[3] === 'pm')); return c && (!h[2] || Math.abs(+t[1] - +h[2]) < 6); };
   const HOUR = /\b(?:at |from )?(1[0-2]|[1-9])(?::([0-5]\d))? ?([ap]m)?\b(?! ?(?:x|mg|oz|g|ml|lb|kcal|cal))/;
   function mendRows(q0, d) {
-    const fixing = /^(?:undo|delete|remove|erase|take back|cancel)\b/.test(q0), hr = fixing && HOUR.exec(q0), q = hr ? (q0.slice(0, hr.index) + q0.slice(hr.index + hr[0].length)).replace(/\s+/g, ' ').trim() : q0;
+    const fixing = /^(?:undo|delete|remove|erase|take back|cancel|edit)\b/.test(q0), hr = fixing && HOUR.exec(q0), q = hr ? (q0.slice(0, hr.index) + q0.slice(hr.index + hr[0].length)).replace(/\s+/g, ' ').trim() : q0;
     const m = /^(undo|delete|remove|erase|take back|cancel|change|edit|fix|correct)\b ?(.*)$/.exec(q.replace(/[.!]+$/, '').replace(/^(?:scratch|never ?mind|forget) (?:that|it)$/, 'undo')); if (!m) return '';
     const fix = /^(?:change|edit|fix|correct)$/.test(m[1]), w = m[2].replace(/\b(?:that|it|this|all|both|every|of|the|my|last|latest|one|ones|entry|entries|thing|what|i|just|logged|time|of|for|todays|from|today)\b/g, ' ').replace(/\s+/g, ' ').trim();
     if (!m[2] && (fix || m[1] === 'cancel')) return '';
     const l = llEntries(d).filter(e => !SX.isSexual(e) && (!w || saysName(e, w)) && atHour(e, hr))
       .filter((e, i, a) => !LumenBP.side(e) || !a.slice(0, i).some(o => LumenBP.side(o) && o.at === e.at)).sort((a, b) => (b.mod || 0) - (a.mod || 0) || (a.at < b.at ? 1 : -1)).slice(0, w ? 3 : 1);
-    return l.map(e => { const n = LumenBP.side(e) ? 'Blood pressure' : entryShown(e).name; return llLi(fix ? 'llfix' : 'llgone', e.id, (fix ? 'Change ' : 'Delete ') + n, clock(e.at.slice(11)), fix ? 'pen' : 'trash'); }).join('') || (/^(?:undo|delete|remove|erase|take back|edit)$/.test(m[1]) ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '');
+    return l.map(e => { const n = LumenBP.side(e) ? 'Blood pressure' : entryShown(e).name; return llLi(fix ? 'llfix' : 'llgone', e.id, (fix ? 'Change ' : 'Delete ') + n, clock(e.at.slice(11)), fix ? 'pen' : 'trash'); }).join('') || (/^(?:undo|delete|remove|erase|take back|edit)$/.test(m[1]) || fix && /^(?:blood pressure|bp|weight|water|coffee|check-?in|huel)$/.test(w) ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '');
   }
   // "Earplugs every night" sets it to repeat. "No earplugs tonight" skips a tag that does.
   function repeatRow(q) {
