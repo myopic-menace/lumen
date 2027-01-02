@@ -48,6 +48,17 @@ under "Checked, nothing to report".
 Wording is tentative on purpose: "On nights when ..., you tended to ...", "what happened alongside, not proof of
 what caused it". Nothing is a diagnosis or a treatment recommendation.
 
+
+### Everything compared (`OP.patterns`, 0.163)
+
+With a few things logged a day, some 250 differences are looked at. On 32 made-up people with nothing to find, the old bar (shared
+over twelve) named one on nearly every one, and led the page with it for 4. Now the bar rises with how many were looked at
+(Benjamini and Hochberg 1995, 5%), the line that leads the page needs more still, and Discoveries counts its tags the same way. On 100
+such people about one in eight gets any line at all and one in a hundred a lead, while a real 7 ms of HRV is still found in 17 of 20.
+
+A gap to bedtime ("Dinner to bed") is no longer compared with time asleep, the sleep score or the midpoint: the gap is long mostly
+because bedtime was late, and that moves all three by itself.
+
 ## One thing worth repeating
 
 `suggestion()` takes the first pattern that held in the helpful direction (longer sleep, higher HRV), in the fixed

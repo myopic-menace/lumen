@@ -288,7 +288,8 @@
   }
   function windDown(S, today, raw) {
     var P = profile(S), D = S.days || {}, W = P.wind || {};
-    var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort();
+    var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort(), ruled = SC().rhythm(D, keys);
+    if (ruled !== keys) keys = ruled; // one rhythm at a time after a week of nights at work
     var recent = keys.slice(-14).filter(function (d) { return D[d].bedStart && D[d].bedEnd; });
     var onsets = recent.map(function (d) { var m = clockMin(D[d].bedStart); return m < 720 ? m + 1440 : m; });
     var wakes = recent.map(function (d) { return clockMin(D[d].bedEnd); });
@@ -325,9 +326,9 @@
   }
   // The nudge's words. When the best-scoring bedtime leaves too little for the sleep goal, it says so and says what would do.
   function windText(w) {
-    var h = 'Bed by ' + clock12(w.target) + ' gives you about ' + hmLen(w.windowSec) + ' before ' + clock12(w.wake) + '. ', under = Math.round((w.need - w.expected) / 60), meet = Math.floor(w.forNeed / 5) * 5, word = w.goal ? 'goal' : 'sleep need';
-    if (w.cbt || under < 15 || meet >= w.target) return h + 'Estimated sleep ' + hmLen(w.expected) + ' · ' + word + ' ' + hmLen(w.need) + '.';
-    return h + 'Estimated sleep ' + hmLen(w.expected) + ', ' + (under < 60 ? under + ' min' : hmLen(under * 60)) + ' under your ' + word + ' of ' + hmLen(w.need) + '.' + (meet > w.at ? ' Bed by ' + clock12(meet) + ' would meet it.' : ''); // never a time the nudge itself is past
+    var h = 'Bed by ' + clock12(w.target) + ' for about ' + hmLen(w.expected) + ' of sleep', under = Math.round((w.need - w.expected) / 60), meet = Math.floor(w.forNeed / 5) * 5;
+    if (w.cbt || under < 15 || meet >= w.target) return h + '.';
+    return h + ', ' + (under < 60 ? under + ' min' : hmLen(under * 60)) + ' short of your ' + (w.goal ? 'goal' : 'need') + '.' + (meet > w.at ? ' ' + clock12(meet) + ' would meet it.' : ''); // never a time the nudge itself is past
   }
   function clock12(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + (mm < 10 ? '0' : '') + mm + ' ' + (h >= 12 ? 'PM' : 'AM'); }
   function hmLen(sec) { var m = Math.round(sec / 60); return Math.floor(m / 60) + 'h ' + (m % 60 < 10 ? '0' : '') + m % 60 + 'm'; }

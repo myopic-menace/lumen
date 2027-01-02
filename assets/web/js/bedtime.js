@@ -31,6 +31,7 @@
   // days: S.days; today: 'YYYY-MM-DD'; score(d): the sleep score for a ring day or null; wind: QZ.windDown's result.
   function ideal(days, today, score, wind) {
     var keys = Object.keys(days || {}).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && d <= today; }).sort().slice(-LOOK);
+    keys = SC().rhythm(days, keys);
     keys = SC().alike(days, keys); // one way of reading sleep at a time: see sleepHow in score.js
     var nights = [];
     keys.forEach(function (d) {

@@ -761,13 +761,7 @@ button.bathshot { display: flex; align-items: center; gap: 12px; width: 100%; te
 /* 0.41 movement sheet notes under the bars */
 .mvnote { margin: -2px 0 10px; }
 /* 0.42 food today: protein and fiber first, each meal, the rest folded */
-.mq .mqtop { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
-.mq .mqtop > div { background: #172136; border: 1px solid rgba(211,239,247,.10); border-radius: 14px; padding: 10px 12px; }
-.mq .mqtop b { display: block; font-size: 22px; }
-.mq .mqtop i { font-style: normal; font-size: 12px; color: var(--muted); }
-.mq .mqtop > div.low { border-color: rgba(239,168,200,.45); }
-.mq .mqtop .pill { margin-top: 6px; display: inline-block; }
-.mq .mqp { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mqmeal .mqp { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .pill.warn { background: rgba(239,168,200,.16); color: var(--rose); }
 .pill.flat { background: rgba(211,239,247,.08); color: var(--text2); }
 
@@ -2270,7 +2264,7 @@ h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; 
 .trend-head ~ .tfind, .pat-links, .pin-list { margin-left: 0; margin-right: 0; }
 .shead + .kicker, .fsearch .kicker { margin-left: 0; }
 /* Numbers are Jost Light and card headlines are regular, here as everywhere else (Duskfall 03). */
-.mq .mqtop b, .lab .labv, .ptile b, .mhero .mbig b, .au-result strong { font-family: var(--sk-display); font-weight: 300 !important; letter-spacing: 0 !important; color: var(--sk-text); }
+.lab .labv, .ptile b, .mhero .mbig b, .au-result strong { font-family: var(--sk-display); font-weight: 300 !important; letter-spacing: 0 !important; color: var(--sk-text); }
 .feel-read { font-weight: 400 !important; } .feel-read:empty { display: none; }
 /* Text and controls that touched the control above them. */
 .glass.card > .btn + p, .glass.card > .btn + .small, .glass.card > .field + p, .glass.card > .field + .small, .glass.card > .field + .chips, .glass.card > .btn + .row2, .glass.card > .hint + .chips, .glass.card > .between + .chips, .chips + p { margin-top: 12px !important; }
@@ -2699,7 +2693,7 @@ html.mile-on .view { padding-bottom: calc(var(--sb) + 24px); }
 .lr-big.gym p.gym-when { font-size: 17px; color: var(--sk-a1); }
 .gym-ex { margin-top: 14px; } .gym-ex > div { display: flex; justify-content: space-between; gap: 14px; padding: 11px 0; border-top: 1px solid var(--sk-line); font: 400 16px/1.3 var(--sk-body); } .gym-ex > div:first-child { border: 0; }
 .gym-ex b { font-weight: 500; color: var(--sk-text); min-width: 0; } .gym-ex span { flex: none; color: var(--sk-soft); font-variant-numeric: tabular-nums; }
-.gym-week { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 18px; } .gym-week.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } .gym-week.n7 { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; } .gym-week.n6 b, .gym-week.n7 b { font-size: 12.5px; } .gym-week span { padding: 9px 0; border-radius: 14px; background: rgba(var(--sk-fg), .06); text-align: center; font: 400 13px/1.25 var(--sk-body); color: var(--sk-muted-frost); }
+.gym-week { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 18px; } .gym-week.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; } .gym-week.n7 { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; } .gym-week.n6, .gym-week.n7 { letter-spacing: -.02em; } .gym-week.n6 span, .gym-week.n7 span { font-size: 11.5px; } .gym-week.n6 b, .gym-week.n7 b { font-size: 12px; } .gym-week span { padding: 9px 0; border-radius: 14px; background: rgba(var(--sk-fg), .06); text-align: center; font: 400 13px/1.25 var(--sk-body); color: var(--sk-muted-frost); }
 .gym-week b { display: block; margin-top: 2px; font-weight: 500; font-size: 14px; color: var(--sk-text); } .gym-week .d b { color: var(--sk-a1); } .gym-week .t { box-shadow: inset 0 0 0 1.5px var(--sk-a1); }
 .gym-days { margin-top: 6px; } .gym-days > div { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-top: 1px solid var(--sk-line); } .gym-days > div:first-child { border: 0; } .gym-days > div:last-child { padding-bottom: 0; }
 .gym-days i { flex: 0 0 40px; font: 400 15px/1.3 var(--sk-body); color: var(--sk-muted-frost); } .gym-days .t i { color: var(--sk-a1); } .gym-days span { flex: 1; min-width: 0; } .gym-days b { display: block; font: 500 17px/1.25 var(--sk-body); color: var(--sk-text); } .gym-days small { font: 400 14.5px/1.35 var(--sk-body); color: var(--sk-soft); } .gym-days .ic { width: 20px; height: 20px; color: var(--sk-a1); }

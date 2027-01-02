@@ -83,6 +83,11 @@ offers once to copy them out (`S.pastSeen`), and Settings, Export and backup alw
 (`reminders.json`) and what the widget shows (`widget.json`). Alarms are exact (`USE_EXACT_ALARM`) and set again after a
 reboot or time change. Taps on the widget or a reminder's button go into `actions.json`, and the app applies them with the
 same rules the next time it opens.
+The morning read starts from an exact alarm that hands over to an expedited job, because Android holds ordinary jobs back
+while an unplugged phone lies still; the ordinary job stays five minutes behind as a spare. After a ring read in the
+background the hidden page (`BgScore.java`, `__lumenBg`) saves waiting taps first, since the phone turns down new widgets
+and reminders while one waits. What blocks any of this (notifications off, a muted channel, battery use set to Restricted,
+copies that keep failing) comes from `bgStatus` and is one line on Today (`stopNote`). `tools/asleep` tries it on a sleeping phone.
 
 ## Storage
 

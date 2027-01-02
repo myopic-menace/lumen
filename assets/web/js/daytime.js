@@ -67,8 +67,10 @@
     var out = {};
     Object.keys(by).forEach(function (k) {
       var o = by[k]; if (o.ibi.length < 8) return;
-      var t = +k * BIN, hr = Math.round(60000 / median(o.ibi));
+      var t = +k * BIN, mid = median(o.ibi), hr = Math.round(60000 / mid);
       if (hr < 30 || hr > 220) return;
+      // Real beats keep close together. A moving hand gives a scatter of lengths whose middle says nothing, mostly a heart rate far too low.
+      if (mad(o.ibi, mid) > 0.12 * mid) return;
       // HRV from the beats the ring itself vouched for, when there are enough: the unchecked kind reads it a fifth higher.
       if (o.diffs.length < 10) o.diffs = o.raw;
       var rm = o.diffs.length >= 10 ? Math.round(Math.sqrt(mean(o.diffs.map(function (d) { return d * d; })))) : 0;
@@ -77,7 +79,12 @@
       var before = []; for (var m2 = Math.floor(t / 60) - 15; m2 < Math.floor(t / 60); m2++) if (met[m2] !== undefined) before.push(met[m2]);
       var mt = ms.length ? Math.max.apply(null, ms) : -1, mb = before.length ? Math.max.apply(null, before) : -1;
       var d = localDay(t);
-      (out[d] = out[d] || []).push([minOfDay(t), hr, rm > 0 && rm < 250 ? rm : 0, mt < 0 ? -1 : Math.round(mt * 10), mb < 0 ? -1 : Math.round(mb * 10)]);
+      (out[d] = out[d] || []).push([minOfDay(t), hr, rm > 0 && rm < 250 ? rm : 0, mt < 0 ? -1 : Math.round(mt * 10), mb < 0 ? -1 : Math.round(mb * 10), o.ibi.length]);
+    });
+    // Under 30 beats, a fifth or more off the readings on both sides, and off the same way: those are not the heart either.
+    Object.keys(out).forEach(function (d) {
+      var l = out[d].sort(function (a, b) { return a[0] - b[0]; }), off = function (b, c) { return c && Math.abs(c[0] - b[0]) <= 30 ? b[1] > c[1] * 1.2 ? 1 : b[1] < c[1] * 0.8 ? -1 : 0 : 0; };
+      out[d] = l.filter(function (b, i) { var x = off(b, l[i - 1]); return b[5] >= 30 || !x || x !== off(b, l[i + 1]); }).map(function (b) { return b.slice(0, 5); });
     });
     // A flight west lives some clock hours twice. The day keeps the later reading of each, in order.
     if (PL.moved()) Object.keys(out).forEach(function (d) { var m = {}; out[d].forEach(function (b) { m[b[0]] = b; }); out[d] = Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (k) { return m[k]; }); });

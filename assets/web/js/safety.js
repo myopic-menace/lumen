@@ -110,7 +110,8 @@
   // Pain, aching, cramping, tenderness or weakness in muscles. Soreness is its own, weaker, kind: it is what training does.
   var SORE = /\bsore muscles?\b|\bmuscle soreness\b|\bdoms\b/i;
   var MUSCLE = /\bmuscle\b.{0,12}\b(ache|aches|aching|pain|pains|weak|weakness|cramp|cramps|cramping|tender|tenderness)\b|\b(aching|achy|painful|weak|tender|cramping) muscles?\b|\bmyalgia\b|^\s*weakness\s*$|\b(leg|legs|calf|calves|thigh|thighs)\b.{0,4}\b(cramp|cramps|cramping|weakness|ache|aches|aching)\b/i;
-  function addDays(day, k) { var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); }
+  // score.js steps a plain date with arithmetic, to the same answer; on its own, through Date.
+  function addDays(day, k) { if (root.LumenScore) return root.LumenScore.addDays(day, k); var t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); }
   /* What the last 7 days hold. A symptom counts from a symptom entry or a daily tag answered yes; dark urine from a
      urination logged at the darkest shade or flagged reddish or brown.
      { pain (days), sore (days), strong (a pain entry marked Strong), dark (times), last (newest day with any), from } */

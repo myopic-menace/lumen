@@ -1,13 +1,13 @@
 /* Lumen: sleep stages and lying awake, estimated from the ring's heartbeats and movement (Jan 2027).
 
-   The ring sends no stages to Lumen, so three small networks read each half minute of the night: how fast the heart beats
+   The ring sends no stages to Lumen, so two small networks read each half minute of the night: how fast the heart beats
    against the night's own usual, how much it varies, how regular the breathing in it is, and how strongly the hand
    moved. They were taught on nights from sleep labs where experts marked every half minute (docs/SLEEP-STAGES.md says
    which, how well they agree with them, and how to teach them again). Weights: stagesnet.js. No DOM, so Node can run it. */
 (function (root) {
   'use strict';
   var F = 11, HZ = 2, EP = 30, HANN = {};
-  function med(a) { if (!a.length) return NaN; var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
+  function med(a) { if (!a.length) return NaN; var s = Float64Array.from(a).sort(), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; }
   function features(beats, n) {
     var b = [], i, j, k;
     for (i = 0; i < beats.length; i++) {          // a beat far from its neighbours is a missed or extra one
@@ -34,7 +34,13 @@
       if (have < len * 0.6) return null;
       var sl = (have * sxy - sx * sy) / (have * sxx - sx * sx), ic = (sy - sl * sx) / have, mean = sy / have, hann = HANN[len] || (HANN[len] = x.map(function (_, z) { return 0.5 - 0.5 * Math.cos(2 * Math.PI * z / (len - 1)); })), out = [];
       for (z = 0; z < len; z++) x[z] = x[z] === x[z] ? (x[z] - ic - sl * z) / mean * hann[z] : 0;
-      for (var q = 0; q < B.length; q++) { var cc = B[q], s1 = 0, s2 = 0; for (z = 0; z < len; z++) { var s0 = x[z] + cc * s1 - s2; s2 = s1; s1 = s0; } out.push((s1 * s1 + s2 * s2 - cc * s1 * s2) / (len * have)); }
+      for (var q = 0; q < B.length; q += 3) { // three frequencies a pass over the window
+        var A = B[q], C = q + 1 < B.length ? B[q + 1] : 0, D = q + 2 < B.length ? B[q + 2] : 0, a1 = 0, a2 = 0, c1 = 0, c2 = 0, d1 = 0, d2 = 0;
+        for (z = 0; z < len; z++) { var xz = x[z], a0 = xz + A * a1 - a2, c0z = xz + C * c1 - c2, d0 = xz + D * d1 - d2; a2 = a1; a1 = a0; c2 = c1; c1 = c0z; d2 = d1; d1 = d0; }
+        out.push((a1 * a1 + a2 * a2 - A * a1 * a2) / (len * have));
+        if (q + 1 < B.length) out.push((c1 * c1 + c2 * c2 - C * c1 * c2) / (len * have));
+        if (q + 2 < B.length) out.push((d1 * d1 + d2 * d2 - D * d1 * d2) / (len * have));
+      }
       return out;
     }
     var HF = [], LF = [], VL = []; for (f = 0.14; f <= 0.4001; f += 0.01) HF.push(f); for (f = 0.04; f < 0.1399; f += 0.01) LF.push(f); for (f = 0.006; f < 0.0399; f += 0.004) VL.push(f);
@@ -106,21 +112,27 @@
     NET = { scale: N.scale, lean: N.lean, nets: N.nets.map(function (M) {
       var s = typeof atob === 'function' ? atob(M.w) : Buffer.from(M.w, 'base64').toString('binary'), at = 0;
       return M.layers.map(function (L) {
-        var w = new Float32Array(L.out * L.in * L.k);
-        for (var i = 0; i < w.length; i++) { var v = s.charCodeAt(at++); w[i] = (v > 127 ? v - 256 : v) * L.s[Math.floor(i / (L.in * L.k))]; }
+        var w = new Float64Array(L.out * L.in * L.k);
+        for (var i = 0; i < w.length; i++) { var v = s.charCodeAt(at++); w[i] = Math.fround((v > 127 ? v - 256 : v) * L.s[Math.floor(i / (L.in * L.k))]); }
         return { out: L.out, in: L.in, k: L.k, d: L.d, w: w, b: Float32Array.from(L.b) };
       });
     }) };
     return NET;
   }
+  /* One layer. The night gets quiet room on both sides, so no step has to ask whether it is still inside it, and six
+     terms are added a pass: fetching and storing the sum for each was most of the work. */
   function conv(x, n, L) {
-    var y = new Float32Array(L.out * n), h = (L.k - 1) / 2;
+    var K = L.k, D = L.d, T = L.in * K, pad = (K - 1) / 2 * D, M = n + 2 * pad, X = new Float64Array(L.in * M), y = new Float64Array(L.out * n), W = L.w, t, i;
+    for (i = 0; i < L.in; i++) X.set(x.subarray(i * n, i * n + n), i * M + pad);
     for (var o = 0; o < L.out; o++) {
-      var at = o * n; for (var t = 0; t < n; t++) y[at + t] = L.b[o];
-      for (var i = 0; i < L.in; i++) for (var j = 0; j < L.k; j++) {
-        var w = L.w[(o * L.in + i) * L.k + j], by = (j - h) * L.d, from = Math.max(0, -by), to = Math.min(n, n - by), xs = i * n + by;
-        for (t = from; t < to; t++) y[at + t] += w * x[xs + t];
+      var s = y.subarray(o * n, o * n + n), at = o * T, m = 0; s.fill(L.b[o]);
+      var from = function (m) { return (m / K | 0) * M + m % K * D; };
+      for (; m + 6 <= T; m += 6) {
+        var w0 = W[at + m], w1 = W[at + m + 1], w2 = W[at + m + 2], w3 = W[at + m + 3], w4 = W[at + m + 4], w5 = W[at + m + 5];
+        var p0 = from(m), p1 = from(m + 1), p2 = from(m + 2), p3 = from(m + 3), p4 = from(m + 4), p5 = from(m + 5);
+        for (t = 0; t < n; t++) s[t] += w0 * X[p0 + t] + w1 * X[p1 + t] + w2 * X[p2 + t] + w3 * X[p3 + t] + w4 * X[p4 + t] + w5 * X[p5 + t];
       }
+      for (; m < T; m++) { w0 = W[at + m]; p0 = from(m); for (t = 0; t < n; t++) s[t] += w0 * X[p0 + t]; }
     }
     return y;
   }
@@ -139,7 +151,7 @@
     });
     return x;
   }
-  // [awake, light, deep, REM] chances for each half minute: three networks taught apart, averaged, miss less than one.
+  // [awake, light, deep, REM] chances for each half minute: networks taught apart, averaged, miss less than one.
   function chances(rows, move) {
     var N = net(), n = rows.length, x0 = inputs(rows, move), out = rows.map(function () { return [0, 0, 0, 0]; }), i, c;
     N.nets.forEach(function (L) {
@@ -152,7 +164,7 @@
   }
 
   /* ---------- one night ---------- */
-  var NAME = ['a', 'l', 'd', 'r'], HOW = 1;
+  var NAME = ['a', 'l', 'd', 'r'], HOW = 2;
   /* The night from the ring's events (ring.js night()): n.start, n.end in ring time. null without beats over most of it.
      { how, hyp: "a4l22d18...", awake, light, deep, rem (seconds), latency }. hyp has one letter a half minute. */
   var KEPT = {};  // every sync reads the last nights again: the same readings give the same answer
