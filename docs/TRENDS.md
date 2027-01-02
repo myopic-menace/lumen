@@ -161,6 +161,10 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
   each; a tap opens skip tonight, nights away, usual length and stop. "Mouth tape every night" and "no earplugs tonight" work
   when typed. See [NIGHTLY-TAGS.md](NIGHTLY-TAGS.md).
 - Typed tags can carry minutes ("nap 30 min"). How someone feels, a nap or a trip is never offered as a meal.
+- Typed in the plus: a question is answered from the log or declined, and never offers anything to log (`askRows`, `countRow`).
+  "Stop taking", "refill" or "remind me" about a medicine opens its own page (`medRows`). "X gone" puts the end on that symptom's note.
+- An entry opened to change shows what it holds. Empty boxes are in "More details"; a lift's variant, load, sides, effort and note are
+  in one fold whose line says what is set. A check-in opens on its sliders and saves as they move; Details has the rest.
 - After a one-tap log on Log, Change sits beside Undo and opens the entry.
 
 ## Health
