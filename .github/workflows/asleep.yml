@@ -6,8 +6,6 @@ on:
   pull_request:
     paths: ['src/com/ev/lumen/Background.java', 'src/com/ev/lumen/BgScore.java', 'src/com/ev/lumen/Phone.java', 'src/com/ev/lumen/Widget.java', 'AndroidManifest.xml', 'tools/asleep/**', '.github/workflows/asleep.yml']
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-xo77i6']
 
 permissions:
   contents: read
@@ -20,19 +18,9 @@ jobs:
   asleep:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        of: [this]
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        if: matrix.of == 'main'
-        with:
-          ref: main
-          path: before
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -45,4 +33,4 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-          tools/asleep/run.sh ${{ matrix.of == 'main' && 'before' || '.' }}
+          tools/asleep/run.sh
