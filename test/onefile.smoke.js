@@ -24,7 +24,7 @@ function full() {
   return S;
 }
 // What restoring changes on purpose: automatic copies pause. Health Connect's own marks belong to the phone, not the file.
-const body = s => { s = plain(s); ['exportAuto', 'ghAuto', 'hcw'].forEach(k => delete s[k]); return s; };
+const body = s => { s = plain(s); ['exportAuto', 'ghAuto', 'copiesPaused', 'hcw'].forEach(k => delete s[k]); return s; };
 const byName = fs => Object.assign({}, ...fs.map(f => ({ [f.name]: f.text })));
 const fresh = () => app(LS.migrate({ days: {} }), { native: true, clock: clock() });
 async function restore(B, text) { B.tab('data'); B.click('xset', 'export'); B.click('restore'); await B.cb(B.openCb, { ok: true, text }); return B; }

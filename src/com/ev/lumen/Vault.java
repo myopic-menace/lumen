@@ -25,17 +25,19 @@ import javax.crypto.spec.SecretKeySpec;
    phone gets everything back and goes on reading the same ring, with no reset on the dock.
 
    File: "LUMENVAULT1\n" + one line of JSON { kdf, iter, salt, iv } + "\n" + base64 of AES-256-GCM over gzip(JSON).
-   The key is PBKDF2-HMAC-SHA256 of the passphrase (210,000 rounds). The passphrase itself is never stored; the
+   The key is PBKDF2-HMAC-SHA256 of the passphrase (600,000 rounds; 210,000 up to 0.160, and those files still open). The passphrase itself is never stored; the
    derived key is kept in the phone's keystore-protected secrets so the folder copy can be refreshed on its own.
    Lose the passphrase and the file can't be opened: there is no way around that by design. */
 final class Vault {
     static final String SECRET = "vault_key", NAME = "lumen-encrypted-backup.lumenvault";
-    static final int ITER = 210000;
+    static final int ITER = 600000;
     static final String[] FOOD_KEYS = { "fdcKey", "fsKey", "fsSecret" };
     private static final SecureRandom RNG = new SecureRandom();
 
 
     static boolean has(Context c) { return Secrets.has(c, SECRET); }
+    // False as well when the saved key came over from another phone and can't be read on this one (Secrets.works).
+    static boolean ready(Context c) { return Secrets.works(c, SECRET); }
     static void setPass(Context c, String pass) throws Exception {
         byte[] salt = new byte[16]; RNG.nextBytes(salt);
         byte[] key = VaultCrypto.derive(pass, salt, ITER);
@@ -75,7 +77,7 @@ final class Vault {
         if (ring != null) {
             String hexKey = ring.optString("key", "").toLowerCase(Locale.ROOT);
             if (!hexKey.matches("[0-9a-f]{32}")) ringNote = "bad";
-            else if (Secrets.has(c, RingLink.KEY)) ringNote = "kept"; // this phone already talks to a ring: leave it alone
+            else if (Secrets.works(c, RingLink.KEY)) ringNote = "kept"; // this phone already talks to a ring: leave it alone
             else if (ringBusy || RingLink.BUSY.get()) throw new IOException("The ring is busy. Try again in a moment.");
             else {
                 JSONObject files = ring.optJSONObject("files");
