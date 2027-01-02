@@ -11226,9 +11226,9 @@
     // The number stays inside the card at either end of the scale.
     return '<div class="mile">' + mileHead('Cardio fitness', 'fwdrop') + '<div class="glass card"><div class="kicker">At ' + (x.v === x.sea ? 'sea level' : 'your altitude') + '</div><p class="mile-say">' + fitterThan(LG.percentile(x.sea, S.hrAge, S.sex)) + '</p>' +
       '<div class="mile-scale" role="img" aria-label="' + x.v.toFixed(1) + ', most likely ' + Math.round(x.lo) + ' to ' + Math.round(x.hi) + '"><i></i><i></i><i></i><i></i><u style="left:' + a.toFixed(1) + '%;width:' + Math.max(4, b - a).toFixed(1) + '%"></u><b style="left:' + Math.min(93, Math.max(7, pos(x.v))).toFixed(1) + '%">' + x.v.toFixed(1) + '</b><span>Low</span><span>Fair</span><span>Good</span><span>High</span></div>' +
-      '<p class="mile-sub">The colored part is where the real value most likely is, ' + Math.round(x.lo) + ' to ' + Math.round(x.hi) + '.</p></div>' +
+      '<p class="mile-sub">Most likely ' + Math.round(x.lo) + ' to ' + Math.round(x.hi) + '</p></div>' +
       mileRows((x.v === x.sea ? [] : [['At sea level', x.sea.toFixed(1)]]).concat([['One mile', mmss(o.sec * 1000)], ['Heart rate at the end', o.hr + ' bpm']])) +
-      '<div class="mile-end"><p class="small muted">An estimate, not a lab test. The real value is in this range for about two people in three.</p><button class="btn" data-act="fwsave">Save</button></div></div>';
+      '<div class="mile-end"><p class="small muted">An estimate, not a lab test.</p><button class="btn" data-act="fwsave">Save</button></div></div>';
   }
 
   /* ----- 0.60 rest between sets (Ev, Dec 16: "the timer is so small", and it should be plain when the next set

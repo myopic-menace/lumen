@@ -109,7 +109,7 @@ function phone(o) {
   check('with pace, heart rate and distance left', /<b>15:[12]\d<\/b> a mile, <b>120<\/b> bpm/.test(half) && /0\.5\d miles left/.test(half), (half.match(/id="mile-line">.*?<\/p>/) || [''])[0]);
   check('the phone is told where the mile ends', Math.abs(A.goal - 1609.344 - 3 - 8.75) < 1, A.goal);
   const w = A.st().workout; check('it ends by itself at the mile', w.endAt && Math.abs((w.endAt - w.t0) / 1000 - 1609.344 / 1.75) < 12 && A.awake === false);
-  check('the result is a range for their age at their altitude', /At your altitude/.test(A.html()) && /people your age/.test(A.html()) && /most likely is, \d+ to \d+\./.test(A.html()) && /One mile<\/span><b>15:[12]\d/.test(A.html()) && /140 bpm/.test(A.html()), A.html().replace(/<[^>]*>/g, ' ').slice(0, 400));
+  check('the result is a range for their age at their altitude', /At your altitude/.test(A.html()) && /people your age/.test(A.html()) && />Most likely \d+ to \d+</.test(A.html()) && /One mile<\/span><b>15:[12]\d/.test(A.html()) && /140 bpm/.test(A.html()), A.html().replace(/<[^>]*>/g, ' ').slice(0, 400));
   const v0 = (A.html().match(/aria-label="([\d.]+), most likely/) || [])[1]; A.click('fwsave');
   const kept = A.st().fitWalks; check('saving keeps one result and one walk', Object.keys(kept).length === 1 && Object.values(kept)[0].kind === 'mile' && A.st().log.filter(e => e.type === 'cardio').length === 1 && !A.st().workout, Object.keys(A.st()).join());
   A.page(); check('Cardio fitness shows the same number and where it came from', A.html().includes('At 7,000 ft</div><div class="n">' + v0) && /your timed mile on/.test(A.html()), v0);
