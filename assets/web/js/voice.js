@@ -720,7 +720,7 @@
       if (!cm && /\bcaffeine\b/.test(p)) cm = p.match(/^(\d{2,3}) caffeine\b|^caffeine (\d{2,3})$/);
       for (var i = 0; i < CAFF.length; i++) if (CAFF[i][0].test(rest) && (cm || !NOCAF.test(rest) && !eaten) || cm && /caffeine/.test(p)) {
         var nm = cm && /caffeine/.test(p) && !CAFF[i][0].test(rest) ? 'Caffeine' : CAFF[i][1], cz = sized(p), cq = (cz ? leadQty(cz.rest).q : q) || 1,
-          mg = cm ? +(cm[1] || cm[2]) : Math.round(cq * CAFF[i][2] * (cz && CAFF[i][3] ? cz.ml / 29.57 / CAFF[i][3] : /^(?:Coffee|Tea|Green tea)$/.test(CAFF[i][1]) && CUPS[(/\b(small|medium|tall|large|big|grande|venti|xl)\b/.exec(p) || [])[1]] || 1));
+          mg = cm ? +(cm[1] || cm[2]) : Math.round(cq * CAFF[i][2] * (cz && CAFF[i][3] ? cz.ml / 29.57 / CAFF[i][3] : /^(?:Coffee|Tea|Green tea)$/.test(CAFF[i][1]) && CUPS[(/\b(small|medium|tall|large|big|grande|venti|xl)\b/.exec(p) || [])[1]] || (/^cold brew$/i.test(CAFF[i][1]) ? /\b(?:small|tall)\b/.test(p) ? .75 : /\b(?:large|big|venti|xl)\b/.test(p) ? 1.5 : 1 : 1)));
         var sf = matchItem(foods, rest);
         if (sf && toks(sf.name).join(' ') === toks(rest).join(' ')) break; // a coffee you saved as a food logs as that food
         if (!(mg >= 1 && mg <= 2000)) { left.push(p); return; }

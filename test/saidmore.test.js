@@ -111,4 +111,7 @@ assert.strictEqual(hear('i did bench press 185 for 3 sets of 5 and then rows 135
 // Lifts with nothing between them, a skipped meal that isn't the one eaten, and "with breakfast" for a dose.
 assert.deepStrictEqual(hear('bench 3x5 185 row 3x8 135').map(x => x[0]), ['strength', 'strength']); assert.strictEqual(hear('3x5 bench 185').length, 1);
 [['skipped breakfast, lunch was a burrito', '12-09T12:30'], ['took vitamin d with breakfast', '12-09T08:00']].forEach(x => assert.strictEqual(hear(x[0])[0][3], x[1], x[0]));
+// A machine's level isn't minutes, a carry in metres isn't forty minutes, and a sandwich with its fries is two things.
+[['elliptical 30 level 8', 'Elliptical, 30 min'], ['incline walk 30 3.5mph', 'Walk, 30 min']].forEach(x => assert.strictEqual(hear(x[0])[0][2], x[1], x[0]));
+assert.ok(!hear('farmers carry 70s 4x40m').some(x => x[0] === 'strength')); assert.strictEqual(hear('chicken sandwich large fry').length, 2); assert.strictEqual(V.parse('large cold brew', shelf(), now2).items[0].fields.mg, 300);
 console.log('saidmore: ok');
