@@ -27,9 +27,4 @@ A.click('xset', 'alerts'); check('the check-ins follow the new times', /6:45 AM/
 A = open(s => { delete s.profile; }); A.click('settings'); A.click('xset', 'alerts');
 check('before setup there are no check-in switches', !/xalquiz/.test(A.html())); A.click('xset', 'you');
 check('before setup there is Set up, and no sleep times', !/xsleeptimes/.test(A.html()) && /data-act="qstart" data-id="setup">Set up</.test(A.html()), A.text());
-let got = []; const phone = on => ({ clock: { now }, native: true, answer: m => { got.push(m); return m === 'notifyStatus' ? { granted: on } : null; } });
-const off = on => { const s = JSON.parse(seed); done(s); const B = app(s, phone(on)); B.click('settings'); return B; };
-A = off(false); check('Settings says when the phone keeps Lumen quiet', /Not allowed/.test(A.html()), A.text());
-A.click('xset', 'alerts'); check('the page says no reminder can arrive, with the way to fix it', /Notifications are off for Lumen/.test(A.html())); A.click('xalnotify'); check('Turn on opens the phone\'s own page', got.indexOf('openNotify') > 0);
-A = off(true); check('nothing about it when notifications are allowed', !/Not allowed/.test(A.html())); A.click('xset', 'alerts'); check('nor on the page', !/Notifications are off/.test(A.html()));
 console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);

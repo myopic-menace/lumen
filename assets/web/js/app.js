@@ -5960,7 +5960,7 @@
     // The ring card on top is the one door to the ring page; the row here only stands in when that card can't show.
     // Names only (Everett's pick, Jan 2027): a value stands beside one only when it is worth acting on.
     h += quietCard([awayT ? awayR : '', hasNative() && !S.sample ? '' : setRow('ring', 'Ring', 'ringi', ringS),
-      setRow('you', 'Goals and units', 'target', QZ.setupDone(S) ? '' : 'Not set up yet'), setRow('alerts', 'Reminders and nudges', 'bell', notifyOff() ? 'Not allowed' : ''), setRow('food', 'Food', 'food'),
+      setRow('you', 'Goals and units', 'target', QZ.setupDone(S) ? '' : 'Not set up yet'), setRow('alerts', 'Reminders and nudges', 'bell'), setRow('food', 'Food', 'food'),
       st ? setRow('hc', 'Health Connect', 'heart', !st.available || !st.granted.length ? hcS : '') : '', setRow('export', 'Export and backup', 'folder'), quietRow('ltagrules', '', 'Recurring tags', '', { icon: 'sync' })], 'setmain');
     var fs = floorState();
     h += quietCard('<details class="qf" id="setmore" data-fold="setmore"' + (setMore ? ' open' : '') + '><summary><b>More</b>' + ic('down') + '</summary><div class="qb">' +
@@ -6070,8 +6070,6 @@
     if (hs.length) rest = hs.sort(function (a, b) { return a - b; })[hs.length >> 1];
     return DT ? DT.alertBpm(S.days, d, rest) : null;
   }
-  // Every reminder is a notification, so Lumen's being off in the phone stops all of them.
-  function notifyOff() { try { var n = hasNative() && !S.sample ? call('notifyStatus') : null; return !!n && n.granted === false; } catch (e) { return false; } }
   function alertsText() {
     var B = bgS(), p = [];
     p.push(B.bundle ? 'Bundled within ' + B.bundle + ' min' : 'Not bundled');
@@ -6112,8 +6110,7 @@
       var thr = null; try { thr = hrAlertBpm(); } catch (e) { thr = null; }
       set.push(quietFold('al:hr', 'Heart rate hours', span(B.hr), '<p>' + (thr ? 'For you now, about ' + thr + ' bpm or more.' : 'Lumen needs a few days of daytime readings from the ring to learn your normal first. Until then there are no nudges.') + '</p>' + hours('al-hfrom', B.hr.from, 'al-hto', B.hr.to, 'xalhrhours')));
     }
-    return (notifyOff() ? '<div class="rnote warn ringnote" role="status">' + ic('alert') + '<div><p><b>Notifications are off for Lumen.</b> No reminder can reach you.</p><button class="chip sm aq" data-act="xalnotify">Turn on</button></div></div>' : '') +
-      quietCard(sw, 'qsw') + quietCard(set);
+    return quietCard(sw, 'qsw') + quietCard(set);
   }
   function alertsAct(a, id) {
     var B = bgS();
@@ -6128,7 +6125,6 @@
     else if (a === 'xalcheck') { checkSet(function (C) { C.remind = C.remind === false; }); if (S.checks.remind) askNotify(); toast(S.checks.remind ? 'Lumen will tell you once' : 'Checkup reminders off'); }
     else if (a === 'xalkeep') { var kw = (S.keepRem || {})[id]; if (kw === undefined) return true; delete S.keepRem[id]; toastUndo('Reminder off', function () { S.keepRem[id] = kw; save(); syncPhone(); render(); }); }
     else if (a === 'xalquiz') { var qp = QZ.profile(S); qp.remind = Object.assign({ morning: false, evening: false }, qp.remind); qp.remind[id] = !qp.remind[id]; if (qp.remind[id]) askNotify(); toast((id === 'morning' ? 'Morning check-in' : 'Evening review') + (qp.remind[id] ? ' on' : ' off')); }
-    else if (a === 'xalnotify') { try { call('openNotify'); } catch (e) { toast('Allow notifications for Lumen in your phone\'s settings'); } return true; }
     else if (a === 'xalweek') { S.wholeWeek = !sundayOn(); if (S.wholeWeek) askNotify(); toast(S.wholeWeek ? 'Your week comes on Sundays at 10 AM' : 'Sunday summary off'); }
     else if (a === 'xalafter') B.move.after = [45, 60, 90, 120].indexOf(+id) >= 0 ? +id : 60;
     else if (a === 'xalhours') {
