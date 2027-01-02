@@ -436,6 +436,16 @@
       // "Oatmeal 7": breakfast, or a food of your own, at that hour; "tacos 3" stays a count.
       var h1 = /^([a-z][a-z ]*?) ([5-9]|1[0-2])$/.exec(s); if (h1 && !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]*$').test(h1[1]) && (matchItem(foods, h1[1]) && !/[^s]s$/.test(h1[1]) || /^(?:oatmeal|cereal|yogurt|smoothie)$/.test(h1[1]))) return h1[1] + ' at ' + h1[2];
       var c1 = /^([a-z][a-z ]*[^s]s) (\d{1,2})$/.exec(s); if (c1 && known(c1[1])) return c1[2] + ' ' + c1[1];
+      // "Crab rangoon 4", "garlic bread 2": a count after a name in the singular, for a food the list has by that very name and you don't.
+      var c2 = !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]* \\d+ ?$').test(s) && /^ ?([a-z][a-z ]*[a-rt-z]) ([2-9]|1[0-2]) ?$/.exec(s), own2 = c2 && matchItem(foods, c2[1]), b2 = c2 && !/\b(?:at|for|level|grade|type|pain|energy|mood|stress|big mac|lunch|dinner|breakfast|snack)$/.test(c2[1]) && (own2 ? { x: own2 } : FD.find(c2[1]));
+      if (c2 && +c2[2] < 5 && matchItem(sups, c2[1]) && !/\b[a-z]$|omega$/.test(c2[1])) return c2[2] + ' ' + c2[1];
+      if (b2 && b2.near && +c2[2] > 4 && +c2[2] < 12 && b2.x.kcal > 250 && c2[1].indexOf(' ') < 0) return c2[1] + ' at ' + c2[2];
+      if (b2 && !b2.near) {
+        // Five or more of something big, and a cup of coffee, are an hour: nobody ate nine burritos.
+        if (+c2[2] > 4) { if (+c2[2] < 12 && (b2.x.kcal / (+b2.x.qty || 1) > 250 || /\b(?:coffee|tea|steak|salmon|chicken|fish|brisket|turkey|soup|salad|rice|pasta)$/.test(c2[1]))) return c2[1] + ' at ' + c2[2]; if (own2) return s; }
+        if (/\bpizza$/.test(c2[1])) return c2[2] + ' slices of ' + c2[1];
+        if (own2 || !/^(?:oz|cup|g|tbsp)/.test(b2.x.unit) || /\bcoffee$/.test(c2[1])) return c2[2] + ' ' + c2[1];
+      }
       var m = /^([a-z][a-z ]*?)(?: at)? ((?:\d{1,4}(?::\d\d)?(?: ?[ap]m)?(?:,? and |, ?| ))+\d{1,4}(?::\d\d)?(?: ?[ap]m)?)$/.exec(s); if (!m || !known(m[1])) return s;
       var ts = m[2].replace(/ (?=[ap]m)/g, '').split(/,? and |, ?| /), ok = ts.some(function (t) { return t.length > 2; }) && ts.every(function (t) { return /^(?:1[0-2]|0?[1-9])(?::?[0-5]\d)?(?:[ap]m)?$/.test(t); });
       return ok ? ts.map(function (t) { return m[1] + ' at ' + t.replace(/^(\d{1,2})(\d\d)(?=$|[ap]m)/, '$1:$2'); }).join(', ') : s;

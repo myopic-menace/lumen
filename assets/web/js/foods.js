@@ -424,7 +424,8 @@
       if (f === q && q > 5 && x.words && (G[bu] || ML[bu] || /^(?:order|plate|bowl|basket|bag|box|share|meal)$/.test(bu)) && !/^(?:glass|mug|can|bottle|cup of)$/.test(bu) && !WET.test(x.name)) return null;
     }
     return end(null);
-    function end(n) {
+    function end(n) { var r = ends(n); if (r && r.qty === 1 && /^(?:slice|link|strip|spear|piece|wing|nugget|cookie|cracker|pancake|egg|date|olive|tot|bite|rib|sheet|stalk|ring|tender|meatball|dumpling|stick|marshmallow|donut hole|hole)s$/.test(r.unit)) r.unit = r.unit.slice(0, -1); return r; }
+    function ends(n) {
       var k = a.k;
       if (sz && by(sz) !== null) k = k / SIZES[sz] * by(sz) * (scale === 1 ? 1 : 1 / scale);
       else if (sz && /\((?:.*\D)?(\d+) fl oz/.test(x.unit) && /^(tall|grande|venti)$/.test(sz)) k = a.k;
