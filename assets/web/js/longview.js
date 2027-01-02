@@ -135,7 +135,6 @@
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   function goalOf(m, s) { return (m.goals || []).filter(function (g) { return g.step === s.k; })[0] || null; }
   // Two or three ways to the same result, one tap to change.
-  function ways(g) { return !g || g.ways.length < 2 ? '' : '<div class="chips lr-ways" role="group" aria-label="Ways to get there">' + g.ways.map(function (w) { return '<button class="chip' + (w.on ? ' on' : '') + '" data-act="mroadway" data-id="' + g.area + ':' + w.k + '" aria-pressed="' + w.on + '">' + esc(w.name.split(':')[0]) + '</button>'; }).join('') + '</div>'; }
   // What only has to be answered once, and what fills up by itself while the score waits for it. Checks come first on the roadmap (roadone.js ahead()).
   function once(m) {
     var L = m.plan.once.filter(function (o) { return o.k === 'nights' || o.k === 'weeks' ? m.score === null : o.k === 'safe' || o.k === 'about' && !m.sample; }); if (!L.length) return '';
@@ -233,18 +232,33 @@
       return '<span class="' + (ok ? 'f' : pick[d.d] ? 'p' : '') + (d.today ? ' t' : '') + '">' + 'SMTWTFS'.charAt(new Date(d.d + 'T12:00:00Z').getUTCDay()) + '<i>' + v + '</i></span>';
     }).join('') + '</div>' + (f ? '<p class="lr-hint">Any days work.</p>' : s.area === 'sleep' ? '<p class="lr-hint">Each night counts on the day you wake up.</p>' : '');
   }
+  // The same lines as a quiet list in app.js: one that opens in place, and one that does something.
+  function qf(id, name, body) { return '<details class="qf" data-fold="step:' + id + '"><summary><b>' + name + '</b>' + ic('down') + '</summary><div class="qb">' + body + '</div></details>'; }
+  function qr(act, id, name, val) { return '<button class="qr" data-act="' + act + '" data-id="' + esc(id) + '"><b>' + esc(name) + '</b>' + (val ? '<i>' + esc(val) + '</i>' : '') + ic('chev') + '</button>'; }
+  // The ask in two: the goal, and how it can be done.
+  function askParts(s, m) {
+    var t = ask(s, m), f = LD.FIELD[s.k]; if (s.paused) return [t, ''];
+    var i = s.k === 'hard' ? t.indexOf(': ') : s.k === 'easy' || s.k === 'longer' ? t.indexOf(', ') : s.k === 'strength' && s.way !== 'work' ? t.indexOf(' of ') : -1;
+    if (i < 0) return [t, f ? 'Any days' : ''];
+    var b = t.slice(i + (s.k === 'strength' ? 4 : 2)); if (s.k === 'easy') b = b.replace(/ of (?:about )?[\d.]+$/, '');
+    return [t.slice(0, i), cap(b) + (f ? ', any days' : '')];
+  }
+  /* The goal, the week and Start. Everything else is a line (Everett's pick, Jan 2 2027): another way to get there, why this
+     one, a rough day, and under More how it is done, where it goes and when it changes. */
   function stepPage(k, m) {
     var s = m.plan.steps.filter(function (x) { return x.k === k; })[0]; if (!s) return null;
     var end = LP.top(k, { age: m.age }), at = Math.max(0.03, Math.min(1, (s.goal - FROM[k]) / (end - FROM[k]))), mon = LP.goalIn(s, { age: m.age }, 4), done = s.goal === end;
     var w = worth(s), src = SRC[k], sleep = s.area === 'sleep';
-    return '<div class="glass card lr-big"><span class="kicker">This week</span><h2>' + ask(s, m) + '</h2><p>' + size(s) + '</p>' + (goalOf(m, s) ? '<p class="lr-ask">' + esc(goalOf(m, s).words) + '</p>' + ways(goalOf(m, s)) : '') + strip(s, m) + (sleep && m.eve && !s.paused ? '<p class="lr-day">Tonight: phone away by <b>' + clock(m.eve.away) + '</b>, lights out at <b>' + clock(m.eve.bed) + '</b>.</p>' : '') +
+    var g = goalOf(m, s), a = askParts(s, m), other = g && g.ways.length > 1 ? g.ways.filter(function (w) { return !w.on; }) : [];
+    return '<div class="glass card lr-big"><span class="kicker">This week</span><h2>' + a[0] + '</h2>' + (a[1] ? '<p>' + a[1] + '</p>' : '') + strip(s, m).replace(/<p class="lr-hint">.*?<\/p>$/, '') + (sleep && m.eve && !s.paused ? '<p class="lr-day">Phone away by <b>' + clock(m.eve.away) + '</b>, lights out at <b>' + clock(m.eve.bed) + '</b></p>' : '') +
       (m.sample ? '' : sleep ? '<button class="btn" data-act="mopen" data-id="tonight">See tonight’s plan</button>' : '') +
-      (LD.FIELD[k] && !s.paused && !m.sample ? '<button class="btn" data-act="mroadgo" data-id="' + k + '">Start a session</button>' : '') + '</div>' +
-      '<p class="lr-how">' + HOW[k] + '</p><div class="lr-folds">' +
-      fold(m, 'why', 'Why this one', '', function () { return card(note(WHY[k] + (w ? ' Kept up for 3 months, it should add ' + lc(w) + '.' : '') + (s.lab ? ' Your blood work leans this way too.' : '') + ' <a href="' + src[1] + '" target="_blank" rel="noopener">' + src[0] + '</a>')); }) +
-      fold(m, 'goes', 'Where this goes', '', function () { return '<div class="glass card"><i class="lr-bar"><u style="width:' + (at * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>Now ' + goal(k, s.goal) + (LD.FIELD[k] ? ' minutes' : '') + '</span><span>Top: ' + sizeName(k, end) + '</span></div>' + (done ? '' : '<p class="lr-p">If most weeks go well, about <b>' + sizeName(k, mon) + '</b> by ' + when(add(m.today, 28)) + '.</p>') + '</div>'; }) +
-      fold(m, 'rough', LD.FIELD[k] ? 'Rough days and Push days' : 'On a rough day', '', function () { return card(note(SMALL[k] + ' It still counts.') + (!LD.FIELD[k] ? '' : note(k === 'hard' ? 'On a Push day, do the hard session at the size you have earned.' : 'On a Push day, the session grows by up to half.'))); }) +
-      fold(m, 'when', 'When it changes', '', function () { return card(note('Every week, by how close you came. Steady weeks grow it a little, and weeks far off move it nearer to what you really do. Illness and travel never count as missed.')); }) + '</div>';
+      (LD.FIELD[k] && !s.paused && !m.sample ? '<button class="btn" data-act="mroadgo" data-id="' + k + '">Start a session</button>' : '') + '</div><div class="glass card ql">' +
+      other.map(function (w) { var n = w.name.split(':')[0].replace(/^(?:More|A little more|A) /, ''); return qr('mroadway', g.area + ':' + w.k, cap(n) + ' instead'); }).join('') +
+      qf('why', 'Why this one', note(WHY[k] + (w ? ' Kept up for 3 months, it should add ' + lc(w) + '.' : '') + (g ? ' The goal: ' + esc(g.words) + '.' : '') + (s.lab ? ' Your blood work leans this way too.' : '') + ' <a href="' + src[1] + '" target="_blank" rel="noopener">' + src[0] + '</a>')) +
+      qf('rough', 'On a rough day', note(SMALL[k] + ' It still counts.') + (!LD.FIELD[k] ? '' : note(k === 'hard' ? 'On a Push day, do the hard session at the size you have earned.' : 'On a Push day, the session grows by up to half.'))) +
+      qf('more', 'More', note(HOW[k]) + note(ask(s, m) + '. ' + size(s) + (sleep ? ' Each night counts on the day you wake up.' : '')) +
+        '<i class="lr-bar"><u style="width:' + (at * 100).toFixed(1) + '%"></u></i><div class="lr-pr"><span>Now ' + goal(k, s.goal) + (LD.FIELD[k] ? ' minutes' : '') + '</span><span>Top: ' + sizeName(k, end) + '</span></div>' + (done ? '' : '<p class="lr-p">If most weeks go well, about <b>' + sizeName(k, mon) + '</b> by ' + when(add(m.today, 28)) + '.</p>') +
+        note('It changes every week, by how close you came. Steady weeks grow it a little, and weeks far off move it nearer to what you really do. Illness and travel never count as missed.')) + '</div>';
   }
 
   /* ---------- steps at once, a lighter week and the safety questions ---------- */

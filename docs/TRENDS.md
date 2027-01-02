@@ -88,6 +88,27 @@ back, a plus or a play (`ckBtn`).
 | Fitness check | a line for each test | its boxes; Save shows once one is filled in |
 | Settings | names, and a value only when it needs acting on | each page; recurring tags |
 
+Sixteen more, picked on Jan 2 2027. An explanation about a whole page is the small "i" in its header (`headWhy`).
+
+| Screen | In sight | One press away |
+|---|---|---|
+| Body clock (`viewClock`) | natural sleep once; how far weekdays and weekends are from it | their hours, the margin |
+| Long-term stress | the word, twelve weeks, what moved the wrong way | everything at its usual |
+| Sleep coach | the wake time, one button; the six-week program | why, two weeks of mornings, regularity; dots: stop |
+| Discoveries | a line per tag: what was found, or nights to go | both sides, how it was counted |
+| More patterns | five lines with what each found | each section |
+| A number's history (`viewArea`) | the chart | its key and comparison behind "i"; ends, weekdays, each night, the other numbers |
+| A rating (`viewWholeArea`) | the word, its readings, what raises it | why; how it is rated. Open when it says to see a doctor or has no rating yet |
+| What would help | what to do and what it adds | bars, reason, reminder, the score's points |
+| Compare with | the likeliest four (`LIKELY`) | All numbers |
+| Care (`careBody`) | the newest of each, its day when not today | also logged, never logged, ratings. A rating that needs work stays in sight |
+| A roadmap step (`stepPage`) | the goal, the week, Start, another way | why, a rough day, More: how, where it goes, when it changes |
+| Workout recap | the week | heart rate zones, eight weeks |
+| Breathing | four play buttons | name: what it does; minutes |
+| Ring | last sync, battery, a round sync button | key, file, sources, More. An unsaved key and a blocked sync keep their words |
+| Cycle | the day, Log period, Symptoms, lines; "not birth control" | calendar, history, temperature, patterns |
+| Medicine | the next dose, Log dose; "ask your prescriber" | feelings, after each dose, past doses, schedule and reminder |
+
 ## Log
 
 Calories, then one line for each thing still due. Later today and what is logged are folded (`ll.later`, `ll.done`), and

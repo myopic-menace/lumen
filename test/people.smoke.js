@@ -13,17 +13,17 @@ const periods = (S, starts) => { starts.forEach(s => { for (let k = 0; k < 5; k+
 { // A dose stepped up on the log.
   const S = person({ glp: { on: true, name: 'Example', dose: '2.5 mg', every: 7 } }); ['2026-11-19', '2026-11-26'].forEach(d => LS.add(S, 'glp', { dose: '2.5 mg' }, { at: d + 'T09:00' })); LS.add(S, 'glp', { dose: '7.5 mg' }, { at: '2026-12-03T09:00' });
   const A = open(S, '2026-12-10T09:30:00'); A.click('flow', 'glp'); const page = A.text(); A.click('fgdose');
-  check('the next dose starts from the last one logged', /Dose 7\.5 mg/.test(page) && /id="gl-d"[^>]*value="7\.5 mg"/.test(A.html()), page);
+  check('the next dose starts from the last one logged', /Next Dose .*?7\.5 mg Log dose/.test(page) && /id="gl-d"[^>]*value="7\.5 mg"/.test(A.html()), page);
   check('a dose due today is not “Today, today”', !/Today today/i.test(page), page);
   S.glp.at = '2026-12-08T10:00'; S.glp.dose = '5 mg'; const B = open(S, '2026-12-10T09:30:00'); B.click('flow', 'glp');
-  check('a schedule changed after the last dose is what counts', /Dose 5 mg/.test(B.text()), B.text());
+  check('a schedule changed after the last dose is what counts', /Next Dose .*?5 mg Log dose/.test(B.text()), B.text());
 }
 { // Reminders on dose days, through the page and out to the phone.
   const S = person({ glp: { on: true, name: 'Secretname', dose: '5 mg', every: 7 } }); LS.add(S, 'glp', { dose: '5 mg' }, { at: '2026-12-03T09:00' }); let sent = null;
   const A = open(S, '2026-12-08T10:00:00', { answer: (m, a) => { if (m === 'setReminders') { sent = a.items; return { ok: true }; } } }), mine = () => sent.filter(r => /^glp:/.test(r.key)); A.click('flow', 'glp');
-  check('no dose reminder until it is asked for, and the page offers one', !mine().length && /Remind me on dose days/.test(A.text()), A.text());
+  check('no dose reminder until it is asked for, and the page offers one', !mine().length && /Dose, schedule and reminder/.test(A.text()) && (A.click('fgsetup'), /Remind me on dose days/.test(A.text())), A.text());
   A.click('fgremind'); A.ctx.Lumen.resume && A.ctx.Lumen.resume(); A.flush(); const R = mine();
-  check('asked for, the phone gets every dose day at 9', R.length === 4 && new Date(R[0].at).toString().startsWith('Thu Dec 10 2026 09:00') && !/Remind me/.test(A.text()), R);
+  check('asked for, the phone gets every dose day at 9', R.length === 4 && new Date(R[0].at).toString().startsWith('Thu Dec 10 2026 09:00') && /class="tgl on" data-act="fgremind"|aria-checked="true"/.test(A.html()), R);
   check('and it never names the medicine or the dose', !/Secretname|5 mg/i.test(JSON.stringify(R)), R);
   A.click('fgsetup'); check('the switch is with the schedule, with its time', /aria-checked="true"[^>]*|class="tgl2? on"/.test(A.html()) && /id="gl-at" type="time" value="09:00"/.test(A.html()), A.html().slice(-1500));
 }
@@ -45,7 +45,7 @@ const periods = (S, starts) => { starts.forEach(s => { for (let k = 0; k < 5; k+
 }
 { // Cycles of 29, 49 and 21 days; and a late period after steady ones.
   const S = periods(person({ cycle: { on: true, asked: true } }), ['2026-08-03', '2026-09-01', '2026-10-20', '2026-11-10']), A = open(S, '2026-12-10T10:00:00'); A.tab('today'); const today = A.text(); A.click('flow', 'cycle'); const page = A.text();
-  check('cycles that vary by two weeks get a range, no fertile days and no phase', /Next period est\. Today to |Next period est\. Dec 1\d/.test(today) && !/Dec 9/.test(today + page) && !/Luteal|Fertile window|Dec 21/.test(today + page) && /Your cycles vary too much/.test(page), today.slice(0, 500) + '\n' + page);
+  check('cycles that vary by two weeks get a range, no fertile days and no phase', /Next period est\. Today to |Next period est\. Dec 1\d/.test(today) && !/Dec 9/.test(today + page) && !/Luteal|Fertile window (Until|[A-Z][a-z]{2} \d)|Dec 21/.test(today + page) && /Your cycles vary too much/.test(page), today.slice(0, 500) + '\n' + page);
   check('and none on the calendar', !Object.values(CY.marks(S.log, '2026-12-10', '2026-12-11', '2027-02-28')).length);
   const L = periods(person({ cycle: { on: true, asked: true } }), ['2026-08-12', '2026-09-10', '2026-10-08', '2026-11-06']), B = open(L, '2026-12-10T10:00:00'); B.click('flow', 'cycle');
   check('a late period holds the fertile days back until it comes', /later than usual/i.test(B.text()) && /After your period starts/.test(B.text()) && !/Fertile, est\. (Dec|Jan)/.test(B.text()), B.text());
