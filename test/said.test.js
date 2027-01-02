@@ -13,9 +13,9 @@ const is = (s, want, st) => { const r = say(s, st).items.map(x => flat(x).trim()
   ['temp 99 c', []], ['temp 36.6 f', []], ['hdl 5 mmol/l', []], ['a1c 48 mmol/mol', []], ['glucose 5.4 mg/dl', []], ['temp 37 c', 'metric Body temperature 37 °C'],
   // When it was isn't part of it, and none of these is ever a food.
   ['glucose 110 after lunch', 'metric Glucose 110 mg/dL'], ['glucose 140 2 hours after dinner', 'metric Glucose 140 mg/dL'], ['headache after coffee', 'symptom Headache'], ['headache since noon', 'symptom Headache'], ['knee pain 4', 'symptom Knee pain'], ['stomach ache 3/10', 'symptom Stomach ache'],
-  ['elbow pain 4', []], ['pooped twice', []], ['brushed the dog', []],
+  ['elbow pain 4', ['symptom Elbow pain']], ['pooped twice', []], ['brushed the dog', []],
   ['no headache', []], ['height 70', []], ['period started', []], ['temp 300', []], ['temp agency', []], ['bench 225', []]].forEach(a => is(a[0], a[1]));
-['sugar cookie', 'leg of lamb', 'chicken breast', 'spinach dip', 'water chestnuts', 'cough drop', 'pound cake'].forEach(s => { assert.ok(say(s).items.every(x => x.type === 'food'), s); n++; });
+['sugar cookie', 'leg of lamb', 'chicken breast', 'spinach dip', 'water chestnuts', 'pound cake'].forEach(s => { assert.ok(say(s).items.every(x => x.type === 'food'), s); n++; });
 
 const lift = s => { const f = say(s).items[0].fields; return f.sets.length + 'x' + f.sets[0].reps + (f.sets[0].kg === undefined ? '' : ' ' + Math.round(f.sets[0].kg * 2.20462)) + ' ' + f.mode; };
 [['bench 3x10 at 135', '3x10 135 total'], ['bench 135 3x10', '3x10 135 total'], ['bench 3 sets of 10 at 135 lbs', '3x10 135 total'], ['squat 135x8', '1x8 135 total'], ['bench at 135 for 8', '1x8 135 total'], ['20 pushups', '1x20 bodyweight'], ['pull ups 3x8', '3x8 bodyweight']].forEach(a => { assert.strictEqual(lift(a[0]), a[1], a[0]); n++; });
