@@ -228,7 +228,7 @@
     else if ((m = take(/\s(?:from |on )?(?:the )?day before yesterday(?: (?:in the )?(morning|afternoon|evening|night))?(?=\s)/))) { day = -2 + off; part = m[1] || ''; }
     // "On the 6th": the last time that day of the month came round.
     else if ((m = take(/\son the (\d{1,2})(?:st|nd|rd|th)(?=\s)/))) { for (var dn = 0; dn < 62 && day === null; dn++) if (+shiftDay(o.day, -dn).slice(8) === +m[1]) day = -dn; }
-    else if ((m = take(/\s(?:from )?last night(?=\s)/))) { day = -1; part = 'night'; }
+    else if ((m = take(/\s(?:from )?last night(?=\s)/))) { day = -1; part = 'night'; var lastN = true; }
     else if ((m = take(/\s(?:from )?yesterday(?: (morning|afternoon|evening|night))?(?=\s)/))) { day = -1 + off; part = m[1] || ''; }
     else if ((m = take(/\s(?:in )?th(?:is|e) (morning|afternoon|evening)(?=\s)/))) part = m[1];
     else if ((m = take(/\stonight(?=\s)/))) part = 'tonight';
@@ -240,6 +240,7 @@
     else if ((m = take(/\s(?:at |around |about |@ ?)([01]?\d|2[0-3]):([0-5]\d)(?=\s)/))) { mins = +m[1] * 60 + +m[2]; if (+m[1] > 12 || m[1] === '0' || m[1].length === 2 && m[1].charAt(0) === '0') ap = 'x'; }
     else if ((m = take(/\s(?:at |@ ?)(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)(?=\s*$|\s+for (?:my |a )?(?:breakfast|brunch|lunch|dinner|supper|snack)\b|\s+(?:for )?\d+ ?-?(?:min|hour|hr))/)) && num(m[1]) <= 23) { mins = num(m[1]) * 60; if (num(m[1]) > 12 || m[1] === '0') ap = 'x'; }
     if (mins === null && day === null && !part) return { rest: p, at: null, about: false };
+    if (lastN && mins !== null && isNow && now.slice(0, 10) > o.day && mins % 720 >= 300) day = 0; // "11 last night", typed at 12:40 AM, was an hour and a half ago
     var base = day === null ? o.day : shiftDay(o.day, day), today = isNow && day === null, about = mins === null;
     function st(d, t) { return LS.stampFor(S, d, two(Math.floor(t / 60) % 24) + ':' + two(t % 60)); }
     if (about) {
@@ -258,8 +259,8 @@
     else if (!ap && !today) opts = [mins % 720 >= 420 ? opts[0] : opts[1]];
     var L = [];
     opts.forEach(function (t) { L.push(st(base, t)); if (today) L.push(st(shiftDay(base, -1), t)); });
-    L = L.filter(function (a) { return a <= now && (!today || a.slice(0, 10) === now.slice(0, 10) || stampMs(now) - stampMs(a) <= (ap ? 21 : 12) * 36e5); }).sort(); // "at noon" typed after midnight was noon, not now; an hour still to come within three is no time at all
-    var R = done(L.length ? L[L.length - 1] : null); R.open = !ap; return R;
+    L = L.filter(function (a) { return a <= now && (!today || a.slice(0, 10) === now.slice(0, 10) || stampMs(now) - stampMs(a) <= (ap || part ? 21 : 12) * 36e5); }).sort(); // "at noon" typed after midnight was noon, not now; an hour still to come within three is no time at all
+    var R = done(L.length ? L[L.length - 1] : null); R.open = !ap && !part; return R;
   }
 
   // "an hour and a half" is one length of time and "two and a half eggs" one amount: put in figures before "and" splits the words.
@@ -871,7 +872,7 @@
     /* "Huel at 9" typed in the evening: nine in the morning when that is when it is had. An hour said with no am or pm goes by the
        usual times of that very thing, a dose by its time of day, and a nap by daylight. Without any of them it stays the last one. */
     function halfDay(x, at) {
-      var alt = new Date(stampMs(at) - 432e5).toISOString().slice(0, 16), h = +at.slice(11, 13); if (stampMs(clock.now) - stampMs(alt) > 864e5) return at;
+      var alt = new Date(stampMs(at) - 432e5).toISOString().slice(0, 16), h = +at.slice(11, 13); if (stampMs(clock.now) - stampMs(alt) > 864e5 || +alt.slice(11, 13) < 3) return at;
       if (x.type === 'dailyTag' && /^nap$/i.test(x.fields.name)) return h < 8 || h > 20 ? alt : at;
       var it = x.type === 'supplement' && matchItem(sups, x.fields.name), slots = it ? it.doses && it.doses.length ? it.doses : [it.tod || ''] : [];
       if (slots.length === 1 && /^(?:morning|evening|bedtime)$/.test(slots[0])) { var am = slots[0] === 'morning'; return am === h < 12 ? at : am === +alt.slice(11, 13) < 12 ? alt : at; }
