@@ -1068,8 +1068,9 @@ final class RingLink {
     /* Android ended the job this read belongs to. Carrying on without it, the phone falls asleep in the middle and the ring
        stays taken, once for an hour: the next read goes on from what was saved. */
     private volatile boolean cut = false;
+    static final String ENDED = "Android ended the read partway."; // for the log only: no one was looking
     void cut() { cut = true; }
-    private void giveWay() throws Exception { if (cut) throw new Exception("Android ended the read partway."); long w = wantedAt; if (polite && w > 0 && SystemClock.elapsedRealtime() - w > YIELD_MS) throw new Exception(FIRST); }
+    private void giveWay() throws Exception { if (cut) throw new Exception(ENDED); long w = wantedAt; if (polite && w > 0 && SystemClock.elapsedRealtime() - w > YIELD_MS) throw new Exception(FIRST); }
     private boolean polite = false; // this link only reads the history
     static void saving(boolean on) { savingUntil = on ? SystemClock.elapsedRealtime() + 20000 : 0; }
     static boolean taken() { return syncing || reading || SystemClock.elapsedRealtime() < savingUntil; }

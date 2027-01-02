@@ -392,16 +392,18 @@
   var REMIND_DAYS = 28;
   // Every reminder still to come, for the phone to schedule.
   function reminderArgs() {
-      try { bedNow(); } catch (e) { }
-      var srem = []; try { srem = suppReminders(Date.now()); } catch (e) { srem = []; }
-      try { srem = srem.concat(FY.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); }, today())); } catch (e) { }
-      try { srem = srem.concat(CR.reminders(S, Date.now(), REMIND_DAYS, function (d) { return LS.forDay(S, d); })); } catch (e) { }
-      srem = srem.concat(weekReminders(Date.now()));
-      try { srem = srem.concat(checkReminders(Date.now())); } catch (e) { }
-      try { srem = srem.concat(glpReminders(Date.now())); } catch (e) { }
-      // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
-      return { bundle: bgS().bundle, items: HE.reminders(S, Date.now()).concat(QZ.reminders(S, Date.now(), REMIND_DAYS), srem).sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
+    var now = Date.now(), on = function (d) { return LS.forDay(S, d); }, all = [];
+    try { bedNow(); } catch (e) { }
+    // One kind that can't be worked out is written down, and the others still come.
+    [['supplements', function () { return suppReminders(now); }], ['food', function () { return FY.reminders(S, now, REMIND_DAYS, on, today()); }], ['care', function () { return CR.reminders(S, now, REMIND_DAYS, on); }],
+      ['week', function () { return weekReminders(now); }], ['checkups', function () { return checkReminders(now); }], ['doses', function () { return glpReminders(now); }],
+      ['own', function () { return HE.reminders(S, now); }], ['evening', function () { return QZ.reminders(S, now, REMIND_DAYS); }]].forEach(function (k) {
+      try { all = all.concat(k[1]()); } catch (e) { if (!remBad[k[0]]) { remBad[k[0]] = 1; try { call('logError', { msg: 'reminders, ' + k[0] + ': ' + e.message }); } catch (x) { } } }
+    });
+    // Four weeks ahead, so reminders keep coming even if Lumen isn't opened for a while.
+    return { bundle: bgS().bundle, items: all.sort(function (a, b) { return a.at - b.at; }).slice(0, 1200) };
   }
+  var remBad = {};
   /* A reminder still in the phone's shade for something that has been logged in Lumen since: it goes. Only when the log
      says so; one that isn't about a log entry stays until it is swiped away. */
   function reminderDone(key) {
