@@ -43,6 +43,8 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **Time zones.** A reading keeps the clock of the zone it was taken in (`place.js`). The phone notes when its zone changes and `S.zones` keeps those moments, so a sync after a flight builds the days before it the same as before. Around a flight, two ring walks are compared by their real moments, not the clock on the wall. Days saved before 0.137 are left as they are.
 
+**A workout and the ring's own sync.** The ring talks to one reader at a time. A workout comes first: a sync in progress stops within seconds, what it already read is kept, and the rest is read after the workout. A lost reading is tried again every 10 seconds, and the screen names the reason (Bluetooth off, out of reach).
+
 **Workouts nobody ended.** Over 3 hours (10 for a hike), or an hour past its goal, Lumen asks when it ended before it can be saved. Heart rate, distance and pauses after that time are left out.
 
 **The readings themselves.** Settings, Ring, More options, Ring readings saves two weeks of what the ring sent as one zip (`events.txt` and the raw archive, `RingLink.readings`). It holds no key and leaves the phone only by that tap. A night that reads wrong can be worked out again from it.

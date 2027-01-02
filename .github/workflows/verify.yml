@@ -104,7 +104,7 @@ jobs:
           mkdir -p verify/ssim
           javac -nowarn -cp verify/json/json.jar -d verify/ssim $(find test/ringsim test/strapsim -name '*.java') src/com/ev/lumen/{RingLink,RingProto,Strap,StrapProto,Live}.java
           pids=()
-          for part in 1 2 3; do java -cp verify/ssim:verify/json/json.jar com.ev.lumen.StrapSim $part > verify/ssim/$part.log 2>&1 & pids+=($!); done
+          for part in 1 2 3 4; do java -cp verify/ssim:verify/json/json.jar com.ev.lumen.StrapSim $part > verify/ssim/$part.log 2>&1 & pids+=($!); done
           for pid in "${pids[@]}"; do wait "$pid" || { cat verify/ssim/*.log; exit 1; }; done
 
   visual:

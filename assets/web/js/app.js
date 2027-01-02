@@ -2705,6 +2705,8 @@
     openLogDay(today());
     if (k === 'steps') { startCardio('Walk', min || 10); render(true); return true; }
     // Strength the way they picked it: at home or as heavy work it runs on a timer, named so it counts.
+    // A short one that says anywhere, or in your room, starts on a timer too: a list of gym sessions isn't ten minutes anywhere.
+    var so = k === 'strength' && roadToday(); if (so && so.k === k && (so.why === 'busy' || so.why === 'away')) { startCardio('Bodyweight strength', min || 10); render(true); return true; }
     var sw = k === 'strength' && roadStep('strength'); if (sw && (sw.way === 'home' || sw.way === 'work')) { startCardio(sw.way === 'home' ? 'Bodyweight strength' : 'Heavy work', min || LD.sessions('strength', sw.ask)[1]); render(true); return true; }
     flowAct('fopen', 'move'); return k === 'strength' ? flowAct('fstr') : true;
   }
