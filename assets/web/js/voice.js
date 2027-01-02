@@ -433,7 +433,7 @@
     function counts(s) { // the same for each thing in a list, with or without its own hour: "eggs 2 at 8, toast"
       var r = clocks(s); if (r !== s) return r;
       var each = function (re) { return s.split(re).map(function (t) { var m = /^( *)(.*?)((?: (?:at|around|@) \d.*)?\s*)$/.exec(t); if (!m || !/[a-z] \d{1,2}$/.test(m[2])) return t; var c = clocks(m[2]); return m[3].trim() && / at \d/.test(c) ? t : m[1] + c + m[3]; }).join(''); };
-      r = each(/(,)/); return r !== s ? r : each(/(,| and )/);
+      r = each(/(,)/); return r !== s ? r : each(/(,| and | with )/);
     }
     function clocks(s) {
       var H = '(1[0-2]|0?[1-9])([0-5][05])';

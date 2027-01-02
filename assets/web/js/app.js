@@ -8505,6 +8505,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (!plain && cycleOn() && /\bperiod\b/.test(q)) return llLi('llkind', 'cycle', 'Cycle', '', 'chev', '<em class="ll-ki">' + ic('cycle') + '</em>');
     if (!plain && /^(?:i[’']?m |i am |we[’']?re )?(?:travel+ing|travel+ed|on a trip|going away|going on a trip)\b/.test(q)) return llLi('ltag', 'Travel', 'Travel', 'Tag');
     if (!plain && /^(?:i |we )?(?:had |having )?(?:sex|intimacy|masturbat(?:ed|ion)|orgasm)(?: (?:last night|today|tonight|yesterday|this morning))?$/.test(q)) return llLi('llkind', 'sex', 'Sexual health', '', 'chev', '<em class="ll-ki">' + ic('pair') + '</em>');
+    // Said as taken, and nothing matches: how much of the list is done today.
+    if (!plain && day === today() && /^(?:i )?(?:took|take|had) (?:all )?(?:of )?(?:my )?(?:morning |evening |night |daily )?(?:meds?|medicines?|medications?|pills|vitamins|supplements?)\b/.test(q) && !/\byesterday|last night\b/.test(q)) { let all = 0, got = 0; const st = suppState(day); suppActive().forEach(x => suppSlots(x).forEach(k => { all++; if (st[x.id + '|' + k]) got++; })); if (all) return llLi('llkind', 'supp', 'Supplements', got === all ? 'All taken' : got + ' of ' + all + ' taken', 'chev', '<em class="ll-ki">' + ic('pill') + '</em>'); }
     if (!plain && /\bslept\b/.test(q)) return llLi('llpage', 'night-tag', 'Tag last night', '', 'chev', '<em class="ll-ki">' + ic('moon') + '</em>');
     if (term.length >= 4 && !plain) {
       const r = hear(term);
@@ -8552,7 +8554,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (/^(?:(?:walked |did |took )?\d[\d,]*k? steps|steps \d[\d,]*)(?: today)?$/.test(q)) return '<p class="muted ll-cant">Your phone fills in the steps.</p>';
     if (/^tag last night$/.test(q)) return llLi('llpage', 'night-tag', 'Tag last night', '', 'chev', '<em class="ll-ki">' + ic('moon') + '</em>');
     // Going to bed and waking up come from the ring: the night it has is shown, and nothing is made up when it has none.
-    if (/^(?:i )?(?:went to (?:bed|sleep)|(?:got )?in bed|fell asleep|asleep|lights out|woke(?: up)?|got up|got out of bed|up)(?: (?:at|by|around|about))? \d{1,2}(?::?[0-5]\d)?(?: ?[ap]m)?(?: (?:today|last night|this morning))?$/.test(q)) {
+    if (/^(?:i )?(?:(?:went to (?:bed|sleep)|(?:got )?in bed|fell asleep|asleep|lights out|woke(?: up)?|got up|got out of bed|up|slept)(?: (?:at|by|around|about|from))? \d{1,2}(?::?[0-5]\d)?(?: ?[ap]m)?(?: (?:today|last night|this morning))?(?:,? (?:and |then )?(?:i )?(?:to |until |till )?|$)){1,3}$/.test(q) || /^(?:i )?(?:slept|sleep|asleep) (?:from )?\d{1,2}(?::?[0-5]\d)?(?: ?[ap]m)? ?(?:to|until|till|-) ?\d{1,2}(?::?[0-5]\d)?(?: ?[ap]m)?$/.test(q)) {
       const r = S.days[d] || {}, has = r.bedStart && r.bedEnd;
       return has ? llLi('llnight', d, 'Last night', clock(r.bedStart.slice(11, 16)) + ' to ' + clock(r.bedEnd.slice(11, 16)), 'chev', '<em class="ll-ki">' + ic('moon') + '</em>') : '<p class="muted ll-cant">Your ring fills in the night.</p>';
     }
@@ -8609,6 +8611,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (/^(?:(?:open |show |go to )?(?:the )?settings?|dark mode|light mode|theme|export(?: (?:my )?data)?|back ?up|restore|import|notifications?|units|log ?out|delete (?:all )?my data)$/.test(q)) return llLi('llset', '', 'Settings', '');
     if (/^(?:(?:add|write|new|make|log) (?:an? |my )?(?:note|journal(?: entry)?|diary)|note to self)$/.test(q)) return llLi('llkind', 'note', 'Journal', '', 'chev', '<em class="ll-ki">' + ic('pen') + '</em>');
     if (/^(?:add|new|make|log|create) (?:an? |my )?tags?$/.test(q)) return llLi('llkind', 'tag', 'Tag', '', 'chev', '<em class="ll-ki">' + ic('tag') + '</em>');
+    if (/^(?:i )?(?:did |do )?(?:my |some )?(?:breathing|breathwork|breathing exercises?|deep breaths?)$/.test(q)) return llLi('llkind', 'breathe', 'Breathe', '', 'chev', '<em class="ll-ki">' + ic('wind') + '</em>');
     if (d !== today()) return '';
     const open = () => llPlan(d).filter(o => !o.done);
     if (/^what(?:[’']?s| is| do i have)? (?:still )?(?:left|missing|due|next|open)(?: (?:today|to (?:do|log|take)))*\??$/.test(q)) { const l = open(); return '<p class="muted ll-cant">' + (l.length ? esc(l.map(o => o.name).join(', ')) : 'Nothing left today.') + '</p>'; }
