@@ -1032,6 +1032,7 @@
       var r = S.days[d]; if (!r || !r.moves) return;
       r.moves.forEach(function (m) {
         var id = WK.idOf(m); if (seen[id] || WK.isWalk(m)) return;
+        if (S.workout && stampOf(S.workout.t0) < m.end && m.start < stampOf(S.workout.endAt || Date.now())) return; // the one being timed here is not saved yet
         if (!S.log.some(function (x) { return WK.covers(x, m, S.log); })) out.push({ id: id, day: d, m: m });
       });
     });
@@ -1062,7 +1063,7 @@
       catch (e) { toast(e.message); }
     } else if (a === 'mv-no') toast('Okay, not logged');
     S.moveSeen[id] = Date.now();
-    var cut = Date.now() - 7 * 864e5; Object.keys(S.moveSeen).forEach(function (k) { if (S.moveSeen[k] < cut) delete S.moveSeen[k]; });
+    var cut = Date.now() - 15 * 864e5; Object.keys(S.moveSeen).forEach(function (k) { if (S.moveSeen[k] < cut) delete S.moveSeen[k]; });
     save(); haptic(); render();
   }
   /* ---------- a night still going (0.137) ----------
