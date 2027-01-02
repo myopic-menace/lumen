@@ -2,7 +2,7 @@
 
 Makes `assets/web/js/stagesnet.js`. Needs Python with numpy, scipy and torch, Node and about 2 GB free. What it is and how well it does: `docs/SLEEP-STAGES.md`.
 
-Work in an empty folder with these files in `code/`, next to empty `data/ch`, `ext`, `js` folders:
+Work in an empty folder with these files in `code/`, next to empty `data/ch`, `ext`, `js`, `resp` folders:
 
 1. Put each night's `channels.tsv` (psg as `<n>p.tsv`, headband as `<n>h.tsv`), events (`<n>e.tsv`) and `participants.tsv` from OpenNeuro `ds005555` in `data/ch`.
 2. `python3 extract.py b 1 2 ... 128` and `python3 extract.py h 1 ... 154` download the nights one by one and keep only beats, movement and the experts' stages in `ext`.
