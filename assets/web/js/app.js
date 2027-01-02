@@ -289,7 +289,7 @@
         retryWrite = true;
         var banner = document.getElementById('unsaved'); if (banner) banner.hidden = false;
       }
-      toast('Could not save: ' + e.message);
+      toast('Couldn\'t save: ' + e.message);
       return false;
     }
     retryWrite = false;
@@ -3380,6 +3380,8 @@
      reading, and any Settings page. Picking a result goes where its usual row goes; the search itself keeps nothing. */
   let jumpQ='', jumpHits=[];
   function findBtn() { return '<button class="iconbtn find" data-act="au-jump" aria-label="Search Lumen">'+ic('search')+'</button>'; }
+  // Everyday words for a reading that its own line does not say.
+  const JUMP_KEYS={spo2:' spo2 snoring sleep apnea',bdi:' snoring snore sleep apnea',rem:' dreams dreaming'};
   function jumpPlaces() {
     const P=[], add=(g,t,sub,icon,tone,keys,run)=>P.push({g,t,sub,icon,tone,keys:keys||'',run});
     const score=k=>()=>{ go('today'); ringSel=k; sheet='score'; sheetIn=true; render(); };
@@ -3402,20 +3404,21 @@
     if (!S.sample) add('Go to','Balance and mobility','Five moves after the gym, and the one-leg stand','walk','violet','balance mobility stretch stretching flexibility one leg stand test hip ankle',()=>metAct('mopen','balance'));
     if (!S.sample) add('Go to','Longevity roadmap','Your steps this week, blood work and fitness check','flag','aqua','this week roadmap focus plan goal longevity look-back fitness check',()=>{ go('today'); metAct('mopen','roadmap'); });
     // Each Health page by its own name. Bathroom and care stays out: private things are not put forward here.
-    if (!S.sample) { const say={sleep:'nights bedtime nap',heart:'recovery hrv pulse resting heart rate readiness illness temperature oxygen stress',bp:'bp systolic diastolic hypertension pressure',move:'steps cardio activity calories',fit:'vo2 strength push-ups grip lifting fitness test',food:'nutrition diet protein calories',body:'waist body fat bmi',labs:'labs blood test cholesterol ldl hdl triglycerides a1c glucose vitamin d',mind:'energy stress feelings'};
+    if (!S.sample) { const say={sleep:'nights bedtime nap',heart:'recovery hrv pulse resting heart rate readiness illness temperature oxygen stress',bp:'bp systolic diastolic hypertension pressure',move:'steps cardio activity calories',fit:'vo2 strength push-ups grip lifting fitness test',food:'nutrition diet protein calories',body:'waist body fat bmi',labs:'labs blood test cholesterol ldl hdl triglycerides a1c glucose vitamin d',mind:'energy stress feelings anxiety anxious worry depression depressed sad'};
       SUBJ.filter(x=>!x.quiet).forEach(x=>add('Go to',x.n,'Health page',x.ic,x.c,say[x.k]+' health',trend('vtopic',x.k)));
       add('Go to','Saved foods and recipes','Everything you saved to log again','food','teal','foods recipe recipes meals favorites',()=>{ go('log'); LLA.llpage('fopen|food'); });
       add('Go to','Appointment summary','To show a doctor','clip','aqua','doctor visit clinic appointment medicines medications list',()=>{ go('log'); LLA.llpage('fopen|care'); careAct('fkgo','visit'); }); }
     add('Go to','What would help','What costs your scores the most','bars','teal','points score sleep readiness movement improve costing tips',trend('vtab','help'));
     if (dayList().length) { add('Go to','Long-term stress','The last month against your usual','heart','rose','chronic stress strain burnout resilience cumulative long term',()=>metAct('mopen','strain')); add('Go to','Body clock','When sleep comes by itself','moon','peri','chronotype early bird night owl natural sleep timing ideal bedtime',()=>metAct('mopen','clock')); }
     add('Go to','Sleep coach','One wake time, and a six-week program','moon','peri','insomnia cbt-i cbti trouble sleeping awake at night wake time program',()=>metAct('mopen','coach')); add('Go to','This week against your usual','Sleep, recovery and movement','cal','teal','overview trend week',trend('vusual',''));
+    if (!S.sample) add('Go to','Log','What you logged, to change or delete','grid','teal','entry entries logged history',()=>go('log'));
     add('Go to','Targets','Where this week stands','target','teal','goals',trend('vtab','targets'));
     add('Go to','What affects you','Patterns from your own days','spark','violet','correlations patterns experiment test compare cause why',trend('vtab','patterns'));
     add('Go to','Every number','Pinned readings and charts','grid','teal','all metrics charts readings explore',trend('vbrowse',''));
-    add('Go to','Look back','This week, last week, months and workouts','cal','teal','past history recap calendar',trend('vtab','back'));
+    add('Go to','Look back','This week, last week, months and workouts','cal','teal','past history recap calendar year yearly',trend('vtab','back'));
     if (hasWeek()) add('Go to','Last week','Against the week before','cal','violet','look back recap',()=>{ go('trends'); trendAct('vlastweek',''); });
     add('Go to','By month','Against the month before','cal','aqua','monthly month look back',()=>{ range='month'; monSel=null; go('trends'); });
-    AREAS.filter(A=>A[0]!=='gut' && A[0]!=='sexual').forEach(A=>areaKeys(A).forEach(k=>{ if (TM[k]) add('Go to',TM[k].name,(subjFor(k) ? subjFor(k).quiet ? subjFor(k).s : subjFor(k).n : A[1])+' chart',A[2],A[3],(TM[k].say||'')+(k==='spo2' ? ' spo2' : ''),trend('vopen',A[0]+':'+k)); }));
+    AREAS.filter(A=>A[0]!=='gut' && A[0]!=='sexual').forEach(A=>areaKeys(A).forEach(k=>{ if (TM[k]) add('Go to',TM[k].name,(subjFor(k) ? subjFor(k).quiet ? subjFor(k).s : subjFor(k).n : A[1])+' chart',A[2],A[3],(TM[k].say||'')+(JUMP_KEYS[k]||''),trend('vopen',A[0]+':'+k)); }));
     // What sits inside a settings page opens with its fold open.
     if (QZ.setupDone(S)) add('Settings','Sleep times','Usual wake-up and bedtime','moon','peri','usual wake up time bedtime bed hours schedule',()=>{ toSettings('you'); foldKept['goal:sleep']=1; render(); });
     add('Settings','About you','Age, sex, smoking, altitude','grid','peri','age birthday birth date born sex male female gender smoke smoking smoker tobacco altitude elevation maximum max heart rate zones profile',()=>{ toSettings('you'); goalMore=true; render(); const el=document.querySelector('[data-fold="goal:rare"]'); if (el && el.scrollIntoView) el.scrollIntoView({block:'start'}); });
@@ -3438,7 +3441,9 @@
     return (named.length ? named : all).map(w=>JUMP_SAME[w]||(/[^s]s$/.test(w) && w.length>5 ? w.slice(0,-1) : w));
   }
   function jumpList() {
-    const q=jumpQ.trim().toLowerCase(); jumpHits=[];
+    const typed=jumpQ.trim().toLowerCase(), bare=typed.replace(/^(?:add|log|edit|change|delete|remove|enter|start|stop)\s+(?:(?:a|an|my|the|new)\s+)?(?!all\b|every|data|records)(?=\S{3})/,''); jumpHits=[];
+    // "Add supplement" and "edit weight" are about the supplement and the weight.
+    const places=jumpPlaces(), q=places.some(p=>p.t.toLowerCase().startsWith(typed)) ? typed : bare;
     if (!q) return '<p class="hint jump-hint">Find something to log, any screen or reading, or a setting. Try sleep, coffee or ring.</p>';
     const words=jumpWords(q), whole=words.join(''), core=words.join(' ');
     // Words in any order, each from the start of a word: "how did I sleep", "last workout", "bed time".
@@ -3451,7 +3456,7 @@
       if (t.startsWith(core)) return 2.1; if (t.includes(core)) return 2.2;
       const starts=w=>(' '+all.replace(/[-()·/,.']/g,' ')).includes(' '+w);
       return words.length && words.every(starts) ? 3 : words.length>1 && starts(whole) ? 4 : words.length>1 && words.some(w=>w.length>2 && starts(w)) ? 5 : 9; };
-    const found=jumpPlaces().map(p=>({p,r:rank(p)})).filter(x=>x.r<9).sort((a,b)=>a.r-b.r);
+    const found=places.map(p=>({p,r:rank(p)})).filter(x=>x.r<9).sort((a,b)=>a.r-b.r);
     // A place that has only one of the words is offered when nothing has them all.
     const once={}, hits=found.filter(x=>x.r<5 || found[0].r===5).map(x=>x.p).filter(p=>{ const k=p.t+'|'+p.sub; return !once[k] && (once[k]=1); });
     // A question is never a food, and the name of a page is not a food that sounds like it.
@@ -6739,8 +6744,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
      Private areas (bathroom, sexual health) are never offered here. */
   var SET_SYN = { you: 'goals units metric imperial lb kg pounds kilograms inches setup sleep step steps weight calories menstrual cycle period menopause glp medication', wind: 'night mode colors dark bedtime wind down sleep nudge reminder evening notification grayscale greyscale gray phone away',
     alerts: 'check-in checkin evening review notification alert notify mute quiet hours morning weekly summary sitting still heart rate bundle', mode: 'push normal minimum viable rest day gear',
-    away: 'travel trip vacation holiday mute', ring: 'ring pair battery sync bluetooth', strap: 'chest strap belt heart rate monitor polar garmin wahoo bluetooth workout', findring: 'lost missing where locate ring', hc: 'health connect sync steps import google fit samsung fitbit permission', food: 'food lookup barcode scan online usual meals usuals',
-    export: 'export backup restore import delete erase clear everything all records privacy data github folder csv spreadsheet encrypted encryption password passphrase', aishare: 'ai assistant chat share send file claude chatgpt gemini', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
+    away: 'travel trip vacation holiday mute', ring: 'ring pair unpair battery sync bluetooth reset forget', strap: 'chest strap belt heart rate monitor polar garmin wahoo bluetooth workout', findring: 'lost missing where locate ring', hc: 'health connect sync steps import google fit samsung fitbit permission', food: 'food lookup barcode scan online usual meals usuals',
+    export: 'export backup restore import delete erase clear reset everything all records privacy data github folder csv spreadsheet encrypted encryption password passphrase', aishare: 'ai assistant chat share send file claude chatgpt gemini', hidden: 'hidden suggestions dismissed never show again undo', about: 'scores methods how' };
   function searchJumps(words) {
     words = words.filter(function (w) { return w.length > 2; });
     if (!words.length) return [];
@@ -12040,7 +12045,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   // Toast for a failed sync, unless the screen already shows the reason with its button.
   function ringSay() {
     var w = ringWhy(); if (!w) return;
-    if (tab === 'data' && setSub === 'ring' || tab === 'today' && !met && !panel && cur === today() && ringNote()) return;
+    if (tab === 'data' && (setSub === 'ring' || !setSub && w.blocked) || tab === 'today' && !met && !panel && cur === today() && ringNote()) return;
     if (w.kind === 'none') toast(w.title + '. ' + w.text);
     else toastUndo(w.title + '. ' + w.text, function () { ringFix(w.act); }, w.short);
   }
