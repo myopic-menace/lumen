@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.166.0}"
-CODE="${CODE:-226}"
+VERSION="${VERSION:-0.167.0}"
+CODE="${CODE:-227}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -156,6 +156,8 @@ javac -nowarn -d $B/dtest src/com/ev/lumen/RingProto.java src/com/ev/lumen/DayHr
 java -cp $B/dtest com.ev.lumen.DayHrTest 2>&1 | grep -v JAVA_TOOL
 javac -nowarn -d $B/ftest src/com/ev/lumen/Fired.java test/FiredTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/ftest com.ev.lumen.FiredTest 2>&1 | grep -v JAVA_TOOL
+javac -nowarn -d $B/wtest src/com/ev/lumen/RingPower.java test/RingPowerTest.java 2>&1 | grep -v JAVA_TOOL || true
+java -cp $B/wtest com.ev.lumen.RingPowerTest
 javac -nowarn -d $B/stest src/com/ev/lumen/StrapProto.java test/StrapProtoTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/stest com.ev.lumen.StrapProtoTest 2>&1 | grep -v JAVA_TOOL
 

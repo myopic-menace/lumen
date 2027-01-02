@@ -55,6 +55,6 @@ A = open(S); A.click('llkind', 'food'); A.click('llfood', f.id); check('today ne
 // Health: weight opens where there is a chart.
 S = base(); for (let i = 3; i < 60; i += 9) LS.add(S, 'weight', { kg: 80 + i / 30 }, { at: ago(i) + 'T07:00' });
 A = open(S); A.tab('trends'); A.click('vtopic', 'body'); check('weight starts at 30 days and says so', /Weight · 30 days/.test(A.text()) && !/data-range="7"/.test(A.html()) && /hl-chart/.test(A.html()) && /Mar 15/.test(A.text()), A);
-A.range('90'); check('90 days still works', /data-range="90" aria-pressed="true"/.test(A.html()), A); A.range('30'); A.click('vopen', 'body:weight'); check('so does its chart', /data-range="30" aria-pressed="true"/.test(A.html()), A);
+A.range('90'); check('90 days still works', /data-range="90" aria-pressed="true"/.test(A.html()), A); A.range('30'); A.click('vopen', 'body:weight'); check('so does its chart', /data-id="30" class="on" aria-pressed="true"/.test(A.html()), A);
 check('no errors', !A.errors.length, A);
 console.log(n + ' checks passed: logmore');

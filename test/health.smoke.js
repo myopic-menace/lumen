@@ -72,7 +72,7 @@ const title = A => (/<h1[^>]*>(.*?)<\/h1>/.exec(A.html()) || [])[1];
 const A = open(full()); A.click('vbrowse'); SUBJ.forEach(k => { if (links(A).some(l => l[0] === 'vgrp' && l[1] === k)) A.click('vgrp', k); });
 const rows = links(A).filter(l => l[0] === 'vopen').map(l => l[1]), star = 3, names = rows.slice(star);
 check('no number is listed twice', new Set(names).size === names.length && names.length >= 25, names.filter((x, i) => names.indexOf(x) !== i));
-names.forEach(id => { A.click('vopen', id); check(id + ' opens its chart', /class="ex-name"/.test(A.html()) && clean(A), A.text()); A.back(); check('Back from ' + id + ' is the full list', title(A) === 'Every number'); });
+names.forEach(id => { A.click('vopen', id); check(id + ' opens its chart', /data-act="vrange"/.test(A.html()) && /data-act="vstar"/.test(A.html()) && clean(A), A.text()); A.back(); check('Back from ' + id + ' is the full list', title(A) === 'Every number'); });
 // Search finds every page of Health by its name, first.
 ['Every number', 'Targets', 'What affects you', 'Whole health', 'Look back', 'Last week', 'By month', 'Workout recap'].forEach(name => {
   A.tab('today'); A.click('au-jump'); A.els.jlist = { innerHTML: '' }; A.els.view.handlers.input({ target: { id: 'jq', value: name.toLowerCase() } }); A.flush(); const list = A.els.jlist.innerHTML, at = list.indexOf('<b>' + name + '</b>'), food = list.indexOf('jump-log');

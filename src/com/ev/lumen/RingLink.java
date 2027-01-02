@@ -158,6 +158,16 @@ final class RingLink {
         try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(v.getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); }
         if (!tmp.renameTo(f)) throw new java.io.IOException("Could not save " + name);
     }
+    /* The charge, and the last 80 of them with their times, for how fast it runs down (RingPower). */
+    static void charge(Context c, int pct) throws Exception {
+        write(c, "battery", String.valueOf(pct));
+        if (pct < 0) return;
+        String s = read(c, "batteryLog");
+        String[] l = s == null || s.isEmpty() ? new String[0] : s.split("\n");
+        StringBuilder sb = new StringBuilder();
+        for (int i = Math.max(0, l.length - 79); i < l.length; i++) sb.append(l[i]).append('\n');
+        try { write(c, "batteryLog", sb.append(System.currentTimeMillis() / 1000).append(' ').append(pct).toString()); } catch (Exception ignored) { } // only a guess is lost
+    }
     static long cursor(Context c) { try { return Long.parseLong(read(c, "cursor")); } catch (Exception e) { return 0; } }
 
     static boolean paired(Context c) {
@@ -771,7 +781,7 @@ final class RingLink {
         lap("measurements");
         trace(ctx, "Pairing finished, battery " + b);
         write(ctx, "paired", "1");
-        write(ctx, "battery", String.valueOf(b));
+        charge(ctx, b);
         // The sync that follows would set the same four measurements again; today's are done when the ring answered each.
         if (all) try { write(ctx, "featuresOn", new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date())); } catch (Exception ignored) { }
         return b;
@@ -828,7 +838,7 @@ final class RingLink {
                         ensureFeatures();
                         syncTime();
                         rd.res.battery = battery();
-                        write(ctx, "battery", String.valueOf(rd.res.battery));
+                        charge(ctx, rd.res.battery);
                     }
                     lap("setup");
                     rd.begun = true;

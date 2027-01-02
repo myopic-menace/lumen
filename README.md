@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.166.0** · [Amounts come out right](releases/notes-0.166.0.md)
+**0.167.0** · [Fairer scores, one page per number](releases/notes-0.167.0.md)
 
 **0.159.0** · [Breathing rate from your heartbeats](releases/notes-0.159.0.md)
 
@@ -247,7 +247,7 @@ Bluetooth (after the ring is factory reset and paired with Lumen), or imports th
   read and write on that one repo), on demand or once a day. Lumen refuses public repositories.
   Data model and export layout: `docs/BACKEND.md`.
 - **Permissions:** Bluetooth (Nearby devices, never location) for the ring. Camera only while scanning a
-  barcode or while the bathroom photo helper is open (one frame, read in memory, never saved). Health Connect access, asked for once when Lumen first opens with records in it: writing, so other apps can read what you log and what the ring measured, and reading, so nothing another app already has is written twice. A no is kept, and Settings can change it. Sexual activity has its own switch, off until you turn it on; bathroom, cycle, GLP-1, supplements and care are never written. Location only if you turn on the cardio fitness estimate, and only during a walk or run you start in Lumen: it gives the distance and the height, and the places are never saved. Physical activity (step counter) only for move nudges, asked when you switch them on. Internet only for the GitHub
+  barcode or while the bathroom photo helper is open (one frame, read in memory, never saved). Health Connect access, asked for once when Lumen first opens with records in it: writing, so other apps can read what you log and what the ring measured, and reading, so nothing another app already has is written twice. A no is kept, and Settings can change it. Sexual activity has its own switch, off until you turn it on; bathroom, cycle, GLP-1, supplements and care are never written. Health Connect's background reading is asked for once when the Activity widget is on the home screen, so its steps stay fresh while Lumen is closed. Location only if you turn on the cardio fitness estimate, and only during a walk or run you start in Lumen: it gives the distance and the height, and the places are never saved. Physical activity (step counter) only for move nudges, asked when you switch them on. Internet only for the GitHub
   export (off until you turn it on) and food search and barcode lookup (on since 0.7, sends only the search words or
   barcode, can be turned off in the Data tab). On GrapheneOS you can also switch off
   Lumen's Network permission.

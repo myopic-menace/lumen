@@ -41,13 +41,19 @@ import java.util.Calendar;
    Daytime ring reads (0.51): every 30 minutes in the chosen hours; after reads that miss the ring, every hour, then
    every two hours, until one works (DayHr.waitMinutes).
 
+   Ring battery (0.167): an hour and a half before bed the ring is read once if that hasn't happened lately, and one
+   notification comes when its charge won't last until the usual wake time (RingPower). Nothing is said otherwise.
+
+   Steps (0.167): with the Activity widget on the home screen and Android's permission to read Health Connect in the
+   background, a look every half hour; only when the count moved does Lumen's page bring the widget up to date.
+
    Settings come from the app in bg.json: { move: { on, after, from, to, steps, quietUntil }, morning: { on, at }, busyUntil }. */
 public final class Background extends BroadcastReceiver {
-    static final String ACT_MOVE = "com.ev.lumen.MOVE_CHECK", ACT_MORNING = "com.ev.lumen.MORNING";
+    static final String ACT_MOVE = "com.ev.lumen.MOVE_CHECK", ACT_MORNING = "com.ev.lumen.MORNING", ACT_POWER = "com.ev.lumen.POWER";
     static final String CHANNEL_MOVE = "move";
-    static final int JOB_RING = 41, JOB_DAY = 43;
+    static final int JOB_RING = 41, JOB_DAY = 43, JOB_POWER = 44, JOB_STEPS = 45;
     private static volatile boolean reading = false; // the morning read is under way
-    static final String CHANNEL_HR = "hr";
+    static final String CHANNEL_HR = "hr", CHANNEL_POWER = "power";
 
     static JSONObject cfg(Context c) { return Phone.readJson(c, "bg.json"); }
 
@@ -63,6 +69,8 @@ public final class Background extends BroadcastReceiver {
         // Only what decides when they run: the heart rate to nudge at moves with the readings, and a workout sets busyUntil.
         if (!when(was, "morning", "on", "at").equals(when(o, "morning", "on", "at")) || js.getPendingJob(JOB_RING) == null) scheduleRing(c, false);
         if (!when(was, "hr", "on", "from", "to").equals(when(o, "hr", "on", "from", "to")) || js.getPendingJob(JOB_DAY) == null) scheduleDay(c);
+        schedulePower(c);
+        scheduleSteps(c);
     }
     private static String when(JSONObject cfg, String part, String... keys) {
         JSONObject o = cfg.optJSONObject(part);
@@ -364,6 +372,102 @@ public final class Background extends BroadcastReceiver {
         @Override public boolean onStopJob(JobParameters p) { Read r = read; if (r != null) r.cut(); scheduleDay(getApplicationContext()); return false; }
     }
 
+    /* ---------- will the ring last the night (0.167) ---------- */
+    private static long nextAt(int minute, long now) {
+        Calendar k = Calendar.getInstance(); k.setTimeInMillis(now);
+        k.set(Calendar.HOUR_OF_DAY, minute / 60); k.set(Calendar.MINUTE, minute % 60); k.set(Calendar.SECOND, 0); k.set(Calendar.MILLISECOND, 0);
+        if (k.getTimeInMillis() <= now) k.add(Calendar.DAY_OF_MONTH, 1);
+        return k.getTimeInMillis();
+    }
+    static void schedulePower(Context c) {
+        AlarmManager am = c.getSystemService(AlarmManager.class);
+        PendingIntent pi = PendingIntent.getBroadcast(c, 14, new Intent(c, Background.class).setAction(ACT_POWER), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        JSONObject pw = cfg(c).optJSONObject("power");
+        if (pw == null || !pw.optBoolean("on")) { am.cancel(pi); return; }
+        // Exact where allowed: an alarm Android brings late could be moved to tomorrow by a save in between.
+        long at = nextAt(pw.optInt("at", 1230), System.currentTimeMillis());
+        try {
+            if (am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        } catch (RuntimeException e) { App.logError(c, "ring battery alarm: " + e); }
+    }
+    private static void powerNow(Context c) {
+        JobInfo j = new JobInfo.Builder(JOB_POWER, new ComponentName(c, PowerJob.class)).setExpedited(true).build();
+        JobScheduler js = c.getSystemService(JobScheduler.class);
+        try { if (js.schedule(j) == JobScheduler.RESULT_SUCCESS) return; } catch (Exception e) { App.logError(c, "ring battery job: " + e); }
+        js.schedule(new JobInfo.Builder(JOB_POWER, new ComponentName(c, PowerJob.class)).setOverrideDeadline(15 * 60000L).build());
+    }
+    public static final class PowerJob extends JobService {
+        private volatile Read read;
+        @Override public boolean onStartJob(final JobParameters p) {
+            final Context c = getApplicationContext();
+            final JSONObject pw = cfg(c).optJSONObject("power");
+            if (pw == null || !pw.optBoolean("on") || !RingLink.paired(c) || RingLink.read(c, "handback") != null || dayKey().equals(RingLink.read(c, "powerDay"))) return false;
+            final Read rd = read = new Read();
+            new Thread(new Runnable() { @Override public void run() {
+                try {
+                    String last = RingLink.read(c, "lastSync");
+                    if ((last == null || System.currentTimeMillis() - Long.parseLong(last) > 2 * 3600000L) && !RingLink.BUSY.get() && !busy(c)) rd.sync(c);
+                } catch (Exception e) { App.logError(c, "evening ring read: " + e.getMessage()); } // the last reading of today still says enough
+                try {
+                    long now = System.currentTimeMillis();
+                    int left = rd.over ? -1 : RingPower.low(RingLink.read(c, "batteryLog"), now / 1000, nextAt(pw.optInt("until", 420), now) / 1000);
+                    if (left >= 0) { mark(c, "powerDay"); power(c, left); }
+                } catch (Exception e) { App.logError(c, "ring battery: " + e); }
+                jobFinished(p, false);
+            } }, "lumen-power-job").start();
+            return true;
+        }
+        @Override public boolean onStopJob(JobParameters p) { Read r = read; if (r != null) r.cut(); return true; }
+    }
+    static void power(Context c, int left) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(CHANNEL_POWER, "Ring won't last the night", NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Notification n = new Notification.Builder(c, CHANNEL_POWER)
+            .setSmallIcon(R.drawable.ic_mono)
+            .setContentTitle("Charge your ring before bed")
+            .setContentText("About " + left + "% left, which won't last the night.")
+            .setAutoCancel(true)
+            .setTimeoutAfter(5 * 3600000L)
+            .setContentIntent(PendingIntent.getActivity(c, 14, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT))
+            .build();
+        try { nm.notify(7014, n); } catch (SecurityException e) { App.logError(c, "ring battery notify: " + e.getMessage()); }
+    }
+
+    /* ---------- steps on the widget while Lumen is closed (0.167) ---------- */
+    static boolean stepsWanted(Context c) { return ActivityWidget.any(c) && HealthImport.background(c); }
+    static void scheduleSteps(Context c) {
+        JobScheduler js = c.getSystemService(JobScheduler.class);
+        boolean want = stepsWanted(c), have = js.getPendingJob(JOB_STEPS) != null;
+        if (!want) { if (have) js.cancel(JOB_STEPS); return; }
+        if (have) return;
+        try { js.schedule(new JobInfo.Builder(JOB_STEPS, new ComponentName(c, StepsJob.class)).setPeriodic(30 * 60000L).setRequiresBatteryNotLow(true).setPersisted(true).build()); }
+        catch (Exception e) { App.logError(c, "steps job: " + e); }
+    }
+    public static final class StepsJob extends JobService {
+        @Override public boolean onStartJob(final JobParameters p) {
+            final Context c = getApplicationContext();
+            if (BgScore.appOnScreen || busy(c) || !stepsWanted(c)) return false; // Lumen open keeps them fresh itself
+            new Thread(new Runnable() { @Override public void run() {
+                boolean moved = false; final JSONObject now = new JSONObject();
+                try {
+                    JSONObject was = Phone.readJson(c, "steps.json");
+                    long n = HealthImport.stepsToday(c);
+                    moved = n > 0 && (!dayKey().equals(was.optString("day")) || Math.abs(n - was.optLong("n")) >= 50);
+                    now.put("day", dayKey()).put("n", n);
+                } catch (Exception e) { App.logError(c, "steps in the background: " + e); }
+                if (!moved) { jobFinished(p, false); return; }
+                BgScore.run(c, false, new BgScore.Done() { @Override public void done(boolean wait) {
+                    try { Phone.writeJson(c, "steps.json", now); } catch (Exception e) { App.logError(c, "steps mark: " + e); }
+                    jobFinished(p, false);
+                } });
+            } }, "lumen-steps-job").start();
+            return true;
+        }
+        @Override public boolean onStopJob(JobParameters p) { return false; } // the next half hour looks again
+    }
+
     static void checkHr(Context c, JSONObject hr) {
         int bpm = hr.optInt("bpm", 0);
         if (!hr.optBoolean("alert") || bpm <= 0) return;
@@ -404,7 +508,8 @@ public final class Background extends BroadcastReceiver {
             if (Intent.ACTION_TIMEZONE_CHANGED.equals(a)) noteZone(c);
             if (ACT_MOVE.equals(a)) moveCheck(c);
             else if (ACT_MORNING.equals(a)) { morningNow(c); return; }
-            else { scheduleRing(c, false); scheduleDay(c); } // BOOT_COMPLETED and app update: the job is persisted, set it again anyway. A new time zone moves the hours they run at
+            else if (ACT_POWER.equals(a)) { powerNow(c); schedulePower(c); return; }
+            else { scheduleRing(c, false); scheduleDay(c); schedulePower(c); scheduleSteps(c); } // BOOT_COMPLETED and app update: the job is persisted, set it again anyway. A new time zone moves the hours they run at
         } catch (Exception e) { App.logError(c, "background " + a + ": " + e); }
         scheduleMove(c);
     }

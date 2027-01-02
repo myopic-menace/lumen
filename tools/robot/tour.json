@@ -36,7 +36,7 @@
     { "name": "Patterns", "steps": ["Search Lumen", "type:what affects", "~^What affects you"], "see": "Sleep score by bedtime" },
     { "name": "Whole health", "steps": ["Search Lumen", "type:whole health", "~^Whole health Twelve"], "see": "of 12 rated" },
     { "name": "Workout recap", "steps": ["Search Lumen", "type:workout recap", "~^Workout recap Minutes"], "see": "Heart rate zones" },
-    { "name": "Last week", "steps": ["Search Lumen", "type:last week", "~^Last week Against"], "see": "week before" },
+    { "name": "Last week", "steps": ["Search Lumen", "type:last week", "~^Last week Against"], "see": "Best night" },
     { "name": "Month look-back", "steps": ["Search Lumen", "type:by month", "~^By month Against"], "see": "Best night" },
     { "name": "Long-term stress", "steps": ["Search Lumen", "type:long-term stress", "~^Long-term stress The"], "see": "earlier nights|own months" },
     { "name": "Body clock", "steps": ["Search Lumen", "type:body clock", "~^Body clock When"], "see": "natural sleep|nights" },

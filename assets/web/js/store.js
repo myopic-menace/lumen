@@ -292,8 +292,11 @@
     if (S.days && typeof S.days === 'object') Object.keys(S.days).forEach(function (d) {
       var r = S.days[d];
       if (r && r.src === 'ring' && r.sleepSource === 'ring' && r.stagesMissing && !r.nightFew && r.timeInBed > 0 && r.timeInBed < 3 * 3600)
-        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','ringDips','resp','respSource','respHow','tempC','tempHow','tempDev','tempDevSource','sleepSource'].forEach(function (k) { delete r[k]; });
+        ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','sleepStill','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrvHalf','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','ringDips','resp','respSource','respHow','tempC','tempHow','tempDev','tempDevSource','sleepSource'].forEach(function (k) { delete r[k]; });
     });
+    // 0.167: nights that already have Lumen's own stage estimate take their time asleep from it (score.js, stagesNight).
+    var SC = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null);
+    if (SC && S.days && typeof S.days === 'object') Object.keys(S.days).forEach(function (d) { SC.stagesNight(S.days[d]); });
     // 0.151.1: a saved food without a unit could be logged, and saved again, with the word "undefined" as its unit.
     S.log.concat(S.items.food).forEach(function (e) { if (e && e.unit === 'undefined') { if (e.type === 'food') e.unit = 'serving'; else delete e.unit; } });
     S.v = SCHEMA;

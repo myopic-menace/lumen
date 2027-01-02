@@ -91,7 +91,9 @@ back, a plus or a play (`ckBtn`).
 | A subject's page | the ways on are symbols (`hl-ways`), colored by rating | score, rating, what affects it, its own pages |
 | An empty subject | one line, one button | More: what would help and the ways on |
 | Health's More | one list | |
-| A number (`viewMetric`) | the number and its chart | stages, last 7 nights, score, what affects it, the night's other numbers |
+| A number (`numPage`, one page from Today and from Health) | the number, 7, 30, 90 days or Year, and its chart. "Your usual" is always the 30 days before | stages, highest and lowest with the average, by weekday, each night, what affects it, compare, other numbers |
+| Export and backup | save, restore, and a line for each kind of copy with On or Off. A copy that failed says Not saved and lies open | the settings of each copy |
+| Care | names, the day each was last logged, checkups due | reminder times, what the evening review asks |
 | All numbers | name and number, an arrow when away from usual | usual and chart |
 | Targets | done of goal, and Behind | why and notes behind "i"; Longer trends |
 | What affects you | the bedtime chart, what holds up | checked with nothing to report, discoveries, more patterns, how it works |
@@ -282,7 +284,7 @@ source and whether it held up.
   6.5 h. Before there is a normal, sleep is part of the early estimate. The words start at 80, 60, 47 and 40 (`READY`).
 - **Lives that change.** After a week of sleeping by day, two kinds of night lie over 4 hours apart and their middle is a time nobody slept, so the
   bedtime plan goes by one kind (`rhythm` in score.js), and the Sleep score says the times moved a lot. The night the clocks change is placed by the
-  clock. Days the ring sent nothing for (`ringGone`) are missing, not idle: Movement says so, is not held against the usual, and the roadmap names it.
+  clock. Days the ring sent nothing for (`ringGone`) are missing, not idle: Movement skips them, as it does the steps of a day the ring was off, says so, is not held against the usual, and the roadmap names it.
   A cycle day has no phase until two full cycles are known. test/lives.test.js
 - **Movement (7 days):** aerobic minutes 40, strength 25, steps 20, hard minutes 15. Anything that works the muscles counts as strength
   (`muscle.js`): hard work in full, lighter work half, on top of its aerobic minutes. Active calories earn nothing. A walk at

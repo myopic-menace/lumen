@@ -429,11 +429,11 @@
       } else { r.total = Math.round(n.parts ? n.parts.reduce(function (s, p) { return s + p.e - p.s; }, 0) : r.timeInBed); r.sleepEstimated = true; }
     }
 
-    /* Lumen's own estimate of the stages and of lying awake (stages.js). It is kept apart from the measured fields, so time
-       asleep, the scores, patterns and Health Connect don't read it. */
+    /* Lumen's own estimate of the stages and of lying awake (stages.js). Since 0.167 (Everett's yes, Jan 2 2027) the time
+       asleep comes from it too: it also notices lying awake but still. The stages themselves stay apart, as an estimate. */
     if (r.stagesMissing && !n.cut) {
       var ST = root.LumenStages || (typeof require === 'function' ? require('./stages.js') : null), se = ST && ST.read(ev, n);
-      if (se) r.stageEst = se;
+      if (se) { r.stageEst = se; var SC = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null); if (SC) SC.stagesNight(r); }
     }
 
     // Less than the night: known to be at least this long, so it is an estimate and has no score.
@@ -442,7 +442,7 @@
     r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null, r.latency);
     if (!r.wakes.length) delete r.wakes;
 
-    var rm = [], hr = [], br = [], tc = [], curve = [], hr6 = [], curve6 = [], sent = { window: n.est ? 'estimated' : 'ring', heart: 0, samples: 0, stages: ph.length >= 20 };
+    var rm = [], half = [], hr = [], br = [], tc = [], curve = [], hr6 = [], curve6 = [], sent = { window: n.est ? 'estimated' : 'ring', heart: 0, samples: 0, stages: ph.length >= 20 };
     // One event can hold several readings, the last taken at the event's time and the ones before it 5 minutes (heart)
     // or 30 seconds (temperature) apart. Each is placed at its own time, so the first and last minutes of the night
     // are right and the lowest 5 minutes are not averaged away with their neighbours.
@@ -454,7 +454,7 @@
           var at = e.ts - (e.hr.length - 1 - i) * 3000, x = e.hr[i], v = e.rmssd[i];
           if (!inWin(at)) continue;
           any = true;
-          if (v > 0 && v < 250) rm.push(v);
+          if (v > 0 && v < 250) { rm.push(v); var hh = Math.floor((at - n.start - 1) / 18000); (half[hh] = half[hh] || []).push(v); }
           if (x >= 25 && x <= 150) { hr.push(x); curve.push([pos(at), x]); }
         }
         if (any) sent.heart++;
@@ -477,7 +477,8 @@
     if (n.est && !rm.length && !hr.length) return null;
     // Nor is one with the hand moving half of the time: that was an evening in a chair.
     if (n.est && restless(ev, n.start, n.end) > 0.45) return null;
-    if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm) * 10) / 10; } // tenths: at 14 ms a whole one is 7%, half an ordinary night's wobble
+    if (rm.length) { r.hrvCount = rm.length; r.hrvSource = 'ring'; r.hrv = Math.round(mean(rm) * 10) / 10; r.hrvHalf = Array.from(half, function (h) { return h ? Math.round(mean(h) * 10) / 10 : 0; }); } // hrvHalf: each half hour's, for nights the ring stopped in (score.js, sameHours)
+    // tenths: at 14 ms a whole one is 7%, half an ordinary night's wobble
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
     var ox = oxygen(ev, n);
@@ -991,7 +992,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','nightFew','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','ringDips','resp','respSource','respHow','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','sleepStill','ringSent','nightCut','nightFew','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrvHalf','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','ringDips','resp','respSource','respHow','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
@@ -1051,7 +1052,7 @@
         NIGHT_KEYS.forEach(function (k) { delete r[k]; });
       }
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','nightFew','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','sleepStill','ringSent','nightCut','nightFew','hrvHalf','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes'].forEach(k => delete rec[k]);
       }
       if (r.spo2 !== undefined) { delete rec.spo2Est; delete rec.ringDips; if (rec.bdiSource === 'ring') ['bdi', 'bdiSource', 'bdiHow'].forEach(function (k) { delete rec[k]; }); }
       if (r.resp !== undefined) delete rec.respHow;
@@ -1087,14 +1088,15 @@
     return now;
   }
 
-  /* Stage estimates for nights saved before Lumen could make them. Only the estimate is added, to the same night (both ends
-     within half an hour), and nothing else of the day changes. */
+  /* Stage estimates for nights saved before Lumen could make them, and HRV by the half hour. Only these are added, to the
+     same night (both ends within half an hour), and the time asleep that comes from the stages; nothing else changes. */
   function addStages(days, built) {
     var n = 0, near = function (a, b) { return Math.abs(Date.parse(a) - Date.parse(b)) <= 18e5; };
     Object.keys(built).forEach(function (d) {
       var b = built[d], r = days[d]; if (!r || r.sleepSource !== 'ring' || !near(r.bedStart, b.bedStart) || !near(r.bedEnd, b.bedEnd)) return;
       if (typeof b.ringDips === 'number') r.ringDips = b.ringDips;
-      if (b.stageEst && r.stagesMissing) { r.stageEst = b.stageEst; n++; }
+      if (b.hrvHalf && r.hrvSource === 'ring' && !r.hrvHalf) r.hrvHalf = b.hrvHalf;
+      if (b.stageEst && r.stagesMissing) { r.stageEst = b.stageEst; n++; var SC = root.LumenScore || (typeof require === 'function' ? require('./score.js') : null); if (SC) SC.stagesNight(r); }
     });
     return n;
   }

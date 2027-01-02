@@ -179,7 +179,7 @@ details.more summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .vrow i { font-style: normal; color: var(--muted); font-size: 13px; }
 /* 0.9: monthly look-back */
 .monnav { margin: -4px 0 12px; } .monnav .btn { min-height: 38px; font-size: 14px; }
-.monlines { margin: 4px 0 8px; padding-left: 18px; } .monlines li { margin: 4px 0; font-size: 15px; }
+
 .monrow .k i.mch { display: block; font-style: normal; font-size: 13px; color: var(--muted); }
 .mch.better { color: var(--teal) !important; } .mch.worse { color: var(--rose) !important; } .mch.neutral { color: var(--peri) !important; }
 .monrow .v b { display: block; color: var(--text); font-weight: 600; font-size: 15px; } .monrow .v i { display: block; font-style: normal; font-size: 12px; }
@@ -579,8 +579,6 @@ button.tonight { display: block; width: 100%; text-align: left; color: var(--tex
 
 .cfoot { margin: 0; font-size: 13px; line-height: 1.4; color: var(--muted); }
 /* Trends: one change, then its chart */
-.chgv { display: block; margin: 6px 0 4px; font-size: 34px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
-.chgv small { font-size: 22px; font-weight: 650; letter-spacing: -.01em; } .chgv.none { color: var(--muted); }
 .chgline { margin: 0; font-size: 15px; line-height: 1.4; color: var(--text2); } .chgline.up { color: var(--teal); } .chgline.dn { color: var(--rose); }
 .cmp p { margin: 6px 0 0; font-size: 15px; line-height: 1.45; }
 .moves .k b, .moves .k i { display: block; } .moves .k i { margin-top: 2px; font-style: normal; font-size: 13px; color: var(--muted); }
@@ -590,7 +588,6 @@ button.tonight { display: block; width: 100%; text-align: left; color: var(--tex
 #tabs button { gap: 3px; }
 #tabs button.on svg .f { fill: currentColor; }
 @media (max-width: 360px) {
-  .chgv { font-size: 30px; }
 }
 
 /* 0.29: Care (Log > Care). One row on Log; nothing here is on Today. */
@@ -2175,8 +2172,6 @@ html .view.enter > :nth-child(n+6) { animation-delay: calc(var(--sk-stagger) * 5
 :is(.row2, .sk-pair, .cy-btns) > :is(.btn, .fab) .ic { width: 18px; height: 18px; flex: none; }
 :is(.row2, .sk-pair, .cy-btns, .df-row) > :is(.btn, .fab) { letter-spacing: .06em !important; }
 /* A standalone metric (the measure page's headline): 37px light, the gradient is the key number's. */
-.view .chgv { font: 300 37px/1.1 var(--sk-display) !important; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--sk-text); }
-.view .chgv small { color: var(--sk-muted); font: 400 15px var(--sk-body); }
 /* A habit's or a to-do's own name stays as it was typed, even where it is the sheet's heading. */
 /* Names and sentences someone wrote (a habit, a food, a trial, a goal) stay as typed where they head a page or sheet. */
 h2.df-name, .view h2.df-name { font: 400 19px/1.3 var(--sk-display) !important; letter-spacing: 0 !important; text-transform: none !important; }
@@ -2486,9 +2481,6 @@ html.sk-under.sk-moved body::before { opacity: 1; }
 .pt-part i { grid-column: 1 / -1; display: block; height: 7px; border-radius: 9px; overflow: hidden; background: rgba(255, 176, 200, .34); } .pt-part u { display: block; height: 100%; background: #B4C0FF; }
 .pt-part small { grid-column: 1 / -1; font-size: 13.5px; color: var(--sk-muted); } .pt-part.cap em b { color: #FFB0C8; }
 /* Explore: one card with the number, the chart and its range. */
-.view .glass.card.ex-card { padding: 15px 16px 6px; }
-.view .ex-card .kicker { font: 400 13.5px/1.4 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none; color: var(--sk-muted) !important; }
-.view .ex-card .chgline { margin: 2px 0 8px; } .view .ex-card .cfoot { margin-top: 6px; }
 .exkey { display: flex; flex-wrap: wrap; gap: 4px 16px; } .exkey span { display: flex; align-items: center; gap: 7px; }
 .exkey i.band { width: 16px; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--sk-a1) 24%, transparent); } .exkey i.goal { width: 16px; border-top: 2px dotted var(--sk-a1); }
 .ex-range { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 10px 0 12px; border-radius: var(--sk-r-btn); background: rgba(var(--sk-fg), .06); }
@@ -2540,9 +2532,6 @@ html:has(.view.review-open) #fade { display: none; }
 .lg-chart { display: block; width: 100%; height: auto; } .sheet .lg-chart { margin: 0 0 12px; }
 .pt-part i.off { background: var(--sk-track, rgba(255, 255, 255, .13)); }
 .lg-set { padding: 14px 0; border-top: 1px solid var(--sk-line); } .lg-set p { margin: 0 0 10px; font: 400 14.5px/1.4 var(--sk-body); color: var(--sk-muted); } .lg-set b { font-weight: 500; color: var(--sk-text); }
-.view .ex-name { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0 0 8px; }
-.view .ex-name h2 { flex: 1; min-width: 0; margin: 0; font: 500 21px/1.25 var(--sk-body) !important; letter-spacing: 0 !important; text-transform: none !important; }
-.view .ex-name .star { flex: none; background: none !important; border: 0 !important; box-shadow: none !important; }
 .view > .ex-sub { margin: 0 0 12px; }
 
 /* ==============================================================================================================
@@ -2562,7 +2551,7 @@ h2, .fhdr h2, .kicker, .setkick, .shead b, .sheet h2, .view .dlogh h2, .view .di
 .logfind, .jump-top .logsearch.jump-field, .logsearch { border-radius: var(--sk-r-pill) !important; }
 /* A page's own title is white; the sentences and names that lead a card are read, not labels, so they stay as written. */
 .fhdr h2:not(.ttlin) { font: 400 min(18px, 4.6vw)/1.3 var(--sk-display) !important; color: var(--sk-text) !important; }
-:is(.view .pt-bed, .view .pt-aff, .view .ex-week, .view .ex-name) h2, .view h2.week-lead, h2.df-name, .view h2.df-name { color: var(--sk-text) !important; }
+:is(.view .pt-bed, .view .pt-aff, .view .ex-week) h2, .view h2.week-lead, h2.df-name, .view h2.df-name { color: var(--sk-text) !important; }
 /* The small tiles name what they show in the same mint capitals, a little closer together so the words fit. */
 .view .sk-tile { padding: min(20px, 4.8vw) min(20px, 4.8vw) 0 !important; }
 :is(.logfind, .logsearch) .iconbtn { box-shadow: var(--sk-line-in) !important; }

@@ -74,6 +74,8 @@ jobs:
           java -cp verify/ftest com.ev.lumen.FiredTest
           javac -d verify/wtest src/com/ev/lumen/Dist.java test/DistTest.java
           java -cp verify/wtest com.ev.lumen.DistTest
+          javac -d verify/wtest src/com/ev/lumen/RingPower.java test/RingPowerTest.java
+          java -cp verify/wtest com.ev.lumen.RingPowerTest
           javac -d verify/stest src/com/ev/lumen/StrapProto.java test/StrapProtoTest.java
           java -cp verify/stest com.ev.lumen.StrapProtoTest
       - name: Pair and sync with a simulated ring

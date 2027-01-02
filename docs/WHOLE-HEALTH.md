@@ -15,8 +15,8 @@ Twelve areas on one wheel, opened from the top of Trends. `assets/web/js/whole.j
 | Area | Needs | Good from | Needs work from | Source |
 |---|---|---|---|---|
 | Sleep | 14 ring nights in 28 | 7 h, bedtime spread (SD) 40 min, 85% asleep in bed | 6 h, 80 min, 78% | AASM 2015 for hours; efficiency 85%, NSF 2017; spread is Lumen's guess, guided by Windred 2024 |
-| Heart and fitness | a VO₂ max test within a year or a timed mile within 90 days, age, sex | 75th percentile, lowest pulse asleep 58 | 25th, 70 | FRIEND tables (docs/LONGEVITY-ROADMAP.md); pulse cut-offs are Lumen's guess |
-| Daily movement | 14 days with steps, today left out | 8,000 steps and 150 active minutes | 4,000 and 60 | Paluch 2022 (steps count for a quarter more from 60); WHO 2020, hard minutes count twice |
+| Fitness | a VO₂ max test within a year or a timed mile within 90 days, age, sex | 75th percentile, lowest pulse asleep 58 | 25th, 70 | FRIEND tables (docs/LONGEVITY-ROADMAP.md); pulse cut-offs are Lumen's guess |
+| Movement | 14 days with steps, today left out | 8,000 steps and 150 active minutes | 4,000 and 60 | Paluch 2022 (steps count for a quarter more from 60); WHO 2020, hard minutes count twice |
 | Strength | strength logged in 90 days, two weeks of workouts | 40 min and about 2 days a week | 15 min, under 1 day | WHO 2020; Momma 2022 |
 | Blood pressure | 3 days in 30, both numbers | under 120/80 | 130 or 80 | AHA/ACC 2025, on a week's average |
 | Blood work | a cholesterol and a sugar result within a year | everything fine | anything for the doctor | longlabs.js |

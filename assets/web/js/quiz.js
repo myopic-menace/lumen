@@ -300,7 +300,8 @@
     if (S.wakeAnchor > 0) wake = S.wakeAnchor;
     // Sleep need and efficiency from nights read the same way as the newest: see sleepHow in score.js.
     var alike = SC().alike(D, keys.slice(-30));
-    var totals = alike.map(function (d) { return D[d].sleepEstimated ? 0 : D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
+    // Long nights while ill are not the need (0.167). sick is set by app.js, which knows the days logged as ill.
+    var totals = alike.filter(function (d) { return !(api.sick && api.sick(d)); }).map(function (d) { return D[d].sleepEstimated ? 0 : D[d].total; }).filter(function (v) { return v > 3 * 3600; }).sort(function (a, b) { return a - b; });
     var effs = alike.map(function (d) { return D[d].efficiency; }).filter(function (v) { return v >= 50 && v <= 100; });
     var goal = sleepGoal(S, today), need = goal ? goal : totals.length >= 5 ? med(totals.slice(totals.length >> 1)) : 8 * 3600;
     need = Math.max(7 * 3600, Math.min(9 * 3600, need));

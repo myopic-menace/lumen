@@ -169,13 +169,16 @@
      { how, hyp: "a4l22d18...", awake, light, deep, rem (seconds), latency }. hyp has one letter a half minute. */
   var KEPT = {};  // every sync reads the last nights again: the same readings give the same answer
   function read(ev, n) {
-    var k = Math.round((n.end - n.start) / (EP * 10)), key = [n.start, n.end, ev.length, ev.length && ev[ev.length - 1].ts].join();
+    var k = Math.round((n.end - n.start) / (EP * 10)), key = [n.start, n.end, ev.length, ev.length && ev[ev.length - 1].ts, n.parts ? n.parts.length : 0].join();
     if (KEPT[key] !== undefined) return KEPT[key] && Object.assign({}, KEPT[key]);
     if (k < 180 * 60 / EP || k > 2400) return null;
     var beats = beatLine(ev, n), got = 0; beats.forEach(function (b) { if (b[0] >= 0 && b[0] <= k * EP) got += b[1] / 1000; });
     if (got < 0.5 * k * EP) return null;
     if (Object.keys(KEPT).length > 30) KEPT = {};
-    KEPT[key] = sum(path(features(beats, k), moving(ev, n, k)), (n.end - n.start) / 10 / k);
+    var st = path(features(beats, k), moving(ev, n, k));
+    // The spell awake between two parts of a broken night was already known to be one.
+    if (n.parts) st = st.map(function (s, i) { var t = n.start + (i + 0.5) * EP * 10; return n.parts.some(function (p) { return t > p.start && t <= p.end; }) ? s : 0; });
+    KEPT[key] = sum(st, (n.end - n.start) / 10 / k);
     return Object.assign({}, KEPT[key]);
   }
   function path(rows, move) {
