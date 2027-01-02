@@ -135,6 +135,9 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
 - A row on the Food page opens the same small sheet as a row on Log (`llfix`). The time shows when a food is there twice.
 - `LumenSaid.plain` turns everyday ways of putting it ("legs", "double espresso", "nap 1-1:30") into words the rest reads. Add a
   new one there. A medicine typed without an amount takes the one it had last time and says so.
+- Foods said one after another without a pause ("eggs bacon toast coffee") are taken apart only when each is a whole name on its own
+  (`apart` in voice.js). A number that could not be read is never dropped in silence: the row says Check.
+- "Undo", "delete last huel" and "change my coffee" list what was logged that day (`mendRows`).
 - "Skipped magnesium" marks the dose as skipped. A lift with no sets ("bench") offers the last ones again.
 - "Water" with no amount is the amount logged most. A bare number within 5% of the last weight is a weight.
 - The symbols at the bottom are the kinds used most, always in the same order (`llFast`). Blood pressure and weight keep theirs,

@@ -14,9 +14,17 @@
 
 - Oxygen dips at night are counted a new way, checked against sleep clinic nights. Dips from before start fresh.
 - Sleep stages agree better with sleep lab experts. Nights still on the phone are estimated again.
+- Falling back asleep in the morning counts right away, not an hour after you get up.
 - A very short night, under 3 hours, is saved when the ring shows you were up the rest of it.
 - Daytime heart rate no longer drops to 50 or 60 for five minutes when your hand was moving.
 - The Steps page says when your phone missed some.
+
+**Logging**
+
+- Say or type several things without a pause, and all of them are logged, each at its own time.
+- Typing "undo", "delete last huel" or "change my coffee" finds the entry.
+- The Food page says the day's nutrition once. By time of day is one press away.
+- Many more ways to say exercise, numbers and times: sets at different weights, blood pressure with pulse, "half past nine".
 
 **Workouts**
 
