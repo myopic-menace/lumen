@@ -8484,6 +8484,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       const begins = new RegExp('(?:^|[^a-z0-9])' + q.replace(/[^a-z0-9 ]/g, '.')); // "gum" is no "argument"
       rows += LS.allTags(S).filter(t => q.length > 3 ? match(t) : begins.test(t.name.toLowerCase())).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
     }
+    if (!plain && / (?:tomorrow|next week)$/.test(q)) return rows || '<p class="muted ll-cant">Log it when it’s done.</p>';
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
     const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
     const day = d || today(), med = plain ? '' : medRows(q), gone = plain ? '' : mendRows(q, day); if (med || gone) return (/^<p/.test(gone) && med ? '' : gone) + med;
@@ -8501,13 +8502,13 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       const lift = window.LumenSaid.lift(q); // a lift with no sets: as last time, or the page to put them in
       if (lift) { const was = LS.ofType(S, 'strength').filter(e => window.LumenSaid.lift(e.exercise) === lift).pop(); return (was && d === today() ? llLi('llagain', was.id, was.exercise, setsText(was) + ', as last time', 'plus', '<em class="ll-ki">' + ic('repeat') + '</em>') : '') + llLi('llkind', 'lift', was ? 'Other sets' : lift, was ? '' : 'Add the sets', 'chev', '<em class="ll-ki">' + ic('lift') + '</em>'); }
       // Words Lumen doesn't know can always be a tag. What is plainly no food is not asked how big it was.
-      const tag = d === today() && /^[a-z][a-z '’-]{2,39}$/.test(q) && q.split(' ').length < 6 && !/^(?:same|no|nothing|skip\w*|how|what|why|when|where|who|is|are|can|does|did)\b/.test(q) ? llLi('llastag', term, cap(term), 'Add as a tag', 'plus', '<em class="ll-ki">' + ic('tag') + '</em>') : '';
+      const tq = term.replace(/^\d+ ?-?(?:min|minutes?|hours?|hrs?) (?:of )?/i, ''), tag = d === today() && /^[a-z][a-z '’-]{2,39}$/i.test(tq) && q.split(' ').length < 6 && !/^(?:same|no|nothing|skip\w*|how|what|why|when|where|who|is|are|can|does|did)\b/.test(q) ? llLi('llastag', tq, cap(tq), 'Add as a tag', 'plus', '<em class="ll-ki">' + ic('tag') + '</em>') : '';
       if (r.left.length && !r.unknown.length) none = r.taken ? '<p class="muted ll-cant">Nothing on your list is left to take.</p>' : r.other ? tag || '<p class="muted ll-cant">Lumen can’t log that from words. Clear the box to pick it from the list.</p>' : '<p class="muted ll-cant">Nothing to log: that reads as something you didn’t have.</p>';
       else if (/[a-z]{3}/.test(q)) none = NO_FOOD.test(q) && !/\bhuel\b/.test(q) ? tag || none : (guessRow(query) || none) + tag;
     }
     return none;
   }
-  const NO_FOOD = /\b(?:day|night|again|another|usual|routine|workout|lifts?|exercise|burned|steps|woke|slept|snor(?:ed|ing)|nightmares?|dreams?|dreamed|shav(?:ed|ing)|retainer|contacts|glasses|humidifier|gone|hurts?|aches?|settings?|help|yesterday|tomorrow|fine|tonight|appointment|shot|vaccine|vaccinated|haircut|hot tub|bed|screen|phone|work|meetings?|class|visit|dentist|doctor|church|traffic|argument|fight|focus|cranky|irritable|moody|grumpy|foggy|brain fog|lonely|bored|worried|nervous|sad|angry|motivated|unmotivated|restless|read(?:ing)?|book|movie|tv|shower|chores|clean(?:ed|ing)|laundry|shopping|travel|drove|driving|flight|party|concert|date|game|school|homework|exam|test|weather|rain|snow|cold|hot|mask|pillow|blanket|fan|window|light|lights)\b/;
+  const NO_FOOD = /\b(?:day|night|happy hour|panic|attack|tipsy|pray(?:ed)?|journal(?:ed)?|up late|stayed up|on call|trash|shift|pages|hot tub|shower|morning|again|another|usual|routine|workout|lifts?|exercise|burned|steps|woke|slept|snor(?:ed|ing)|nightmares?|dreams?|dreamed|shav(?:ed|ing)|retainer|contacts|glasses|humidifier|gone|hurts?|aches?|settings?|help|yesterday|tomorrow|fine|tonight|appointment|shot|vaccine|vaccinated|haircut|hot tub|bed|screen|phone|work|meetings?|class|visit|dentist|doctor|church|traffic|argument|fight|focus|cranky|irritable|moody|grumpy|foggy|brain fog|lonely|bored|worried|nervous|sad|angry|motivated|unmotivated|restless|read(?:ing)?|book|movie|tv|shower|chores|clean(?:ed|ing)|laundry|shopping|travel|drove|driving|flight|party|concert|date|game|school|homework|exam|test|weather|rain|snow|cold|hot|mask|pillow|blanket|fan|window|light|lights)\b/;
   // "Skipped magnesium": the dose is marked as skipped, so it stops waiting.
   function skipOf(q) {
     const m = /^(?:i )?(?:skip|skipped|skipping|missed|forgot|didn[’']?t take|did not take|not taking) (?:to take )?(?:my |the )?(.+?)(?: today| tonight)?$/.exec(q), x = m && VO.matchItem(suppActive(), m[1]); if (!x) return null;

@@ -373,6 +373,9 @@
       .replace(/\b(banana|spinach|kale|mango|oats) (?=(?:banana|spinach|kale|mango|oats)\b)/gi, '$1, ').replace(/^taco tuesday,? (?=\S)/i, '')
       .replace(/^(.*?)\b(\d|one|two|three) ([a-z][a-z ]*?) (at \d{1,2}(?::\d\d)?(?: ?[ap]m)?),? and (?:then )?(\d|one|two|three) more (?=at \d)/i, '$1$2 $3 $4, $5 $3 ')
       .replace(/^(grip(?: strength)?(?: is| was)? 1\d\d)$/i, us ? '$1 lb' : '$1');
+    // "Woke up at 7 had a huel at 7:30": the night is the ring's, the rest is logged. "Took my temperature 98.4" is the reading.
+    s = s.replace(/^(?:i )?(?:woke up|got up|was up)(?: (?:at|around|about) \d{1,2}(?::?\d\d)?(?: ?[ap]m)?),? (?:and |then )*(?:i )?(?=(?:had|ate|took|drank|weighed|went|did|ran|walked)\b)/i, '')
+      .replace(/^(?:i )?(?:just )?(?:took|checked) my (?=(?:temperature|temp|blood pressure|bp|pulse|weight|oxygen|blood sugar)\b.*\d)/i, '');
     // Dictated in one breath: "a huel at 7 a coffee at 8 and a salad", "protein bar around 3 and another at 5", "two eggs toast and a coffee".
     s = s.replace(/([a-z]{3,}) (?:around|about) ((?:1[0-2]|[1-9])(?::[0-5]\d)?)(?= ?(?:and|then|,)|(?<=:\d\d)$)/gi, function (x, a, h) { return /^(?:ran|run|walk(?:ed)?|biked?|swam|swim|drank|had|ate|for|was|slept|mile|miles|time|did|took|weigh\w*|energy|stress|mood|pain)$/i.test(a) ? x : a + ' at ' + h; })
       .replace(/( at (?:1[0-2]|[1-9])(?::[0-5]\d)?(?: ?[ap]m)?) (?=(?:a|an|another|one|two|some) [a-z]{3,})/gi, '$1, ')
