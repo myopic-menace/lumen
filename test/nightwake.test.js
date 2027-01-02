@@ -30,6 +30,33 @@ t('without stages, a few minutes of movement in the night counts', () => {
   const w = RG._wakeBouts(ev, n, null);
   assert.strictEqual(w.length, 1); assert.ok(w[0].moved); assert.ok(w[0].min >= 3);
 });
+// Beats every 5 seconds or so all night but for one spell, and the movement level each half minute.
+function beatsNight(gapFrom, gapTo, moved) {
+  const ev = [], min = 600;
+  for (let t = 0; t < 480 * 60; t += 6) { const m = t / 60; if (m < gapFrom || m >= gapTo) ev.push({ tag: 0x60, ts: n.start + t * 10, ibi: [1000, 1000, 1000, 1000, 1000, 1000], amp: [9, 9, 9, 9, 9, 9] }); }
+  for (let m = 5; m <= 480; m += 5) { const level = []; for (let k = 0; k < 10; k++) level.push(m > gapFrom && m <= gapTo && moved ? 1 : 0); ev.push({ tag: 0x6b, ts: n.start + m * min, level }); }
+  return ev.sort((a, b) => a.ts - b.ts);
+}
+t('a spell up counts whole: no heartbeat while the hand moves, not only the minutes of walking', () => {
+  const ev = beatsNight(200, 240, true);
+  ev.push({ tag: 0x50, ts: n.start + 210 * 600, met: [2, 2, 2] });
+  const w = RG._wakeBouts(ev, n, null, 600);
+  assert.strictEqual(w.length, 1); assert.ok(Math.abs(w[0].min - 40) <= 1, w[0].min); assert.ok(w[0].moved);
+  assert.strictEqual(RG._wakeBouts(beatsNight(200, 240, false), n, null, 600).length, 0, 'a still hand without beats is a loose ring, not a spell up');
+  assert.strictEqual(RG._wakeBouts(beatsNight(30, 50, true), n, null, 3600).length, 0, 'still falling asleep');
+});
+t('the first minutes of sleep count from the beats when the heart blocks start late', () => {
+  const ev = beatsNight(0, 0, false);
+  for (let m = 35; m <= 480; m += 5) ev.push({ tag: 0x5d, ts: n.start + m * 600, hr: [60], rmssd: [40] });
+  const sl = RG._heartSleep(ev, n);
+  assert.strictEqual(sl.latency, 0); assert.ok(sl.total >= 478 * 60, sl.total / 60);
+  const up = RG._heartSleep(ev.map(e => e.level && e.ts <= n.start + 30 * 600 ? { tag: e.tag, ts: e.ts, level: e.level.map(() => 1) } : e), n);
+  assert.ok(Math.abs(up.latency - 30 * 60) <= 60, 'a moving hand is not asleep yet');
+  const toss = RG._heartSleep(ev.map(e => e.level && e.ts > n.start + 300 * 600 && e.ts <= n.start + 340 * 600 ? { tag: e.tag, ts: e.ts, level: e.level.map((_, i) => i % 4 ? 1 : 0) } : e), n);
+  assert.ok(Math.abs(sl.total - toss.total - 40 * 60) <= 180, 'forty minutes of tossing are not sleep: ' + (sl.total - toss.total) / 60);
+  const turn = RG._heartSleep(ev.map(e => e.level ? { tag: e.tag, ts: e.ts, level: e.level.map((_, i) => i === 3 ? 1 : 0) } : e), n);
+  assert.ok(sl.total - turn.total < 20 * 60, 'turning over is');
+});
 t('a visit with no type or shade is a visit, not an average', () => {
   const S = { days: {} }; LS.migrate && LS.migrate(S);
   const a = LS.add(S, 'urine', { via: 'tap', flags: ['Woke me up'] }, { at: '2026-12-14T02:40' });

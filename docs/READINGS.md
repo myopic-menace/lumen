@@ -14,7 +14,7 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 | Breathing | The rhythm the breath gives the heartbeat (0x60), in its timing and its pulse size, where the two agree (`breaths`). The ring's own sleep samples (0x6a) first, where there are any | Estimate |
 | Blood oxygen | Ring's own percent (0x6f), else its light ratio (0x8b, `spo2Est`). With the ratio, only readings with a strong light signal (third byte 130 or more) set the night's level when there are 20 minutes of them, because weak ones read several points high | Estimate with the ratio |
 | Oxygen dips | 3 points under the 2 minutes before, 10 seconds long, inside unbroken readings, per hour of readings. Rises of the same size away from any dip show how unsteady the readings were, and that many come off. Ring nights from before that (`bdiHow`) are left out of averages and charts | Rough |
-| Time asleep without stages | Heart blocks minus moving minutes, else stillness | Estimate, shown as "About" |
+| Time asleep without stages | Minutes with a heart block, or with every beat and a still hand, less the moving ones: 1.5 MET, or the hand moving in more than half of the 5 minutes around (0x6b). Else stillness | Estimate, shown as "About" |
 | Sleep stages, lying awake | The ring sends none. Lumen's own estimate from beats and movement (`stages.js`, `docs/SLEEP-STAGES.md`), kept in `stageEst`; no score, time asleep or pattern reads it | Estimate, shown as one |
 | Steps by the ring | `stepsRing`: 10-second stretches with a clear walking rhythm in 0x7e and 0x7f, each counted at its own pace. The byte meanings are worked out, not published. Feeds no score; `steps` stays the phone's. Filled in once for saved days still in the file (`pastPaces`, `S.paceRead`) | Estimate, about a tenth off on days with the phone carried |
 | Long-term stress | `longstress.js`, once a week: the middle of the last 31 days against the person's own 180 days before, for resting heart rate, HRV, heart rate at rest awake, stressed time, time awake at night and temperature. Ill days and another device's nights are left out. High needs two signals that agree. Feeds no score | Estimate |
@@ -23,7 +23,7 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 | Active calories | Ring MET a minute, (MET - 1) x weight, from 1.5 MET; plus logged workouts it missed | Estimate |
 | Steps, distance walked in a day | Phone or another app; the ring's own are kept apart (`stepsRing`) | From that app. A day whose count is under 50 for each minute walked (ring or log, 10 minutes or more) is part of a day: shown as "at least", and left out of the score, the step goal and the week (`autowalk.js` `stepsShort`) |
 
-**Time.** An event with several readings carries the time of its last one; the rest are counted back (5 minutes for heart, 30 seconds for temperature, 1 second for oxygen). The ring's own clock events date everything. The phone's anchor is used only where the ring's differ from it by over an hour or are missing. After a flat battery, readings follow the anchor on their side of the restart; between several restarts they are left out.
+**Time.** An event with several readings carries the time of its last one; the rest are counted back (5 minutes for heart, 30 seconds for temperature, 1 second for oxygen). The ring's own clock events date everything. The phone's anchor is used only where the ring has none, or where the ring restarted since and the two differ by over an hour. It is written only after a read that reached the newest reading: one that stopped halfway paired "now" with an hours-old reading and moved half a day. After a flat battery, readings follow the anchor on their side of the restart; between several restarts they are left out.
 
 **Workout calories.** Typed calories first, then trusted heart rate (share of heart rate reserve times VO2 max), then the 2024 Compendium of Physical Activities by kind and effort. The ring's own calories for those minutes are taken off. The ring's figure stays in `activeCalRing`, the added part in `activeCalLogged`.
 
@@ -34,6 +34,10 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 **Awake mornings (0.147.1).** When the last half hour or more of the ring's heart blocks runs 12 beats over the middle of the night and doesn't come back down, the night ends before it (`wakeEnd`). Only after 5 AM and 4 hours in, never with stages.
 
 **A ring that stopped (0.147.1).** No reading from a finger (heart, warm skin, oxygen) for 2 hours from within 45 minutes of the last sleep, before 6 AM and under 6 hours in, with later readings there: `nightCut`. The night is at least that long, has no Sleep score, and doesn't limit Readiness. Its heart readings count.
+
+**Up in the night.** `wakes` takes the whole of any 5 minutes or more without a heartbeat while the hand moves, not only the minutes with walking in them, and nothing before falling asleep.
+
+**Low oxygen.** Low is read against the home altitude (`knownFt`: typed in, else the middle of the walks' own). Not known is not sea level: then only what is low at 8,000 ft counts, and the page asks for the altitude. A percent worked out from the light readings has to be 2 points lower still (`spo2Low`).
 
 **Naps (0.147.1).** 20 minutes at least. The ring writes sleep readings in shorter quiet spells too. A spell whose heart rate is no lower than that day's awake-and-still heart rate is no nap either (`awakeNaps`), because falling asleep slows the heart. Nor is one where the hand moved in over 30% of its 30-second pieces (`restless`, from 0x6b). An estimated night over 45% is dropped too.
 
