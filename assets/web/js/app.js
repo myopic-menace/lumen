@@ -6887,10 +6887,16 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   }
   /* ---------- voice and quick text: say or type several things, check them, log them ---------- */
   var voiceRes = null;
+  // A question or a change said aloud gets what typing it gets: the sheet with its words in the box.
+  function saidAsk(text) {
+    var t = String(text).trim().replace(/[.?!]+$/, ''), q = window.LumenVoice.spell(t, S).toLowerCase(), d = llDay(); if (flow === 'food' || !q) return false;
+    var fx = mending(q); if (!(ASKS.test(q) || fx !== q && (mendRows(fx, d) || moveRows(fx, d)) || repeatRow(q) || medRows(q) || mendRows(q, d) || cmdRows(q, d) || moveRows(q, d) || countRow(q, d) || askRows(q, d) || wasRow(q, d))) return false;
+    if (tab !== 'log') go('log'); voiceRes = null; if (flow !== 'events') llGo(['fopen', 'events']); ll.said = t; render(); return true;
+  }
   function voiceStart() {
     if (!hasNative()) { toast('Type what you had in the box, or use your keyboard\'s mic, then tap Search.'); return; }
     callAsync('voiceListen', {}).then(function (r) {
-      if (r && r.ok && r.text) voiceShow(r.text);
+      if (r && r.ok && r.text) { if (!saidAsk(r.text)) voiceShow(r.text); }
       else if (!r || r.cancelled) return;
       else if (!r.error) toast('No words came through. Tap the microphone to try again.');
       else if (r.error) toast(r.error === 'none' ? 'No voice input app on this phone. Tap the box and use your keyboard\'s mic instead.' : r.error);
@@ -8033,7 +8039,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   var flow = null, flowAt = null, flowWhen = false, foodMeal = null, foodAdded = [], foodBatches = [], suppEdit = false, ci = null, mvOther = false, sPick = null, wHide = false, wTimer = null;
   var rcp = null;
   function flowReset() { rcp = null; flowReset0(); }
-  function flowReset0() { moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; gp = null; glpFrom = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodSlot = null; fdPlanning = false; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; sPick = null; }
+  function flowReset0() { if (ll) ll.said = ''; moveEdit=moveCustom=false; bathCamStop(); bath = null; sx = null; cy = null; gp = null; glpFrom = null; care = null; sForm = null; flow = null; flowAt = null; flowWhen = false; foodList = 'saved'; foodEdit=false; foodMeal = null; foodSlot = null; fdPlanning = false; foodAdded = []; foodBatches = []; suppEdit = false; ci = null; mvOther = false; sPick = null; }
   // What each symbol means, one meaning each: docs/SYMBOLS.md.
   var SVG = {
     trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
@@ -8892,7 +8898,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   // Closed for good: the plus sheet under it goes too.
   // Logged from the search on Today: it closes, and the entry belongs to today whatever day Log was on.
   function llFromSearch() { if (!panel) return; panel = ''; jumpQ = ''; logDay = today(); }
-  function llShut() { ll.kinds = false; if (ll.sheet && ll.sheet.k === 'checkin') ci = null; ll.sheet = null; if (flow === 'events') flowReset(); }
+  function llShut() { ll.kinds = false; ll.said = ''; if (ll.sheet && ll.sheet.k === 'checkin') ci = null; ll.sheet = null; if (flow === 'events') flowReset(); }
   function llBack() { llLeave(); if (ll.sheet.k === 'checkin') ci = null; ll.sheet = ll.sheet.prev; render(); }
   function llGo(g) {
     llShut(); var a = g[0], f = { q: qAct, b: briefAct, l: logAct, f: flowAct, x: xAct }[a.charAt(0)]; f(a, g[1]);
@@ -9229,7 +9235,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     var s = ll.sheet, r = s ? LLS[s.k](s) : null;
     while (s && !r) { s = ll.sheet = s.prev; r = s ? LLS[s.k](s) : null; }
     if (!s && flow !== 'events') return '';
-    if (!s) r = ['Log', llFind('event-search', 'Type or say anything', '', llMic('xvoice')) + '<div id="event-options">' + eventOptions(llDay(), '') + '</div>'];
+    if (!s) { var sd = ll.said || ''; r = ['Log', llFind('event-search', 'Type or say anything', sd, llMic('xvoice')) + '<div id="event-options">' + eventOptions(llDay(), sd) + '</div>']; }
     return sheetBox({ act: 'llshut', cls: 'll-sheet', label: r[0], head: (s && (s.prev || flow === 'events') ? '<button class="iconbtn sm" data-act="llback" aria-label="Back">' + ic('back') + '</button>' : '') + '<b>' + esc(r[0]) + '</b>', body: r[1] });
   }
 
@@ -15193,7 +15199,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       return;
     }
     if (e.target.id === 'event-search') {
-      if (ll.sheet) ll.sheet.q = e.target.value;
+      if (ll.sheet) ll.sheet.q = e.target.value; else ll.said = '';
       if (document.getElementById('ll-usual')) document.getElementById('ll-usual').hidden = e.target.value.trim().length > 1; // what is typed stands alone
       document.getElementById('event-options').innerHTML = ll.sheet ? llFoodFound(e.target.value) : eventOptions(logDay, e.target.value);
       return;
