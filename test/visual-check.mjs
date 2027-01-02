@@ -459,8 +459,8 @@ try {
       localStorage.setItem('lumen.state',JSON.stringify(S));
     });
     await page.reload({waitUntil:'networkidle'});
-    await tab('trends'); await act('bsheet','more'); await act('vtab','help'); await capture('trends-pattern');
-    assert.ok(await page.evaluate(() => { const b = [...document.querySelectorAll('.pt-card .pt-bar')].map(e => [e, e.closest('.pt-card').getBoundingClientRect()]); return b.length >= 2 && b.every(([e, c]) => e.getBoundingClientRect().right <= c.right && e.scrollWidth <= e.clientWidth+1); }), 'the pattern that held up is on Points, its two bars inside their card at '+width);
+    await tab('trends'); await act('bsheet','more'); await act('vtab','help'); await fold('point:Get to bed a little earlier'); await capture('trends-pattern');
+    assert.ok(await page.evaluate(() => { const b = [...document.querySelectorAll('[data-fold^="point:"][open] .pt-bar')].map(e => [e, e.closest('.card').getBoundingClientRect()]); return b.length >= 2 && b.every(([e, c]) => e.getBoundingClientRect().right <= c.right && e.scrollWidth <= e.clientWidth+1); }), 'the pattern that held up is on Points, its two bars inside their card at '+width);
     await tab('trends'); await act('bsheet','more'); await act('vmoves'); await capture('patterns');
     assert.equal(await page.locator('.ntp .pt-bar').count(),2,'both kinds of night are shown');
     await fold('more-patterns');

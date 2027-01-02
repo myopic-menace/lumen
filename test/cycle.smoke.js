@@ -47,10 +47,13 @@ setTimeout(function () {
   check('Today has the cycle card under Readiness, with the day and phase', /class="glass card cy-today" data-act="flow" data-id="cycle"/.test(html()) && /<b class="sk-num">Day 2 · Period<\/b>/.test(html()) && /Fertile window est\. /.test(html()));
   check('neither the cycle nor GLP-1 has a row lower down', !/data-act="flow" data-id="cycle"><span class="badge/.test(html()) && !/data-act="flow" data-id="glp"/.test(html()));
   click({ 'data-act': 'flow', 'data-id': 'cycle' });
-  check('the Cycle page is the Bento: ring, temperature and next period', /class="cy-bento"/.test(html()) && /class="cy-ring"/.test(html()) && />Day 2</.test(html()) && /Temperature/.test(html()) && /Next Period/.test(html()) && /Near your usual/.test(html()));
+  check('the Cycle page is the day and a list: ring, temperature and next period', /class="cy-day"/.test(html()) && /class="cy-ring"/.test(html()) && />Day 2</.test(html()) && /Temperature/.test(html()) && /Next period/.test(html()) && /<b>Temperature<\/b><i>As usual/.test(html()));
   check('it has Log Period and Symptoms', /data-act="fypage" data-id="period">.*Log Period/.test(html()) && /data-act="fypage" data-id="sym">.*Symptoms/.test(html()));
-  check('cycle stats: typical 30 days, ± 4, 26 to 34, period 5', /<b class="sk-num">30<i>days<\/i><\/b><span class="sk-sub">Typical/.test(html()) && /±4<i>days<\/i><\/b><span class="sk-sub">26 to 34/.test(html()) && /<b class="sk-num">5<i>days<\/i>/.test(html()));
-  check('the GLP-1 card sits under Medication', /Medication/.test(html()) && /data-act="fglpopen" data-id="cycle"/.test(html()));
+  check('the cycle length is a line', /<b>Cycle length<\/b><i>30 days/.test(html()));
+  click({ 'data-act': 'fyhist', 'data-id': '0' }); check('its page has the typical 30 days, 26 to 34', /Typical 30 days\..*26 to 34/.test(html()));
+  click({ 'data-act': 'fyhv', 'data-id': '1' }); check('how much it varies, ± 4', /± 4 days/.test(html()));
+  click({ 'data-act': 'fyhv', 'data-id': '2' }); check('and the period, 5 days', /Typical 5 days/.test(html())); ctx.window.Lumen.back();
+  check('the medicine is a line', /<b>Medicine</.test(html()) && /data-act="fglpopen" data-id="cycle"/.test(html()));
   check('estimates say they are not birth control', /not a form of birth control/.test(html()));
 
   click({ 'data-act': 'fypage', 'data-id': 'cal' });
@@ -62,7 +65,7 @@ setTimeout(function () {
   click({ 'data-act': 'fymon', 'data-id': '1' });
   check('later months page forward', (html().match(/class="glass card cy-mon"/g) || []).length === 2);
   click({ 'data-act': 'fymon', 'data-id': '0' });
-  check('back from the calendar returns to the Cycle page', ctx.window.Lumen.back() === true && /class="cy-bento"/.test(html()));
+  check('back from the calendar returns to the Cycle page', ctx.window.Lumen.back() === true && /class="cy-day"/.test(html()));
 
   click({ 'data-act': 'fyhist', 'data-id': '0' });
   check('history: one bar per cycle, the typical, and a row per cycle', /<h2>Cycle Length<\/h2>/.test(html()) && /class="cy-bars"/.test(html()) && (html().match(/class="cy-hb"/g) || []).length === 6 && /34 d<\/b>/.test(html()) && /Your last 6 ran 26 to 34/.test(html()));
@@ -88,7 +91,7 @@ setTimeout(function () {
   click({ 'data-act': 'fysavep' });
   var L = saved().log.filter(function (e) { return e.type === 'cycle' && !e.del; });
   check('both days are saved with the flow, and a day taken off is removed', L.some(function (e) { return e.day === d3 && e.flow === 'light'; }) && L.some(function (e) { return e.day === d4 && e.flow === 'light'; }) && !L.some(function (e) { return e.day === start; }));
-  check('saving goes back to the Cycle page', /class="cy-bento"/.test(html()));
+  check('saving goes back to the Cycle page', /class="cy-day"/.test(html()));
 
   click({ 'data-act': 'fypage', 'data-id': 'sym' });
   click({ 'data-act': 'fysym', 'data-id': 'Cramps' }); click({ 'data-act': 'fysym', 'data-id': 'Fatigue' });
@@ -110,7 +113,7 @@ setTimeout(function () {
   click({ 'data-act': 'fgsym', 'data-id': 'Nausea' });
   check('and a second tap takes it back', !saved().log.some(function (e) { return e.type === 'glp' && !e.del && e.symptoms; }));
   check('the page never offers dose advice', !/increase|decrease|skip your|weight/i.test(html().replace(/Ask your prescriber about any dose change/, '')));
-  check('back from GLP-1 opened on the Cycle page returns there', ctx.window.Lumen.back() === true && /class="cy-bento"/.test(html()));
+  check('back from GLP-1 opened on the Cycle page returns there', ctx.window.Lumen.back() === true && /class="cy-day"/.test(html()));
 
   // The first day of the last period holds two entries: one with the flow, one with a headache added that evening. Unmarking the day takes the
   // flow off the entry that has it and leaves the headache alone.

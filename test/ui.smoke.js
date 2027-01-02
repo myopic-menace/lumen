@@ -88,8 +88,8 @@ check('Movement compares full days of steps and says today is left out', /<small
 click({ 'data-act': 'vback' });
 click({ 'data-act': 'vopen', 'data-id': 'sleep:total' }); click({ 'data-range': '30' });
 check('one metric opens on its change and chart, with named dates and the comparison', /class="glass card ex-card">.*?<span class="kicker">Last 30 days · \w+ \d+–(\w+ )?\d+<\/span><b class="chgv">\d+h \d+m <small>average<\/small>/.test(html()) && (html().match(/class="tchart"/g) || []).length === 1 &&
-  /<h2>Time asleep<\/h2>/.test(html()) && /class="hl-i">.*?Time actually asleep, not time in bed\./.test(html()) && /\d+ of 30 nights<\/p>/.test(html()) && /The comparison/.test(html()) && /The previous 30 days \(\w+ \d+–(\w+ )?\d+\) averaged \d+h \d+m over \d+ nights\./.test(html()));
-check('the metric page has one chart, a star, and the other measures of its area', (html().match(/class="tchart"/g) || []).length === 1 && /data-act="vstar" data-id="total"/.test(html()) && /data-act="vmeasure" data-id="sleep"/.test(html()) && /The ends/.test(html()) && /Longest: /.test(html()));
+  /<h2>Time asleep<\/h2>/.test(html()) && /class="hl-i">.*?Time actually asleep, not time in bed\./.test(html()) && /\d+ of 30 nights<\/p>/.test(html()) && /The previous 30 days \(\w+ \d+–(\w+ )?\d+\) averaged \d+h \d+m over \d+ nights\./.test(html()));
+check('the metric page has one chart, a star, and the other measures of its area', (html().match(/class="tchart"/g) || []).length === 1 && /data-act="vstar" data-id="total"/.test(html()) && /data-act="vmeasure" data-id="sleep"/.test(html()) && /<b>Longest and shortest<\/b>/.test(html()) && /<b>Each night<\/b>/.test(html()));
 click({ 'data-act': 'vmeasure', 'data-id': 'deep' });
 check('a chip switches the measure, still one chart', (html().match(/class="tchart"/g) || []).length === 1 && /<h2>Deep sleep<\/h2>/.test(html()));
 var pickDay = (html().match(/class="hit" data-act="vpick" data-id="([\d-]+)"/) || [])[1];
@@ -100,7 +100,7 @@ check('open day lands on Today for that day, with a way back to today', /class="
 click({ 'data-tab': 'trends' }, els.tabs);
 click({ 'data-act': 'vtab', 'data-id': 'metrics' });
 click({ 'data-act': 'vopen', 'data-id': 'recovery:hrv' });
-check('HRV shows its usual range', /Your usual range/.test(html()) && /nights in your usual range/.test(html()));
+check('HRV shows its usual range', /Your usual range/.test(html()) && /in your usual range/.test(html()));
 check('android back leaves the metric for the first view', ctx.window.Lumen.back() === true && /<h1>Every number<\/h1>/.test(html()));
 click({ 'data-act': 'vopen', 'data-id': 'recovery:hrv' }); click({ 'data-range': '90' });
 check('90-day range shows', /data-range="90"[^>]*aria-pressed="true"|class="[^"]*\bon\b[^"]*"[^>]*data-range="90"|data-range="90"[^>]*class="[^"]*\bon\b/.test(html()));
@@ -370,7 +370,7 @@ check('log has its symbols at the foot and the way to Food', /class="ll-foot"/.t
 click({ 'data-tab': 'today' }, els.tabs);
 click({ 'data-act': 'bquick', 'data-id': 'breathe' });
 check('breathing picks a pattern and minutes', /Box breathing/.test(html()) && /data-act="qbmin"/.test(html()));
-click({ 'data-act': 'qbpat', 'data-id': 'box' }); click({ 'data-act': 'qbgo' });
+click({ 'data-act': 'qbgo', 'data-id': 'box' });
 check('breathing runs with a circle', /id="bcirc"/.test(html()) && /Stop/.test(html()));
 click({ 'data-act': 'qbstop' });
 check('a few seconds logs nothing', /nothing was logged/.test(html()));
@@ -455,7 +455,7 @@ setImmediate(function () { setImmediate(function () {
   click({ 'data-act': 'xmstage', 'data-id': 'peri' });
   check('the stage is kept', JSON.parse(store['lumen.state']).cycle.stage === 'peri');
   click({ 'data-tab': 'log' }, els.tabs); click({ 'data-act': 'fopen', 'data-id': 'cycle' });
-  check('the Cycle page shows menopause insights in perimenopause', /Menopause insights/.test(html()));
+  check('the Cycle page shows menopause insights in perimenopause', /<b>Menopause<\/b>/.test(html()));
   click({ 'data-act': 'fypage', 'data-id': 'sym' });
   check('Cycle symptoms list menopause symptoms first in perimenopause', /data-id="Night sweats"/.test(html()) && /Ovulation test/.test(html()));
   click({ 'data-act': 'settings' });

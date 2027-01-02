@@ -86,7 +86,7 @@ flush(function () {
     var s = JSON.parse(nat.state);
     check('sync saves the ring night', s.days['2026-12-11'] && s.days['2026-12-11'].src === 'ring' && s.days['2026-12-11'].hrv === 44);
     check('sync toast counts days', /Ring synced: 1 day updated/.test(toast()));
-    check('paired card shows sync and forget', /Sync now/.test(html()) && /Forget this ring/.test(html()) && /battery 80%/.test(html()));
+    check('paired card shows sync and forget', /Sync now/.test(html()) && /Forget this ring/.test(html()) && />80%</.test(html()));
     // export to a folder
     click({ 'data-act': 'exfolder' });
     flush(function () {

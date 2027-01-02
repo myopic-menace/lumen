@@ -14,6 +14,6 @@ assert.doesNotMatch(x, /Taken \d|Leg press|Systolic/); for (const n of ['ApoB', 
 
 // "Cardio this week 150 of 200" and "add 60 minutes" can't stand side by side; on Sunday evening it is next week's.
 const gym = (T2, t) => { const q = LS.migrate({ days: {} }); for (let i = 0; i < 20; i++) { const d = SC.addDays(T2, -i); q.days[d] = { src: 'ring', steps: 6000, stepsSource: 'phone', activeCal: 300, total: 27000, timeInBed: 28500, efficiency: 95, hrAvg: 54, hrv: 50 }; LS.add(q, 'cardio', { activity: 'Cycling', min: 20 }, { at: d + 'T08:00' }); LS.add(q, 'workout', { name: 'Strength training', min: 30 }, { at: d + 'T10:00' }); } const b = app(q, at(T2, t)); b.tab('trends'); b.click('vtab', 'help'); b.week = q; return b; };
-a = gym(T, '12:00'); const said = +(/Add about (\d+) minutes of cardio this week/.exec(a.text()) || [])[1]; assert.ok(said, a.text()); a.click('vtab', 'targets'); const wk = /Cardio (\d+) of (\d+) min/.exec(a.text()); assert.ok(wk, a.text());
+a = gym(T, '12:00'); const said = +(/(\d+) minutes of cardio/.exec(a.text()) || [])[1]; assert.ok(said, a.text()); a.click('vtab', 'targets'); const wk = /Cardio (\d+) of (\d+) min/.exec(a.text()); assert.ok(wk, a.text());
 assert.equal(said, Math.min(60, Math.ceil((wk[2] - wk[1]) / 10) * 10)); a = gym('2026-12-27', '20:00'); assert.match(a.text(), /minutes of cardio next week/); assert.deepEqual(a.errors, []);
 console.log('visitsum: ok');

@@ -98,7 +98,7 @@ function toast() { return els.toast.textContent; }
   await replies();
   check('a restored key is checked with the ring before it shows as paired', nat.calls.filter(x => x === 'ringPair').length === 2);
   await replies(); await replies();
-  check('a restored key needs no second save prompt', /Ring paired/.test(html()) && !/Save the ring's key/.test(html()));
+  check('a restored key needs no second save prompt', /class="glass card ql rpaired"/.test(html()) && !/Save the ring's key/.test(html()));
   click({ 'data-act': 'ringforget' });
   nat.calls.length = 0; nat.pairRefused = true; click({ 'data-act': 'ringpair' }); await tick(); nat.pairRefused = false;
   nat.pendingPair = true;
@@ -137,7 +137,7 @@ function toast() { return els.toast.textContent; }
   loadApp(); ctx.__lumenBoot('T'); await replies();
   check('fresh Bluetooth timestamp alone cannot mark a failed write as saved', nat.lastSync && !nat.savedSync && nat.state === stored);
   click({ 'data-tab': 'data' }, els.tabs); click({ 'data-act': 'xset', 'data-id': 'ring' });
-  check('pending save is visible rather than a fresh sync', /Readings received · save pending/.test(html()));
+  check('pending save is visible rather than a fresh sync', /Readings received, save pending/.test(html()));
   nat.diskFailure = false;
   const reads = () => nat.calls.filter(x => x === 'ringSync').length;
   const attempted = reads();
