@@ -2,7 +2,7 @@
 
 Rules: `assets/web/js/balance.js` (`test/balance.test.js`). Screens: the *balance and mobility* block in `app.js` (`test/checkbal.smoke.js`).
 
-**When.** Today's next step offers it within 4 hours of a gym session, up to 3 days in any 7. Not on a rest, sick or minimum viable day, or near bedtime. The Gym page and search always open it.
+**When.** Today's next step offers it within 90 minutes of a gym session, after the roadmap's own step, up to 3 days in any 7 and never two days running. A walk doesn't bring it up. Not on a rest, sick or minimum viable day, or near bedtime. The Gym page and search always open it.
 
 **The moves.** One a screen. Holds are 30 seconds a side, with 5 seconds to switch. Time away from the screen doesn't count.
 

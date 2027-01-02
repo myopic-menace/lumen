@@ -253,6 +253,10 @@ eq('oxygen: from the light ratio is marked an estimate', true, night12(L12.conca
 // 13. 0.126: clock. The phone's anchor pairs "now" with an older reading; the ring's own time wins.
 var ck = R.clock([{ ds: 1000000, unix: U12 }, { ds: 1036000, unix: U12 + 3600 + 900, phone: true }], []);
 eq('the ring\'s own time beats the phone\'s late one', U12 + 3000, ck(1030000));
+ck = R.clock([{ ds: 1000000, unix: U12 }, { ds: 1100000, unix: U12 + 10000 + 11000, phone: true }, { ds: 1200000, unix: U12 + 20000 }], []);
+eq('a phone anchor from a read that stopped halfway moves nothing', U12 + 10000, ck(1100000));
+ck = R.clock([{ ds: 1000000, unix: U12 }, { ds: 1100000, unix: U12 + 10000 + 11000, phone: true }], [1050000]);
+eq('after a restart the phone\'s anchor is used', U12 + 21000, ck(1100000));
 eq('the phone\'s anchor alone still dates readings', U12 + 10, R.clock([{ ds: 0, unix: U12, phone: true }], [])(100));
 // flat battery: 10 hours passed on the clock, 1 hour on the counter, one restart in between
 var two = [{ ds: 0, unix: U12 }, { ds: 36000, unix: U12 + 36000 }];

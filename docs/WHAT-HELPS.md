@@ -58,3 +58,19 @@ is named with "ask your doctor", never with advice to change it. The GLP-1 log i
 | Get up when wide awake | AASM guideline, 2021 (low certainty) | Paper |
 | Regular training, about 3 bpm | Reimers et al., 2018 | See RESEARCH-CHECK.md |
 | Phone away, slow breathing | He 2020, Laborde 2019 | See `tryout.js` |
+
+## One voice (0.163)
+
+Every page that says what to do asks the same few functions, so none of them contradicts another (`test/advice.smoke.js`):
+
+- **Hard minutes**: `hardOpen()`. Nothing suggests a harder session before the roadmap opens that step, nor while unwell or while
+  something holds it. Until then the line is "Build easy minutes first".
+- **Unwell**: `unwell(d)`, by what was logged or by the ring's signs. Today, the roadmap, the gym, Health and What would help all
+  say rest. "I feel fine" wins over the ring that day, and the day is then a small one. So is a day without a night after such a day.
+- **Late**: `roadLate()`. Once training no longer fits before bed, the roadmap says when to be in bed instead.
+- **Clock times in the log** are read with `clockOf()`. `BD.clockMin` is for nights only: it puts a 9 AM workout after midnight.
+- **Short nights**: when the ceiling they put on Readiness cost more than any part, the advice is sleep.
+- **Bedroom under 75 °F**: for the heart only from age 60, as studied, and never while unwell.
+- **The heart rate that climbs** is read in whole weeks, so its numbers stay the same from Monday to Sunday.
+- **Whole health** repeats what tops the roadmap. **Last week** counts cardio as Targets does (`aeroMin`), and "First logged" is the
+  first time in the whole log, which says nothing about when someone began taking it.
