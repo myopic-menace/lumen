@@ -171,15 +171,15 @@
       var lo = 0, hi = use.length; while (lo < hi) { var mid = (lo + hi) >> 1; if (use[mid].ds <= ds) lo = mid + 1; else hi = mid; }
       var prev = lo ? use[lo - 1] : null, next = lo < use.length ? use[lo] : null, best = next;
       if (prev && (!next || ds - prev.ds <= next.ds - ds)) { best = prev; for (var i = lo - 2; i >= 0 && use[i].ds === prev.ds; i--) best = use[i]; }
-      if (prev && next && boots && boots.length) {
+      if (prev && next) {
         var ran = (next.ds - prev.ds) / 10, wall = next.unix - prev.unix;
         if (wall - ran > Math.max(1800, ran * 0.02)) {
-          var bs = boots.filter(function (b) { return b > prev.ds && b <= next.ds; });
+          var bs = (boots || []).filter(function (b) { return b > prev.ds && b <= next.ds; });
           if (bs.length) {
             if (ds < bs[0]) best = prev;
             else if (ds >= bs[bs.length - 1]) best = next;
             else return null;
-          }
+          } else if (ds < next.ds) best = prev; // the restart itself was never read: the earlier clock held until it, the later one starts after it
         }
       }
       return best.unix + (ds - best.ds) / 10;
@@ -748,7 +748,8 @@
       if (c.sent && !marks.some(function (t) { return t > c.start && t <= c.end; })) return;
       var len = e - s;
       if (len < NAP || len > 4 * 3600) return;
-      if (restless(moved, c.start, c.end) > 0.3) return;
+      var busy = restless(moved, c.start, c.end);
+      if (busy > 0.3 || busy === null && moved.some(function (x) { return Math.abs(x.ts - c.end) < 2 * 36000; })) return; // movement read around it but not during it: a hole in the readings
       if (nights.some(function (n) { return s < n[1] + 600 && e > n[0] - 600; })) return;
       var h = PL.hour(s);
       if (h < 9 || h >= 21) return;

@@ -45,6 +45,8 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **Sleep from Health Connect.** One app's sessions follow the same rules for parts of a night (`joinSleep` in `hc.js`). A session under 3 hours that starts between 9 AM and 9 PM is a nap. One under an hour with no other sleep near it is a nap too. An early bedtime joins from 7 PM, when it lasted an hour and a half and the spell awake was 45 minutes at most; the ring follows that rule too. Halves with and without stages make one night, as an estimate. The ring maker's app comes first unless it saw under 60% of the longest night, else the app with the longest one.
 
+**Lost readings (January 2027).** Real ring data was fed in again doubled, shuffled, thinned and with hours missing. Doubled or out of order changes nothing. Where a battery went flat and the restart itself was never read, the earlier clock now holds until the next time the ring tells it (`clock`); before, a night could end 7 hours late. A quiet spell beside a hole in the movement readings is no nap.
+
 **Time zones.** A reading keeps the clock of the zone it was taken in (`place.js`). The phone notes when its zone changes and `S.zones` keeps those moments, so a sync after a flight builds the days before it the same as before. Around a flight, two ring walks are compared by their real moments, not the clock on the wall. Days saved before 0.137 are left as they are.
 
 **Workouts nobody ended.** Over 3 hours (10 for a hike), or an hour past its goal, Lumen asks when it ended before it can be saved. Heart rate, distance and pauses after that time are left out.

@@ -31,6 +31,8 @@ People left out of teaching, a fifth at a time, from a little before falling asl
 
 What changed: networks 40 wide instead of 24, two instead of three, and the lean from 0.2 to 0.5. Leaning against deep as well raises the finger nights to 76%, but the experts there call almost nothing deep (half of the nights under 2%), so that isn't taken as a fault. Making a stage harder to leave (a Viterbi path) was tried and made it no better. On this test the first method gets 0.48 on finger nights, not the 0.57 first written here.
 
+Time asleep, the measured number the Sleep score uses, goes by movement alone once the ring has beats. Copied onto the finger sensor nights (a headband's movement in place of the hand's, so only a likeness), that rule misses the experts' time awake by about 15 minutes on the middle night at its best setting, and this estimate by 8.
+
 For comparison, two experts agree on about 82% of half minutes, and the ring's maker reports 76% and kappa 0.65 for its own app on 35 healthy people (Robbins 2024). On 30 watch nights with heart rate only and no beats (Walch, PhysioNet sleep-accel) it does clearly worse and finds far too much time awake, so without beats there is no estimate.
 
 ## What is not known

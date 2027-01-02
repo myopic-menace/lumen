@@ -270,6 +270,7 @@ var two = [{ ds: 0, unix: U12 }, { ds: 36000, unix: U12 + 36000 }];
 eq('before the restart: the earlier time', U12 + 2500, R.clock(two, [30000])(25000));
 eq('after the restart: the later time', U12 + 36000 - 500, R.clock(two, [30000])(31000));
 eq('between two restarts: not known', null, R.clock(two, [10000, 30000])(20000));
+eq('a restart that was never read: the earlier clock holds until the later one', U12 + 2500, R.clock(two, [])(25000));
 var F13 = parse13(); function parse13() { return R.parse('A 5000 ' + U12 + '\nE 41 4000 0400000032020c03010001020100\n'); }
 eq('restart events are read', [4000], F13.boots);
 
