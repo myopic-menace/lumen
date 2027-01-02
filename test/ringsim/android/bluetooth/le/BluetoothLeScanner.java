@@ -19,11 +19,11 @@ public final class BluetoothLeScanner {
     private static void hear(final List<ScanFilter> filters, final ScanCallback cb, final Sim.Ring r, long in) {
         Sim.after(in, new Runnable() { public void run() {
             if (!open.contains(cb) || !Sim.rings.contains(r)) return;
-            String svc = r.service ? (r.aCase ? CASE : RING) : null;
+            String svc = r.service ? r.strap ? "0000180d-0000-1000-8000-00805f9b34fb" : (r.aCase ? CASE : RING) : null;
             boolean fits = false;
             for (ScanFilter f : filters) {
                 if (f.service != null && svc != null && f.service.equals(ParcelUuid.fromString(svc))) fits = true;
-                if (f.maker >= 0 && r.maker) fits = true;
+                if (f.maker >= 0 && r.maker && !r.strap) fits = true;
             }
             if (fits && r.visible && r.link == null && Sim.now() >= r.readyAt) {
                 List<ParcelUuid> us = new ArrayList<ParcelUuid>();

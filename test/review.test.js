@@ -38,7 +38,7 @@ t('nights after compares only with enough nights on both sides', () => {
 t('the appointment summary is plain text with only the sections that have something', () => {
   const V = VS.build({ date: 'Dec 14', items: [{ name: 'Airborne', dose: '3 gummies', times: 'morning', taken: 20, of: 30, ings: 'Vitamin C 250 mg', doc: 'Is this much vitamin C fine?' }], note: 'Knee pain when running\n', symptoms: [], numbers: [{ label: 'Resting heart rate', now: '52 bpm', before: '54 bpm' }], labs: [], care: [] });
   assert.deepStrictEqual(V.sections.map(s => s.t), ['Medications and supplements', 'Questions and notes', 'Numbers, last 30 days']);
-  assert.match(V.text, /- Airborne, 3 gummies, morning\. Taken 20 of the last 30 days\. Contains: Vitamin C 250 mg\. Ask: Is this much vitamin C fine\?/);
+  assert.match(V.text, /- Airborne, 3 gummies, morning\. Logged on 20 of the last 30 days\. Contains: Vitamin C 250 mg\. Ask: Is this much vitamin C fine\?/);
   assert.match(V.text, /Not a medical record/);
 });
 t('the weekly review: last Monday to Sunday, supplements started and stopped, new tags', () => {

@@ -49,18 +49,20 @@
     var us = x.S.units === 'us', kg = us ? 'lb' : 'kg', S = x.S;
     function r(k) { return function (o) { return o[k]; }; }
     function min(k) { return function (o) { return num(o[k]) ? o[k] / 60 : undefined; }; }
+    function est(k) { return function (o) { return o.stagesMissing && o.sleepSource === 'ring' && o.stageEst && num(o.stageEst[k]) ? o.stageEst[k] / 60 : undefined; }; } // Lumen's own (stages.js)
     function s(k) { return function (o, m) { return m[k]; }; }
     function seen(k) { return function (o) { return DT && !DT.enough(o) ? undefined : o[k]; }; } // a day the ring hardly saw
     function sc(k) { return function (o, m, d) { return S.days[d] ? (x.scores(d)[k] || {}).score : undefined; }; }
     return [
       ['readiness_score', sc('readiness')], ['sleep_score', sc('sleep')], ['movement_score', sc('activity')],
       ['asleep_min', function (o) { return num(o.total) && !(o.stagesMissing && o.sleepEstimated && !o.nightCut) ? o.total / 60 : undefined; }], ['in_bed_min', min('timeInBed')], ['deep_min', min('deep')], ['rem_min', min('rem')], ['light_min', min('light')], ['awake_min', min('awake')],
+      ['deep_estimate_min', est('deep')], ['rem_estimate_min', est('rem')], ['light_estimate_min', est('light')], ['awake_estimate_min', est('awake')],
       ['efficiency_pct', r('efficiency')], ['fell_asleep_after_min', min('latency')], ['wakeups', function (o) { return Array.isArray(o.wakes) ? o.wakes.length : o.wakes; }],
       ['bed_time', function (o) { return clockOf(o.bedStart); }, 0, 'clock'], ['up_time', function (o) { return clockOf(o.bedEnd); }, 0, 'clock'], ['nap_min', r('napMin')],
       ['hrv_night_ms', function (o) { return SC.signal(o, 'hrv'); }], ['heart_rate_asleep_avg_bpm', function (o) { return SC.signal(o, 'hrAvg'); }], ['heart_rate_asleep_lowest_bpm', r('hrLow')], ['resting_heart_rate_bpm', function (o) { return x.resting ? x.resting(o) : o.hrRest; }],
       ['heart_rate_day_avg_bpm', r('hrDayAvg')], ['hrv_day_ms', r('hrvDay')], ['breaths_per_min', r('resp'), 1], ['blood_oxygen_pct', r('spo2'), 1], ['breathing_disturbances_per_hour', function (o) { return SC.dips(o); }, 1],
       ['skin_temp_c', r('tempC'), 2], ['skin_temp_change_c', r('tempDev'), 2],
-      ['steps', r('steps')], ['active_kcal', function (o) { return SC.val(o, 'activeCal'); }], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', function (o, m, d) { return DT && S.days[d] === o ? DT.enough(o) ? DT.stressed(S.days, d) : undefined : o.stressMin; }], ['daytime_recovery_min', seen('restoreMin')], ['heart_rate_still_awake_bpm', r('hrStill')],
+      ['steps', r('steps')], ['steps_by_ring_estimate', r('stepsRing')], ['active_kcal', function (o) { return SC.val(o, 'activeCal'); }], ['total_kcal_burned', r('totalCal')], ['daytime_stress_min', function (o, m, d) { return DT && S.days[d] === o ? DT.enough(o) ? DT.stressed(S.days, d) : undefined : o.stressMin; }], ['daytime_recovery_min', seen('restoreMin')], ['heart_rate_still_awake_bpm', r('hrStill')],
       ['workout_min', s('workoutMin')], ['kcal_eaten', s('kcal')], ['protein_g', s('protein')], ['carbs_g', s('carbs')], ['fat_g', s('fat')], ['fiber_g', s('fiber')],
       ['food_log_complete', function (o, m, d) { return S.foodComplete && S.foodComplete[d] ? 'yes' : ''; }, 0, 'text'],
       ['water_' + (us ? 'floz' : 'ml'), function (o, m) { return num(m.waterMl) ? shownIn(m.waterMl, 'ml', us) : undefined; }], ['caffeine_mg', s('caffeineMg')],
@@ -75,7 +77,7 @@
   /* Any other number a day holds gets a column under its own name, so a reading added to Lumen later is never silently
      missing here. Bookkeeping (counts, sources, when it arrived) is not a reading. */
   var KNOWN = ['total', 'timeInBed', 'deep', 'rem', 'light', 'awake', 'efficiency', 'latency', 'wakes', 'napMin', 'hrv', 'hrAvg', 'hrLow', 'hrRest', 'hrDayAvg', 'hrvDay', 'resp', 'spo2', 'bdi', 'tempC', 'tempDev',
-    'steps', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'stressSeen', 'hrStill', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin', 'activeCalRing', 'activeCalLogged'];
+    'steps', 'stepsRing', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'stressSeen', 'hrStill', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin', 'activeCalRing', 'activeCalLogged'];
   function extras(S) {
     var seen = {};
     Object.keys(S.days || {}).forEach(function (d) { var o = S.days[d]; Object.keys(o || {}).forEach(function (k) { if (num(o[k]) && KNOWN.indexOf(k) < 0 && !/(Count|Source|Src|How|At|Hours)$/.test(k)) seen[k] = 1; }); });
@@ -212,6 +214,7 @@
       'heart_rate_still_awake_bpm: the usual heart rate that day while awake and still, 15 minutes or more after moving.',
       'mood, energy and slept: 1 is worst, 5 is best. stress and soreness: 1 is none, 5 is a lot.',
       'Most reliable: heart rate and HRV asleep. Good as trends: sleep length and timing, temperature, steps. Rough: deep, REM and light sleep, blood oxygen, breathing rate (from January 2027 estimated from the heartbeats, blank when unclear), calories.',
+      'deep_estimate, rem_estimate, light_estimate and awake_estimate: worked out by Lumen from heartbeats and movement. On about half of nights deep or light is off by 40 minutes or more, so read them as trends. They are not in any score, and asleep_min does not use them.',
       maker && 'columns starting with other_maker: scores the ring maker\'s own app gave, kept from an import. They are not Lumen\'s scores.'
     ]);
   }

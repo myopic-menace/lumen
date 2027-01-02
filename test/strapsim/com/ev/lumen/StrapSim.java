@@ -1,0 +1,84 @@
+package com.ev.lumen;
+
+import android.bluetooth.Sim;
+import android.content.Context;
+import org.json.JSONObject;
+import java.io.File;
+
+/* A workout's heart rate from a chest strap, the ring, and the change from one to the other: the real Live, Strap and
+   RingLink against the pretend radio of test/ringsim. */
+public final class StrapSim {
+    static int n = 0;
+    static Context ctx;
+    static final String RING = "5A:00:00:00:00:01", STRAP = "5A:00:00:00:00:77";
+    static final int[] RUN = { 12, 60, 190 };
+    static void ok(String name, boolean cond) throws Exception { if (!cond) { System.out.println("FAIL " + name + "\n" + Live.take(0, 0) + "\nerrors " + App.errors + "\n" + RingLink.read(ctx, "trace.txt")); System.exit(1); } n++; }
+    interface Is { boolean yes(JSONObject o) throws Exception; }
+    static void until(String name, long ms, Is f) throws Exception {
+        long end = Sim.now() + ms;
+        while (Sim.now() < end) { if (f.yes(Live.take(0, 0))) { n++; return; } Thread.sleep(50); }
+        ok(name, false);
+    }
+    static Is from(final boolean strap, final int bpm) { return new Is() { public boolean yes(JSONObject o) { return o.getString("state").equals("live") && o.getBoolean("strap") == strap && o.getInt("bpm") == bpm; } }; }
+    static Is state(final String s) { return new Is() { public boolean yes(JSONObject o) { return o.getString("state").equals(s); } }; }
+    static Sim.Ring strap(int bpm) { Sim.Ring r = new Sim.Ring(STRAP); r.strap = true; r.bpm = bpm; return r; }
+    static Sim.Ring fresh(boolean ring) throws Exception {
+        Sim.reset(); Secrets.kept.clear(); App.errors.clear(); Sim.tapMs = 200;
+        File d = java.nio.file.Files.createTempDirectory("strapsim").toFile(); d.deleteOnExit();
+        ctx = new Context(d);
+        if (!ring) return null;
+        Sim.Ring r = new Sim.Ring(RING).fill(5, 1000); r.bpm = 120;
+        new RingLink(ctx, new RingLink.Progress() { @Override public void step(String m) { } }).pair();
+        RingLink.dropWarm(); Thread.sleep(1000);
+        return r;
+    }
+    static void begin(boolean ring, int[] w) { Live.start(ctx, "Run", System.currentTimeMillis(), true, null, w, false, false, STRAP, ring); }
+
+    public static void main(String[] a) throws Exception {
+        Live.LOOK_MS = 1500; Live.AGAIN_MS = 1500; Live.GLANCE_MS = 1000;
+        Strap.CONNECT_MS = 4000; Strap.QUIET_MS = 2000; Strap.NONE_MS = 2500;
+
+        // 1. The strap is worn: it is used, and the ring is left alone.
+        Sim.Ring ring = fresh(true); int asked = ring.asked.size();
+        Sim.Ring s = strap(151);
+        begin(true, RUN);
+        until("strap heart rate", 8000, from(true, 151));
+        s.bpm = 163; until("it follows the strap", 2000, from(true, 163));
+        ok("the ring was never asked", ring.asked.size() == asked);
+        ok("the numbers count as a workout's", Live.take(0, 0).getBoolean("ex"));
+        // 2. The strap comes off: the ring takes over. Put on again, the strap takes over by itself.
+        s.visible = false; s.loseLink();
+        until("the ring takes over", 20000, from(false, 120));
+        s.visible = true; s.bpm = 140;
+        until("the strap comes back", 20000, from(true, 140));
+        Thread.sleep(500); ok("the ring was let go", ring.link == null);
+        // 3. Still connected but off the skin: no number is made up, then the ring takes over.
+        s.bpm = 0; s.advEveryMs = 600000;
+        until("off the skin the ring takes over", 25000, from(false, 120));
+        JSONObject all = Live.end(ctx);
+        ok("every reading is kept", all.getJSONArray("samples").length() >= 4);
+        for (int i = 0; i < all.getJSONArray("samples").length(); i++) { int b = all.getJSONArray("samples").getJSONArray(i).getInt(1); ok("only real numbers", b == 151 || b == 163 || b == 140 || b == 120); }
+        for (int i = 0; i < 100 && (ring.link != null || RingLink.BUSY.get()); i++) Thread.sleep(50);
+        ok("both links are closed", ring.link == null && s.link == null && !RingLink.BUSY.get());
+
+        // 4. Lifting, where the ring isn't used: without the strap it only looks for it.
+        ring = fresh(true); asked = ring.asked.size();
+        begin(false, RUN);
+        until("it keeps looking", 5000, state("nostrap"));
+        s = strap(98);
+        until("the strap is found later", 12000, from(true, 98));
+        ok("the ring was never asked", ring.asked.size() == asked);
+        Live.end(ctx); Thread.sleep(700); ok("the strap is let go", s.link == null);
+
+        // 5. No ring at all.
+        fresh(false); s = strap(133); begin(false, RUN);
+        until("a strap without a ring", 8000, from(true, 133));
+        // 6. Ended while the strap is being looked for.
+        Live.end(ctx); s.visible = false; Thread.sleep(700);
+        begin(false, RUN); Thread.sleep(300); Live.end(ctx); s.visible = true; Thread.sleep(3000);
+        ok("nothing connects after the end", s.link == null && Live.take(0, 0).getString("state").equals("off"));
+        if (Sim.crash != null) { Sim.crash.printStackTrace(); System.exit(1); }
+        System.out.println(n + " chest strap tests passed");
+        System.exit(0);
+    }
+}

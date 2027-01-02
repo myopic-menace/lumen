@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Lumen build: Gradle-free, same toolchain as Engram. Tests must pass before the APK is packaged.
 set -euo pipefail
-VERSION="${VERSION:-0.159.0}"
-CODE="${CODE:-219}"
+VERSION="${VERSION:-0.160.0}"
+CODE="${CODE:-220}"
 TC=${TC:-/root/tc}
 JC=${JSON_CLASSES:-$TC/json/classes}; [ -d "$JC" ] || JC=$TC/json-classes
 AJ=$TC/aj/android-36/android.jar
@@ -137,6 +137,8 @@ TZ=America/Denver node test/workout-hr.smoke.js | tail -1
 TZ=America/Denver node test/aishare.test.js | tail -1
 TZ=America/Denver node test/ringwhy.test.js | tail -1
 TZ=America/Denver node test/ringwhy.smoke.js | tail -1
+node test/longstress.test.js | tail -1
+TZ=America/Denver node test/strapring.smoke.js | tail -1
 
 echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest
@@ -146,6 +148,8 @@ javac -nowarn -d $B/dtest src/com/ev/lumen/RingProto.java src/com/ev/lumen/DayHr
 java -cp $B/dtest com.ev.lumen.DayHrTest 2>&1 | grep -v JAVA_TOOL
 javac -nowarn -d $B/ftest src/com/ev/lumen/Fired.java test/FiredTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/ftest com.ev.lumen.FiredTest 2>&1 | grep -v JAVA_TOOL
+javac -nowarn -d $B/stest src/com/ev/lumen/StrapProto.java test/StrapProtoTest.java 2>&1 | grep -v JAVA_TOOL || true
+java -cp $B/stest com.ev.lumen.StrapProtoTest 2>&1 | grep -v JAVA_TOOL
 
 echo "▸ Simulated ring (Java: the real RingLink against a pretend radio and pretend rings, about a minute)"
 mkdir -p $B/rsim
@@ -164,6 +168,11 @@ javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/FoodLookup.java src/com/ev/lu
 java -cp $B/gtest:$JC com.ev.lumen.FoodLookupTest 2>&1 | grep -v JAVA_TOOL | tail -1
 javac -nowarn -cp $JC -d $B/gtest src/com/ev/lumen/VaultCrypto.java test/VaultTest.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 java -cp $B/gtest:$JC com.ev.lumen.VaultTest 2>&1 | grep -v JAVA_TOOL | tail -1
+
+echo "▸ Simulated chest strap (Java: the real Live against a pretend strap and ring)"
+mkdir -p $B/ssim
+javac -nowarn -cp $JC -d $B/ssim $(find test/ringsim test/strapsim -name '*.java') src/com/ev/lumen/{RingLink,RingProto,Strap,StrapProto,Live}.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
+java -cp $B/ssim:$JC com.ev.lumen.StrapSim 2>/dev/null
 
 echo "▸ Resources"
 $AAPT2 compile --dir res -o $B/res/compiled.zip

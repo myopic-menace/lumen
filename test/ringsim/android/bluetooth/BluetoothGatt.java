@@ -19,14 +19,14 @@ public final class BluetoothGatt {
     public boolean discoverServices() {
         if (!up()) return false;
         // The phone remembers the services of a ring it has listed once.
-        Sim.after(ring.listed ? 200 : 900, new Runnable() { public void run() { if (up()) { ring.listed = true; svc = new BluetoothGattService(ring.ring5); cb.onServicesDiscovered(BluetoothGatt.this, 0); } } });
+        Sim.after(ring.listed ? 200 : 900, new Runnable() { public void run() { if (up()) { ring.listed = true; svc = ring.strap ? new BluetoothGattService() : new BluetoothGattService(ring.ring5); cb.onServicesDiscovered(BluetoothGatt.this, 0); } } });
         return true;
     }
-    public BluetoothGattService getService(UUID u) { return svc != null && u.toString().startsWith("98ed0001") ? svc : null; }
+    public BluetoothGattService getService(UUID u) { return svc != null && u.toString().startsWith(ring != null && ring.strap ? "0000180d" : "98ed0001") ? svc : null; }
     public boolean setCharacteristicNotification(BluetoothGattCharacteristic c, boolean on) { return up(); }
     public int writeDescriptor(final BluetoothGattDescriptor d, byte[] v) {
         if (!up()) return 1;
-        Sim.after(50, new Runnable() { public void run() { if (up()) cb.onDescriptorWrite(BluetoothGatt.this, d, 0); } });
+        Sim.after(50, new Runnable() { public void run() { if (up()) { cb.onDescriptorWrite(BluetoothGatt.this, d, 0); if (ring.strap) ring.stream(BluetoothGatt.this, svc.getCharacteristics().get(0)); } } });
         return 0;
     }
     public boolean writeDescriptor(BluetoothGattDescriptor d) { return writeDescriptor(d, null) == 0; }

@@ -201,6 +201,9 @@ public class MainActivity extends Activity {
     protected void onPause() { super.onPause(); BgScore.appOnScreen = false; }
 
     @Override
+    protected void onStop() { super.onStop(); Near.stop(); }
+
+    @Override
     protected void onNewIntent(Intent intent) { super.onNewIntent(intent); handleIntent(intent); }
 
     @Override
@@ -831,9 +834,28 @@ public class MainActivity extends Activity {
             // 0.51: a workout or breathing session in progress, with live heart rate from the ring.
             case "liveStart": {
                 // 0.133.9: a sync under way no longer costs a workout its heart rate. Live waits for it, also with the screen off.
-                boolean hr = a.optBoolean("hr") && RingLink.paired(this), may = hasRingPermissions();
-                return Live.start(getApplicationContext(), a.optString("title", "Workout"), a.optLong("t0", System.currentTimeMillis()), hr && may, hr && !may ? "Allow Nearby devices for Lumen in Android's settings." : null, a.has("act") ? new int[]{ a.optInt("act"), a.optInt("rest"), a.optInt("max") } : null, a.optBoolean("gps"), a.optBoolean("again")).toString();
+                // A chest strap the owner chose comes before the ring (Strap.java); lifting uses only the strap, so `ring` is off there.
+                String sid = a.optString("strap", "");
+                final String strap = android.bluetooth.BluetoothAdapter.checkBluetoothAddress(sid) ? sid : null;
+                boolean ring = a.optBoolean("ring", true) && RingLink.paired(this), hr = a.optBoolean("hr") && (ring || strap != null), may = hasRingPermissions();
+                return Live.start(getApplicationContext(), a.optString("title", "Workout"), a.optLong("t0", System.currentTimeMillis()), hr && may, hr && !may ? "Allow Nearby devices for Lumen in Android's settings." : null, a.has("act") ? new int[]{ a.optInt("act"), a.optInt("rest"), a.optInt("max") } : null, a.optBoolean("gps"), a.optBoolean("again"), strap, ring).toString();
             }
+            // A strap to choose, or the lost ring: what is in reach and how near (Near.java). Android asks for Nearby devices first.
+            case "nearStart": {
+                final boolean ring = a.optBoolean("ring");
+                final int cb = a.getInt("cb");
+                if (hasRingPermissions()) { Near.start(getApplicationContext(), ring); callback(cb, "{\"ok\":true}"); return "{\"pending\":true}"; }
+                ui.post(new Runnable() { @Override public void run() {
+                    if (afterPerm != null) { callback(cb, "{\"ok\":false,\"error\":\"Android is already asking\"}"); return; }
+                    permCb = cb;
+                    afterPerm = new Runnable() { @Override public void run() { Near.start(getApplicationContext(), ring); callback(cb, "{\"ok\":true}"); } };
+                    try { requestPermissions(new String[]{ Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT }, REQ_PERM); }
+                    catch (RuntimeException e) { afterPerm = null; callback(cb, err(e)); }
+                } });
+                return "{\"pending\":true}";
+            }
+            case "nearTake": return Near.take(RingLink.read(this, "address")).toString();
+            case "nearStop": Near.stop(); return "{\"ok\":true}";
             case "liveTake": return Live.take(a.optInt("from", 0), a.optInt("fromFix", 0)).toString();
             case "livePause": Live.pause(getApplicationContext(), a.optBoolean("paused"), a.optLong("t0", System.currentTimeMillis())); return "{\"ok\":true}";
             // The timed mile: buzz at this distance, and keep the screen on while the pace coach is showing.

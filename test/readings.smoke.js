@@ -60,5 +60,13 @@ for (var m = 600; m <= 22 * 60; m += 10) { var b = [1]; for (k = 0; k < 10; k++)
   RG.build = function (t, kg, since) { from.push(since); return build(t, kg, since); };
   await sync();
   check('and only once: the next sync reads just the newest days', from.length === 1 && from[0] > 0 && B.st().ringRead === 1590, B);
+  // Steps by the ring come into the older days once, and touch nothing else there.
+  var older = JSON.parse(JSON.stringify(B.st().days['2026-12-08'])), w = '', k2;
+  var ds = function (u) { return S + Math.round((u - BED) * 10); };
+  for (k2 = 0; k2 < 72; k2++) two.push('E 50 ' + ds(Date.UTC(2026, 11, 8, 17) / 1000 + k2 * 300) + ' 000b0b0b0b0b');
+  for (k2 = 0; k2 < 20; k2++) { w = ds(Date.UTC(2026, 11, 8, 18) / 1000 + k2 * 30); two.push('E 7e ' + w + ' be6ec80032142800be6ec8003214', 'E 7f ' + w + ' 2800be6ec80032142800c85a5a00'); }
+  await sync(); p = B.st().days['2026-12-08']; var got = p.stepsRing; delete p.stepsRing;
+  check('steps by the ring are filled in for a day already saved', got === 1100, B);
+  check('and nothing else of that day moves', JSON.stringify(p) === JSON.stringify(older) && B.st().paceRead === 1, B);
   console.log('readings: ' + n + ' checks');
 })();
