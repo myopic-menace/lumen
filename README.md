@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.163.0** · [Truer sleep, steadier advice, quicker logging](releases/notes-0.163.0.md)
+**0.164.0** · [Mornings on time, smoother syncs](releases/notes-0.164.0.md)
 
 **0.159.0** · [Breathing rate from your heartbeats](releases/notes-0.159.0.md)
 

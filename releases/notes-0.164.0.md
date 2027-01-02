@@ -1,0 +1,31 @@
+# Lumen 0.164.0
+
+**While your phone sleeps**
+
+- The morning ring read and summary come on time, without you picking up the phone first.
+- Widgets and reminders stay up to date without opening Lumen.
+- Today says so when reminders are blocked or automatic copies have stopped, with a button to fix it.
+
+**Faster**
+
+- Lumen keeps answering while it reads the ring and writes its copy, and opens faster when you have years of data.
+
+**Readings**
+
+- Oxygen dips at night are counted a new way, checked against sleep clinic nights. Dips from before start fresh.
+- Sleep stages agree better with sleep lab experts. Nights still on the phone are estimated again.
+- A very short night, under 3 hours, is saved when the ring shows you were up the rest of it.
+- The Steps page says when your phone missed some.
+
+**Workouts**
+
+- Live heart rate starts within seconds, even while the ring is syncing. The rest of the sync follows after the workout.
+- If heart rate stops, Lumen keeps trying and says why, such as Bluetooth off or the phone too far away.
+- In a busy week or on a trip, Start begins the ten minutes of strength right away.
+
+**Advice**
+
+- "What affects you" and Discoveries stay silent unless a pattern is clearly more than luck. Some lines you saw before may be gone.
+- Last week and By month say "a usual swing" when a number only went up and down the way it always does.
+- After an illness or a trip, Today no longer counts the minutes you are missing.
+- On a Sunday morning, the roadmap's look-back no longer counts the unfinished day as a whole one.
