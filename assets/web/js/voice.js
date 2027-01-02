@@ -753,6 +753,8 @@
     }
     // One food as an entry. b: { x, near, q, it } from FD.find or a saved food; div: how many shared it; as: what to call it.
     function food(b, am, pi, div, as) {
+        // Only a likeness to some food, in words about a body, a feeling or a mishap: "threw my back out" is no rib.
+        if (b.near && !as && /\b(?:threw|throw|rolled my|twisted|sprained|pulled my|hurt|hurts|killing|gained|lost|meant|sober|drinking|said|started|stopped|my (?:back|neck|knees?|ankles?|toes?|foot|feet|legs?|arms?|shoulders?|hips?|wrists?|hands?|head|stomach|chest|ribs?|throat|ears?|eyes?|teeth|tooth|jaw))\b/.test(raw)) { left.push(am.rest || raw); other = true; return; }
         var src = b.x, it = b.it || null, bi = b, vague = false, p = am.rest;
         if (as && b.q && am.q === null && !am.unit) am.k *= b.q;
         if (div > 1 && am.q === null && !am.unit && /\bpizza\b/.test(am.rest)) am = FD.amount('1 pizza');

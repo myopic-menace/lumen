@@ -367,6 +367,14 @@
       .replace(/^(?:i am |im |i[’']m |feeling |so |really |very )+stressed out\b/i, 'stressed').replace(/^(?:my )?sleep was (?=[a-z]+$)/i, 'slept ')
       .replace(/^((?:i )?took (?:all )?(?:my )?(?:vitamins|supplements|meds|pills)),? (?:but )?(?:i )?(?:forgot|skipped|missed) (?:the |my )?(?=[a-z])/i, '$1 except ')
       .replace(/^(?:i )?(?:just )?(?:had |did |drank )?my (morning|afternoon|evening) (coffee|tea|huel|shake|smoothie|walk|run|water)$/i, '$2 this $1');
+    // Sore places the way people put it, and words taken back.
+    s = s.replace(/^(?:i )?(?:threw|put) (?:my )?back out$/i, 'back pain').replace(/^my ([a-z]+?)s? (?:is|are) (?:killing me|acting up|bothering me)$/i, '$1 pain')
+      .replace(/^(?:i )?(?:rolled|twisted|sprained|hurt|tweaked|strained|pulled|jammed|stubbed|banged) my ((?:left |right )?[a-z]+)$/i, '$1 pain')
+      .replace(/^.*\b(?:couldn?[’']?t|could not) (?:fall|get|go) back (?:asleep|to sleep)$/i, 'cant sleep').replace(/^(?:i[’']?m |i am |stayed )?sober(?: today| tonight)?$/i, 'no alcohol')
+      .replace(/^(?:(?:no wait|wait|sorry|i meant|i mean)[, ]+|no, ?)(?=(?:an? |\d|one |two |three |half )|(?:coffee|decaf|tea|huel|water|beer|wine)\b)/i, '').replace(/^(.*\b(?:coffee|decaf|tea|huel|water|beer|wine|shake))s?,? not (?:an? |the )?[a-z]+$/i, '$1')
+      .replace(/^((?:i )?(?:had |ate |drank ))(?:like|maybe|probably|about|around|roughly) (?=\d|an? |one |two |three )/i, '$1').replace(/^((?:my )?(?:waist|hips?|neck|chest|weight)) (?:is |was )?(?:down|up|back) to (?=\d)/i, '$1 ')
+      .replace(/^(?:i )?(?:just )?(?:re ?fill?ed|finished|drank) my (?:water )?bottle (twice|two times|three times|3 times|2 times)$/i, function (x, n) { return (/^(?:tw|2)/i.test(n) ? 2 : 3) + ' bottles of water'; }).replace(/^another (\d{1,3} ?(?:oz|ounces|ml))$/i, '$1 water');
+    s = s.replace(/^((?:an? |\d |had )*)(?:no|zero)[- ]sugar (?=(?:coffee|tea|latte|espresso|cappuccino)\b)/i, '$1');
     // Everyday names for what Lumen has under another.
     s = s.replace(/\b(?:la ?croix|topo ?chico|bubly|perrier|(?:san )?pellegrino|spindrift|waterloo sparkling(?: water)?)\b/gi, 'sparkling water').replace(/\bbody ?armou?r\b(?! lite)/gi, 'gatorade')
       .replace(/\beggs (?:over easy|over medium|over hard|sunny[- ]side[- ]up)\b/gi, 'fried eggs').replace(/\b(tuna|salmon|turkey|ham|chicken|eggs?) on (toast|sourdough|rye|a bagel)\b/gi, '$1 and $2')
