@@ -103,3 +103,16 @@ assert.equal(stepsRow(700).change, 'a usual swing'); assert.match(stepsRow(5000)
 const hardWk = state(); for (const d of ['2026-12-22', '2026-12-24']) LS.add(hardWk, 'cardio', { activity: 'Football', min: 60, effort: 9 }, { at: d + 'T18:00' });
 assert.match(open(hardWk, '12:00', x => x.click('mopen', 'lastweek')), /Hard minutes count twice/);
 console.log('advice: round four ok');
+// 20. The page of reasons: home blood pressure isn't blood work, a smaller week counts nothing as missing, and a Sunday has no other day left.
+const WN = require('../assets/web/js/whynow.js'), LB3 = require('../assets/web/js/longlabs.js');
+const bpOnly = LB3.read([{ name: 'Systolic BP', value: 128, week: 0, days: 4, day: T }], 1, 'm', 0).fx, both = LB3.read([{ name: 'Systolic BP', value: 128, week: 0, days: 4, day: T }, { name: 'LDL-C', value: 130, week: 0, day: T }], 1, 'm', 0).fx;
+assert.equal(bpOnly.by.easy, 'blood pressure'); assert.equal(both.by.easy, 'blood pressure and blood work');
+const whyOf = o => WN.reasons(Object.assign({ k: 'easy', day: { kind: 'normal' }, readiness: 90, slept: 7, today: T, sore: [], week: { done: 0, ask: 120, left: 4 }, now: 700, end: 1200, worth: 'About 1 point', lab: 'blood pressure' }, o)).map(y => y.join(' ')).join(' | ');
+assert.match(whyOf({}), /None of this week’s 120 minutes yet.*Your blood pressure leans/); assert.match(whyOf({}), /Nothing in it says to hold back/); assert.doesNotMatch(whyOf({ life: true }), /None of this week|hold back/);
+assert.match(whyOf({ lab: 'blood pressure and blood work' }), /blood work lean this way/); assert.match(whyOf({ lab: true }), /Your blood work leans/);
+console.log('advice: round five ok');
+// 21. When the roadmap has today for something else, the cardio tip offers no reminder for tonight.
+const pz = JSON.parse(JSON.stringify(pu)); pz.log.forEach(e => { if (e.type === 'cardio') e.min = 12; });
+const tipAt = open(pz, '12:00', ht), rz = open(pz, '12:00', x => x.click('mopen', 'roadmap')); assert.match(rz, /Count your push-ups/); assert.match(tipAt, /minutes of cardio this week/);
+assert.doesNotMatch(tipAt.slice(tipAt.indexOf('minutes of cardio')).split('Movement points')[0], /(Today|Tonight), 5:00/i);
+console.log('advice: round six ok');

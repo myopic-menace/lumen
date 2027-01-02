@@ -167,7 +167,7 @@
     was.forEach(function (s) { if (s.low >= MISFIT) rest[s.k] = REST; });
     // No week for anything new: ill, just back, or after a busy one.
     var full = sick || !!back || !!last && last.quiet >= 4 && last.free >= 5;
-    PK.habits({ who: { age: who.age, sex: who.sex, strong: str === null || (opt.res || {}).strength === 'down' ? 0 : clamp((str - 40) / 50, 0, 1), pct: sc.parts.fit.pct }, now: r, lean: (who.labFx && who.labFx.lean) || {}, rest: rest, hold: was.length > 0 && full,
+    PK.habits({ who: { age: who.age, sex: who.sex, strong: str === null || (opt.res || {}).strength === 'down' ? 0 : clamp((str - 40) / 50, 0, 1), pct: sc.parts.fit.pct }, now: r, lean: (who.labFx && who.labFx.lean) || {}, by: (who.labFx && who.labFx.by) || {}, rest: rest, hold: was.length > 0 && full,
       was: was.map(function (s) { return s.k; }).filter(function (k) { return rest[k] !== REST; }),
       tracks: cands.map(function (c) { var to = Object.assign({}, r, REACH[c.k](r, who)); return { k: c.k, area: c.area, cost: c.cost, to: to, met: Math.max(0, capacity(to) - cap), gain: c.value }; })
     }).forEach(function (o) { var c = cands.filter(function (y) { return y.k === o.k; })[0]; ['rank', 'worth', 'tiny', 'kept', 'wait', 'rest', 'lab', 'say'].forEach(function (f) { c[f] = o[f]; }); });

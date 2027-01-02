@@ -56,8 +56,9 @@ t('the weekly review: last Monday to Sunday, supplements started and stopped, ne
   const W = LB.week(S, end, { sleep: () => null, readiness: () => null });
   assert.deepStrictEqual(W.changes.started, ['Magnesium']);
   assert.deepStrictEqual(W.changes.stopped, ['Zinc']);
-  assert.ok(W.changes.fresh.includes('Joint pain'));
-  assert.ok(W.changes.top.some(x => /Joint pain on 3 days/.test(x)));
+  // One name, one line: it says it is new where it says how often it came up.
+  assert.ok(!W.changes.fresh.includes('Joint pain'));
+  assert.ok(W.changes.top.some(x => /Joint pain on 3 days, new/.test(x)));
   const sl = W.rows.find(r => r.k === 'total');
   assert.strictEqual(sl.tone, 'neutral'); assert.match(sl.change, /up 60 min/);
 });

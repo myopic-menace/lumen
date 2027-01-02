@@ -86,3 +86,6 @@ Every page that says what to do asks the same few functions, so none of them con
   Less is "a usual swing" and never leads the page. Counts a week (workouts, minutes, drinks) are said as they are.
 - **After an illness or a trip** Today gives the roadmap's own reason, never how many minutes are still missing.
 - **A timed run** waits while `testHeld()`: three days of blood pressure or a doctor's word come first. Fitness says so too.
+- **One thing for today**: when the roadmap has today for something else, the cardio and strength tips offer no reminder for today.
+- **Blood pressure and blood work** are named for what they are. Home blood pressure alone is never called blood work.
+- **New in your log** (Last week) means the first time ever, and a name that also came up most is said once.

@@ -190,7 +190,8 @@ compared.
 
 - On target: the week's target is met (for an average, within 2% of it).
 - On the way: a weekly total is at least 90% of what the days already over asked for. An average within 10% reads "Close".
-- Behind: short of that.
+- Behind: short of that. Cardio and strength can go on any day, so a day without them is not behind. They are once the days left,
+  today too, would each have to hold more than a quarter of the week's minutes, or strength on two days in a row.
 - No data yet: nothing recorded this week. It is never counted as a miss.
 
 Rest days ask for nothing. Under it, the last four weeks are set against the four before, and "More checks" keeps the slower

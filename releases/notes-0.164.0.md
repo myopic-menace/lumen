@@ -29,3 +29,5 @@
 - Last week and By month say "a usual swing" when a number only went up and down the way it always does.
 - After an illness or a trip, Today no longer counts the minutes you are missing.
 - On a Sunday morning, the roadmap's look-back no longer counts the unfinished day as a whole one.
+- Weekly targets only say Behind once the days left can't comfortably hold the rest.
+- Tips no longer ask for cardio on a day the roadmap has for something else.
