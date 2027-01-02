@@ -2545,7 +2545,7 @@
     // Half a year worked out ahead: only the page that shows it asks (the getter below), not every opening of Today.
     var ahead = function () {
       if (L.score === null || P.score.raw === null || !P.now) return null;
-      var key = JSON.stringify([R.save, L.score, R.P.who]); range = roadC.key === key ? roadC.v : null;
+      var key = JSON.stringify([R.save, L.score, R.P.who]), range = roadC.key === key ? roadC.v : null;
       if (!range) { var G = LP.range({ who: Object.assign({}, R.P.who, { okHard: R.P.who.okHard !== false }), weeks: R.P.weeks }, 26, { slots: roadSlots() }), off = L.score - P.score.raw, at = function (a) { return Math.max(0, Math.min(100, Math.floor(a[26] + off + 1e-6))); }; range = { low: at(G.low), high: at(G.high), drift: at(G.drift) }; roadC = { key: key, v: range }; }
       return range;
     };

@@ -83,6 +83,11 @@ async function sync(state, W) { const A = open(state, W); A.o.clock.now += 40 * 
   const made = (code('app.js').match(/(?:cache\[|\bk ?= ?)'[a-z]+:'/gi) || []).map(x => x.match(/'([^']+)'/)[1]).filter((x, i, a) => a.indexOf(x) === i);
   ok('the copy and Patterns keep their rows apart', made.includes('copyrow:') && made.includes('row:'), made);
 
+  // The roadmap's look ahead once wrote into the length of time Health shows.
+  const H = s => { const A = app(Object.assign(plain(seed), { hrAge: 38, sex: 'm', heightCm: 180, longPlan: { seen: true } }), { native: true, clock: clock() }); A.tab('trends'); A.click('vtopic', 'move');
+    if (s) { A.click('mwhopen', 'move'); A.click('mopen', 'roadmap'); A.click('mroadmore', 'look'); assert.ok(/Follow the plan and expect/.test(A.text()), A.text().slice(0, 300)); A.back(); A.tab('trends'); A.click('vtopic', 'move'); } return A.html(); };
+  ok('Health is the same after the roadmap and its look ahead', H(true) === H(false));
+
   const auto = (idle, text) => {
     const A = app(Object.assign(plain(seed), { exportAuto: true }), { native: true, clock: clock(), answer: (m, a) => { if (m === 'githubGet') return { net: false, owner: '', repo: '', branch: 'main', dir: 'lumen', hasToken: false, folder: 'Lumen' }; if (m === 'exportFolder') { A.sent = a; return { pending: true }; } } });
     const late = []; A.ctx.setTimeout = (f, ms) => { (ms >= 6000 ? late : A.timers).push(f); return 1; }; A.late = late; A.idles = 0;
