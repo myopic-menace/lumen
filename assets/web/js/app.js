@@ -5527,7 +5527,7 @@
       const v=val('goal-'+k);
       if (!v && !def) continue;
       if (!v || !Number.isFinite(+v) || +v<lo || +v>hi || (['strength','steps'].includes(k) && !Number.isInteger(+v))) {
-        toast('Check '+name+' ('+lo+'–'+hi+')'); return;
+        toast('Check '+name.replace(' · ',', ')+': '+fmtNum(lo)+' to '+fmtNum(hi)); return;
       }
       g[k]=+v;
     }
@@ -7390,7 +7390,11 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
 
   function logAct(a, id) {
     try {
-      if (LLA[a]) { LLA[a](id == null ? '' : id); return true; }
+      if (LLA[a]) {
+        // A number that can't be saved leaves its sheet open, so it can be put right there.
+        const was=ll.sheet; try { LLA[a](id == null ? '' : id); } catch (e) { if (was && !ll.sheet) ll.sheet=was; throw e; }
+        return true;
+      }
       if (/^lz[a-z]+$/.test(a)) { if (ll.sheet) llShut(); return fdAct(a, id); }
       if (a==='lpins') {
         flowReset(); flow='pins'; pinDraft=savedPins().map(p=>({...p}));
@@ -13476,7 +13480,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       } catch(e) { S=original; cache={}; throw e; }
       if (S.nightOpen && S.nightOpen.day===d) { S.nightUp=d; nightTake(); saveNow(); } // the check-in says they are up
       quiz=null; clearMorning(); go('today');
-      toast(morningEdit(a)?'Morning updated':a.gear==='mvd'?'Minimum viable day. The floor is all that counts.':'Morning saved');
+      toast(morningEdit(a)?'Morning updated':a.gear==='mvd'?'Minimum viable day. The floor is all that counts.':['energy','stress','slept','night','gear','mood'].some(k=>a[k])||['good','soreAt','tags'].some(k=>(a[k]||[]).some(x=>String(x).trim()))?'Morning saved':'Check-in skipped today');
       return;
     } else {
       const historical=d!==HB.today(S);
@@ -13493,7 +13497,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       } catch(e) { S=original; cache={}; throw e; }
       delete reviewDrafts[d]; quiz=null; writeReviewDrafts();
       if (historical) openLogDay(d); else go('today');
-      toast(historical?'Review saved for '+nice(d,true):'Evening saved'); return;
+      toast(historical?'Review saved for '+nice(d,true):'Day finished'); return;
     }
     quiz = null; save(); tab = 'today'; go('today');
   }
