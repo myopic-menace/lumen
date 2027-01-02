@@ -481,6 +481,25 @@ ok("nothing waits on an older ring", timesOnly || third < 4000);
             complete("one time over two batches", r);
         } });
 
+        // 23. Android ends the background job in the middle of its read: the ring is let go at once, and the next read carries on.
+        if (!timesOnly) run(23, new Case() { @Override public void run() throws Exception {
+            fresh(); Sim.tapMs = 300;
+            final Sim.Ring r = new Sim.Ring(A1).fill(10, 5000);
+            pairThenSync();
+            r.night(9000, 20000); final int from = r.notes;
+            final RingLink l = new RingLink(ctx, new RingLink.Progress() { @Override public void step(String m) { } });
+            final long[] at = { 0 };
+            new Thread(new Runnable() { @Override public void run() { try { while (r.notes < from + 60) Thread.sleep(5); at[0] = System.currentTimeMillis(); l.cut(); } catch (Exception e) { } } }).start();
+            String err = null;
+            try { l.sync(); } catch (Exception e) { err = e.getMessage(); }
+            long took = System.currentTimeMillis() - at[0];
+            ok("said as ended by Android: " + err, err != null && err.contains("Android ended"));
+            ok("let go within two seconds: " + took, at[0] > 0 && took < 2000);
+            ok("the ring is free", !RingLink.BUSY.get() && Sim.live == 0);
+            sync();
+            complete("ended by Android, then a new read", r);
+        } });
+
         ok("no crash in the pretend radio", Sim.crash == null);
         for (String line : report) System.out.println("  " + line);
         if (!timesOnly) System.out.println(n + " simulated ring tests passed");
