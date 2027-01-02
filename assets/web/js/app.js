@@ -2593,6 +2593,8 @@
   // The same, as a title where a page explains what would raise the movement score. Empty while there is no plan.
   // What the day itself asks, whatever goes first on the roadmap.
   function roadDay() { LV.use({ esc: esc, ic: ic }); return cache.roadday || (cache.roadday = RO.day(roadModel())); }
+  // The roadmap has the day for something else, or for rest: a reminder for today would ask for two things at once.
+  function roadOther() { return !S.sample && !!S.longPlan?.now && !!roadToday(); }
   function roadTitle(area) {
     if (S.sample || !S.longPlan?.now) return ''; var o = roadDay();
     return o.mode === 'sick' ? o.step : o.btn && (area === 'strength' ? o.k === 'strength' : o.k === 'easy' || o.k === 'hard') ? 'Today: ' + lcFirst(o.step) : '';
@@ -4527,11 +4529,11 @@
       var eq = wk.mod + 2 * wk.vig, road1 = roadTitle(), dayO = road1 && roadToday(), more = Math.min(eq < 60 ? 20 : 60, need, Math.ceil((450 - eq) / 10) * 10);
       // The points are for the minutes the title names. Little cardio lately asks for a little more, not an hour.
       step('aerobic', eq, dayO && dayO.min ? dayO.min * (dayO.k === 'hard' ? 2 : 1) : more);
-      return with_(road1 || 'Add about ' + more + ' minutes of cardio ' + (nextWk ? 'next week' : 'this week'), { text: num(eq) + ' minutes in the last 7 full days. Full points at 450. Hard minutes count twice.' }, road1 && new Date().getHours() >= 17 ? null : { todo: 'Easy cardio', at: 1020 });
+      return with_(road1 || 'Add about ' + more + ' minutes of cardio ' + (nextWk ? 'next week' : 'this week'), { text: num(eq) + ' minutes in the last 7 full days. Full points at 450. Hard minutes count twice.' }, (road1 ? new Date().getHours() >= 17 : roadOther()) ? null : { todo: 'Easy cardio', at: 1020 });
     }
     if (k === 'Strength') {
       var lift = Math.min(30, Math.ceil((90 - wk.str) / 5) * 5), road2 = roadTitle('strength'), dayS = road2 && roadToday(); step('strength', wk.str, dayS && dayS.min ? Math.min(lift, dayS.min) : lift);
-      return with_(road2 || 'Add ' + lift + ' minutes of strength this week', { text: num(wk.str) + ' minutes in the last 7 full days. Full points at 90.' }, road2 && new Date().getHours() >= 17 ? null : { todo: 'Strength session', at: 1020 });
+      return with_(road2 || 'Add ' + lift + ' minutes of strength this week', { text: num(wk.str) + ' minutes in the last 7 full days. Full points at 90.' }, (road2 ? new Date().getHours() >= 17 : roadOther()) ? null : { todo: 'Strength session', at: 1020 });
     }
     if (k === 'Hard minutes') {
       step('hard', wk.vig, Math.min(15, 75 - wk.vig));
@@ -4863,7 +4865,7 @@
     var by = {}, L = []; all.forEach(function (x) { var k = x.title.toLowerCase(); if (!by[k]) L.push(by[k] = []); by[k].push(x); });
     return quietCard(L.map(function (g) {
       var x = g[0], uniq = function (f) { return g.map(function (y) { return y[f]; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }); };
-      return quietFold('point:' + x.title, x.title.replace(/^Add about /, '').replace(/ this week$/, '').replace(/^./, function (c) { return c.toUpperCase(); }), g.map(function (y) { return (y.soft ? '' : '<em class="up">+' + y.gain + '</em> ') + PNAME[y.k]; }).join('<br>'),
+      return quietFold('point:' + x.title, x.title.replace(/^Add (about )?/, '').replace(/^./, function (c) { return c.toUpperCase(); }), g.map(function (y) { return (y.soft ? '' : '<em class="up">+' + y.gain + '</em> ') + PNAME[y.k]; }).join('<br>'),
         uniq('bars').join('') + uniq('text').map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + x.btns +
         '<p class="small muted pt-say">' + (g.every(function (y) { return y.soft; }) ? '' : 'The most it could add on a typical day. ') + 'Patterns are hints, not proof.</p>' + g.map(function (y) { return quietRow('vpts', y.k, PNAME[y.k] + ' points'); }).join(''));
     }), 'pt-list');
@@ -5097,9 +5099,12 @@
     });
     if (!S.sample) {
       var cardio = wk.reduce(function (a, d) { return a + aeroMin(d); }, 0), hard = hardMin(wk), lifts = strongDays(wk);
-      var aer = g.aerobic || 150, str = g.strength || 2, began = firstDay(), frac = Math.max(0, wk.filter(function (d) { return d >= began; }).length - 1) / 7;
-      add('Cardio', cardio, aer, { pace: aer * frac, val: cardio + ' min', of: aer + ' min', note: [hard ? 'hard minutes count twice' : '', g.aerobic ? '' : 'general adult guide'].filter(Boolean).join(', '), left: function (l) { return Math.round(l) + ' min to go'; }, open: 'activity:exMin' });
-      add('Strength days', lifts, str, { pace: str * frac, val: lifts + (lifts === 1 ? ' day' : ' days'), of: String(str), note: g.strength ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' to go'; } });
+      var aer = g.aerobic || 150, str = g.strength || 2, fresh = firstDay() > wk[0], open_ = left + 1;
+      // Sessions can go on any day, so an empty Monday is not behind. It is once the days left, today too, would have to hold more
+      // than a quarter of the week's minutes each, or strength on two days in a row.
+      var aerPace = fresh ? 0 : Math.max(0, aer - open_ * aer / 4), strPace = fresh ? 0 : Math.max(0, str - Math.ceil(open_ / 2));
+      add('Cardio', cardio, aer, { pace: aerPace, val: cardio + ' min', of: aer + ' min', note: [hard ? 'hard minutes count twice' : '', g.aerobic ? '' : 'general adult guide'].filter(Boolean).join(', '), left: function (l) { return Math.round(l) + ' min to go'; }, open: 'activity:exMin' });
+      add('Strength days', lifts, str, { pace: strPace, val: lifts + (lifts === 1 ? ' day' : ' days'), of: String(str), note: g.strength ? '' : 'general adult guide', left: function (l) { return Math.round(l) + ' to go'; } });
       [['protein', 'Protein'], ['fiber', 'Fiber']].forEach(function (x) {
         if (!g[x[0]]) return;
         var values = wk.map(d => confirmedNutrient(d, x[0])).filter(Number.isFinite);

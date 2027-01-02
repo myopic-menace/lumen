@@ -111,3 +111,8 @@ const whyOf = o => WN.reasons(Object.assign({ k: 'easy', day: { kind: 'normal' }
 assert.match(whyOf({}), /None of this week’s 120 minutes yet.*Your blood pressure leans/); assert.match(whyOf({}), /Nothing in it says to hold back/); assert.doesNotMatch(whyOf({ life: true }), /None of this week|hold back/);
 assert.match(whyOf({ lab: 'blood pressure and blood work' }), /blood work lean this way/); assert.match(whyOf({ lab: true }), /Your blood work leans/);
 console.log('advice: round five ok');
+// 21. When the roadmap has today for something else, the cardio tip offers no reminder for tonight.
+const pz = JSON.parse(JSON.stringify(pu)); pz.log.forEach(e => { if (e.type === 'cardio') e.min = 12; });
+const tipAt = open(pz, '12:00', ht), rz = open(pz, '12:00', x => x.click('mopen', 'roadmap')); assert.match(rz, /Count your push-ups/); assert.match(tipAt, /minutes of cardio this week/);
+assert.doesNotMatch(tipAt.slice(tipAt.indexOf('minutes of cardio')).split('Movement points')[0], /(Today|Tonight), 5:00/i);
+console.log('advice: round six ok');
