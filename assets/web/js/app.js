@@ -6020,8 +6020,8 @@
       var thr = null; try { thr = hrAlertBpm(); } catch (e) { thr = null; }
       set.push(quietFold('al:hr', 'Heart rate hours', span(B.hr), '<p>' + (thr ? 'For you now, about ' + thr + ' bpm or more.' : 'Lumen needs a few days of daytime readings from the ring to learn your normal first. Until then there are no nudges.') + '</p>' + hours('al-hfrom', B.hr.from, 'al-hto', B.hr.to, 'xalhrhours')));
     }
-    var stop = phoneStop(); if (stop) sw = '<p class="hint warn">' + ic('info') + esc(stop.t) + '</p><button class="btn ghost" data-act="' + stop.act + '">' + stop.btn + '</button>' + sw;
-    return quietCard(sw, 'qsw') + quietCard(set);
+    var stop = phoneStop();
+    return (stop ? stopCard(stop) : '') + quietCard(sw, 'qsw') + quietCard(set);
   }
   function alertsAct(a, id) {
     var B = bgS();
@@ -11886,7 +11886,10 @@
   }
   function stopNote() {
     var w = [phoneStop(), copyStop()].filter(function (x) { return x && !((S.stopSeen || {})[x.k] > SC.addDays(today(), -30)); })[0];
-    return w ? '<div class="rnote warn ringnote" role="status">' + ic('alert') + '<div><p>' + esc(w.t) + '</p><button class="chip sm aq" data-act="' + w.act + '">' + w.btn + '</button> <button class="chip sm" data-act="stopleave" data-id="' + w.k + '">Leave it</button></div></div>' : '';
+    return w ? stopCard(w, '<button class="chip sm" data-act="stopleave" data-id="' + w.k + '">Leave it</button>') : '';
+  }
+  function stopCard(w, more) {
+    return '<div class="rnote warn ringnote" role="status">' + ic('alert') + '<div><p>' + esc(w.t) + '</p><button class="chip sm aq" data-act="' + w.act + '">' + w.btn + '</button>' + (more ? ' ' + more : '') + '</div></div>';
   }
   function stopAct(a, id) {
     stopCk = null;
