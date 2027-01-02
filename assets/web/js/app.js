@@ -8474,7 +8474,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   /* The plus sheet, and the search from every tab. Nothing typed: one-tap amounts and every kind as a tile. Typed: what the
      words say, then kinds, numbers, sizes, symptoms, your supplements, foods and tags that match. Nothing here is logged unseen. */
   function eventOptions(d, query, plain) { // plain: only what has that name, nothing guessed from the words
-    const term = query.trim(), q = term.toLowerCase();
+    const term = window.LumenVoice.spell(query.trim(), S), q = term.toLowerCase();
     if (!term) return llTaps() + '<div class="ll-tiles">' + llFront().map(k => '<button class="ll-tile" data-act="llkind" data-id="' + k[0] + '">' + ic(k[1]) + '<span>' + esc(k[2]) + '</span></button>').join('') + '</div>' + (ll.kinds ? '' : '<div class="ll-links"><button class="linkbtn" data-act="llkinds">Everything else</button></div>');
     let rows = llKinds().filter(k => llHit(q, k[2]) || llHit(q, k[3])).slice(0, 5).map(k => llLi('llkind', k[0], k[2], '', 'chev', '<em class="ll-ki">' + ic(k[1]) + '</em>')).join('');
     if (term.length >= 2) {
@@ -9026,7 +9026,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     // Tags that count as yes every night without being logged. One line each; a tap opens the one tag.
     rtags: function (s) {
       var l = rtList();
-      return ['Recurring tags', (l.length ? l.map(function (r) { return llLi('llopen', 'rtag|' + r.name, r.name, rtSub(r, s.day)); }).join('') : '<p class="small muted">For what you do every night. Lumen counts it without you logging it.</p>') +
+      return ['Recurring tags', (l.length ? l.map(function (r) { return llLi('llopen', 'rtag|' + r.name, r.name, rtSub(r, s.day)); }).join('') : '<p class="small muted">Counted every night, without logging.</p>') +
         '<button class="btn' + (l.length ? ' ghost' : '') + '" data-act="llopen" data-id="rtadd">Add a tag</button>'];
     },
     rtadd: function (s) { return ['Add a recurring tag', llFind('ll-rq', 'Find or type a tag', s.q) + '<div class="chips" id="ll-rfound">' + rtFound(s.q) + '</div>']; },

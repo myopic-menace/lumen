@@ -343,8 +343,40 @@
       .replace(/\bsame (breakfast|lunch|dinner|meal|thing) as (yesterday|last night)\b/g, function (m, a, d) { return 'same as ' + d + (/meal|thing/.test(a) ? '' : ' ' + a); })
       .replace(/\b(?:n\/a|0\.0%?) (?=beer|ipa|wine|lager)/g, 'na ').replace(/\b(?:heineken|corona|budweiser|guinness|beer) 0(?:\.0%?)?(?= *$|[,;]| and )/g, 'na beer');
   }
+  /* Spelling, before anything is read: "hule", "magnesuim", "headahce". A word one letter off (one missing, extra, wrong, or two
+     swapped) from exactly one of these becomes it. SOUND are the real words that lie that close, left as typed, and so is
+     every word the food list, your own foods, supplements and tags already know. Made from an English word list, see docs/TRENDS.md. */
+  var SPELL = 'huel coffee water eggs banana chicken sandwich yogurt protein shake smoothie burrito pizza steak salad oatmeal almonds cheese bread toast bagel cereal spaghetti broccoli avocado espresso latte sparkling whiskey cocktail margarita breakfast lunch dinner snack brunch leftovers magnesium vitamin vitamins creatine melatonin ibuprofen tylenol advil aspirin benadryl claritin zyrtec multivitamin probiotic electrolytes supplements medicine medication prescription antibiotic collagen psyllium ashwagandha potassium calcium walked walking running jogged biked biking cycling swimming hiked hiking treadmill elliptical stretched stretching workout exercise yoga pilates tennis basketball pickleball strength lifting bench squat squats deadlift deadlifts curls press pushups pullups planks lunges pulldown sauna meditated meditation headache migraine nausea nauseous nauseated diarrhea constipated constipation heartburn congestion congested cough coughing fever dizzy fatigue anxious anxiety stressed stress tired exhausted energy energized happy overwhelmed sluggish sleepy rested relaxed cramps bloated soreness throat shoulder stomach allergies weight weighed blood pressure glucose cholesterol pulse sleep slept journal earplugs massage alcohol caffeine calories minutes hours miles ounces glasses yesterday morning afternoon evening tonight tomorrow today rice greek knee knees beer beers wine last night this with milk pain back neck ankle soup pasta after before half hour minute'.split(' '),
+    SOUND = 'aback afternoons afters aired alcohols almond alter anele anergy angle anile ankles anklet anole antibiotics anvil apter asleep aspiring aspirins aster avocados babel bach backs bael bagels baked baking balk balked balking bananas bandana bank bark bask basketballs bast beach bead bear bears beck beech beef beefs been beep beeps beery bees beet beets belch bested bice biding bier biers bight bike biker bikes bikini bilk bilked bilking bine biped biting black blanks blast bleated bleep blench bloater blond bloods bloody bloom bloop blotted boast boated bock bogged bough bounces bour brad branch breads break breakfasts bream bred breed broad brood buck bunch burls burritos cain calf calked calking calorie camps cast cater cereals champs chappy cheesed cheeses cheesy chickens chis chough churls cine clamps clanks classes clough coast cocktails coffees coffer coffle collage collagens collages constipate constipates contested corning couch couching coughings coughs coup couth cramp crams craps creatin creatines creating creative creek creese cress crested crimps crumps crunch culls cunning curbs curds cures curl curly curs cyclings dafter dater deck dedication deer diarrheal diarrhoea dice dight diked diking dilates dine diner dinned dinners dogged dough dour dread dress duel dulse dunces dunner dunning earplug east eater egos eight electrolyte energised energize energizer energizes epilates ergs espressos evenings eventing ever exercised exerciser exercises exorcise fain fast fatigued fatigues fauna feck feer fevers fewer fight files fine fired fiver fizzy flanks floated flood fogged four fours fuel furls gain gappy gater geek gifting glassed gloated glosses gramps grasses gree greed green greet gunning haaf hack hake hale hall halm halo halt haply harpy hast hater headaches headachy heck heel height hided hiding hied hieing hight hike hiker hikes hippy hired hiring hived hiving hoar hoars hoer hoers hogged hoked hoking hough houri houris hued hues hull hunch hurl hurls inkle inner jack jagged jeer jeers jested jigged jogger joggled jounces journals jugged kain keck kine kith knack kneed kneel kneels knew knight lack lain lase lash lass lasses lasts late later lathe latke lats latten latter lattes launch least leer leers leftover lest lever lice light liked liking lilting line list listing lofting logged lost lough lounges loup lour lours luges lunge lunged lunger lungers lungis lungs lurch lust lynch main males margaritae margaritas margarite massaged massages mast mater matte mediated mediation medicated medications medicines meditate meditates meditations melatonins message mice mick might migraines miked mikes miking mild mile miler milers milks milky mill mills milo milos mils milt milts mimes mine mines mink minuet minuets minuses minuted minuter minutest mired mires mirk mites mixes moaning moles mooning mornings mourning mules multivitamins munch nappy nauseate nauseates necks neighed nested never nice nick nigh nights nine nock oast oread ounce ours pack paid pail pains paint pair palates pappy pasha passage past pastas paste pasts pasty patin pawn peck peer peers pennis phis piazza pice piked piking piles pine pirates pith pizzas plain planes plank plans plants plates plonks plunges plunks pounces pour pours pranks preps presa prescriptions prese pressured pressures preys price proscription protean proteins pule pules puls pulsed pulses punch punning purls purse race rack rafter rain ramps rankle rater read reck reek related relaxer relaxes relayed rented reseed rester retted riced ricer rices rich rick ride rife rifting right rile riles rime ripe rise rite rive roast rough roughing roup ruining rusted sack sain sake salade salads sappy saunas scup seep seer seers sept sever shack shade shaken shaker shakes shako shaky shale shame shape share shave sheep shimming shoulders sifting sight silk sine sinner sired skimming slack slake sleek sleeps sleet sleety slimming smack smiles smoothies smoulder snacks snake sneak sneck snick soap sough soughing souk soul soups soupy sour sours sous spake sparking sparling speak squab squabs squad squads squaw squaws stack stake stead steaks steal steam steep stomachs stoup streak strengths stresses stretcher stretches strews sunning supplement sureness sweep swept swine tack tain talked talking tared tater teak tench tennos tenuis tested thicken thin thins threat throats throaty thus tided tied tiered tight tiled tiles timed tine tined tinner tire tires tizzy toady toasts toasty toddy tody toffee toga togged tokay tomorrows tough toughing tour tours tramps tread treadmills tress tressure trice tried troat twine vain vast veer veers vested vice viking vine wack wader wafer wager wain waiter waked waking waled waling walker walled walling wane wast waster waters watery waver weer weigh weighs weighted weights weighty wench whine whisked whisker whiskery whiskeys whisky wide width wife wight wile wiles wince wind wined wines wing wink winner wino wins winy winze wipe wire wired wise wish witch wite withe withy wits wive workouts wrested wright yappy yeggs yesterdays yogh yoghurt yogi yogourt yogurts your yours zack zappy zine'.split(' ');
+  function oneOff(a, b) {
+    var x = a.length, y = b.length, i = 0; if (a === b || Math.abs(x - y) > 1) return false;
+    while (i < x && i < y && a[i] === b[i]) i++;
+    if (x === y) return a.slice(i + 1) === b.slice(i + 1) || a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+    return x > y ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+  }
+  var KNOWN = null;
+  function spell(text, S) {
+    text = String(text || ''); if (/^\s*(?:journal|note|dear diary)\b/i.test(text) || !/[a-z]{3}/i.test(text)) return text;
+    if (!KNOWN) { KNOWN = Object.create(null); SPELL.concat(SOUND).forEach(function (w) { KNOWN[w] = 1; }); FD.words().forEach(function (w) { KNOWN[w] = 1; }); }
+    var mine = null, near = null;
+    return text.replace(/[a-z]+(?![a-z]*[’'\d])/gi, function (w0, at) {
+      var w = w0.toLowerCase(); if (w.length < 3 || KNOWN[w] || /[\d’']$/.test(text.slice(0, at))) return w0;
+      if (!mine) {
+        mine = Object.create(null); near = [];
+        ['food', 'supplement'].forEach(function (k) { (S && S.items && S.items[k] || []).forEach(function (x) { if (!x.del) toks2(x.name).forEach(function (n) { mine[n] = 1; if (n.length > 6) near.push(n); }); }); });
+        (S && LS.allTags ? LS.allTags(S) : []).forEach(function (x) { toks2(x.name).forEach(function (n) { mine[n] = 1; }); });
+      }
+      if (mine[w] || mine[w.replace(/s$/, '')]) return w0;
+      if (w.length === 3) return /^(?:hul|hel|uel)$/.test(w) ? 'huel' : w0;
+      var hit = SPELL.concat(near.filter(function (n) { return n[0] === w[0] && SPELL.indexOf(n) < 0; })).filter(function (c, i, a) { return a.indexOf(c) === i && oneOff(w, c); });
+      if (hit.length > 1) { var sw = hit.filter(function (c) { return c.split('').sort().join('') === w.split('').sort().join(''); }); if (sw.length) hit = sw; } // two letters swapped is the likelier slip
+      hit.sort(function (a, b) { return a.length - b.length; });
+      return hit.length && hit.every(function (c) { return c.indexOf(hit[0]) === 0; }) ? hit[0] : w0; // vitamin over vitamins
+    });
+  }
+  function toks2(n) { return String(n).toLowerCase().split(/[^a-z]+/).filter(Boolean); }
   function parse(text, S, opts) {
-    opts = opts || {};
+    opts = opts || {}; text = spell(text, S);
     var jr = SD.journal(text); if (jr) return { items: [jr], unknown: [], left: [], other: false, either: null, meal: '', named: '' };
     var lab = SD.panel(text, S, opts.now || opts.day); if (lab) return { items: lab, unknown: [], left: [], other: false, either: null, meal: '', named: '' };
     text = SD.plain(text, S && S.units === 'us');
@@ -367,7 +399,7 @@
       return { items: exl, unknown: [], left: exl.length ? [] : [raw.trim()], other: !exl.length, either: null, meal: '', named: '' };
     }
     raw = timeLists(' '.concat(raw).replace(/[’']/g, '').replace(/\bm ?& ?ms?\b/g, 'mms').replace(/^.*$/, plainer).replace(new RegExp('\\b(?:no|without) ' + OFFS + '(?: or ' + OFFS + ')? (?=(?:[a-z]+ ){0,3}(?:sandwich|burger|cheeseburger|salad|sub|burrito|bowl|wrap|toast|tacos?|nachos|pizza)\\b)([^,;.]*)', 'g'), function (m, a, b, r) { return r + ' sans' + a + (b ? ' sans' + b : ''); }).replace(/\b(?:no|without|hold the) ([a-z]+) (?:or|and|no) (?:no )?([a-z]+)/g, function (m, a, b) { var O = new RegExp('^' + OFFS + '$'); return O.test(a) && O.test(b) ? 'no ' + a + ' no ' + b : m; }).replace(BUT, function (m, a) { return a + ' sans' + (new RegExp(OFFS + '$').exec(m) || [])[1]; }).replace(BUT, function (m, a) { return a + ' sans' + (new RegExp(OFFS + '$').exec(m) || [])[1]; }).replace(/\b(coffee|tea|espresso|americano|cold brew) with (?:a (?:little|splash of|bit of) |some )?((?:oat|almond|soy|skim|whole|2%|coconut) )?milk\b/g, '$1, 2 tbsp $2milk').replace(/\b(2 tbsp (?:[a-z]+ )?milk) and sugar\b/g, '$1, 1 tsp sugar').replace(/\bnever ending\b/g, '').replace(/\bcup (?:o |of )?noodles?\b/g, 'instant ramen').replace(/\b(?:way )?(?:too much|a lot of|lots of|a ton of) pizza\b/g, '4 slices of pizza').replace(/\b(?:two|2|three|3) rolls?,? (?=(?:a |an |one |1 )?(?:california|spicy|tuna|salmon|eel|rainbow|dragon|shrimp|philly|philadelphia))/g, '').replace(/\b(bacon|sausage|ham),? egg,? and cheese on (?:a |an )?(?:[a-z]+ )?(?:bagel|muffin|biscuit|croissant|roll|toast|bread)\b/g, '$1 egg and cheese sandwich').replace(/^.*$/, sharedPlates).replace(/\b(?:picked at|nibbled(?: on| at)?|tasted|sampled) (?:some |a few |the |a |my )?/g, 'a few bites of ').replace(/\b(?:way )?(?:too much|too many|a ton of|tons of|a lot of|lots of) (?=[a-z])(?!at\b|for\b|last\b|today\b|food\b)/g, 'large ').replace(/ on (?:christmas|thanksgiving|easter|new years?)(?: (?:eve|day|morning|night))?\b/g, ' ').replace(PEOPLE, ' ').replace(WHOSE, ' ').replace(PLACES, ' ').replace(/\s+/g, ' ').trim());
-    raw = clocks(SD.mark(raw));
+    raw = clocks(SD.mark(raw)).replace(/\bat at (?=\d)/g, 'at ');
     raw = raw.replace(new RegExp('([^,;.]*?) with (' + TOP + '(?:(?:,? and |, | )' + TOP + ')*)(?=$|[,;.]| and | at | for | last | yesterday| this | today| tonight)', 'g'), function (m, host) {
       if (KEEP.some(function (k) { return m.indexOf(k) >= 0; })) return m;
       var h = FD.find(FD.amount(tidy(host.replace(/sharedby\d/, '').trim())).rest); return h && h.x.est ? host : m;
@@ -444,8 +476,13 @@
       }
       return out1.length > 1 && (out1.length > 2 || counted || kinds.indexOf('drink') >= 0) ? out1 : [p];
     }
-    pieces(raw, keep).reduce(function (l, p) { return l.concat(apart(p)); }, []).forEach(function (p0, pi) {
+    var whole = pieces(raw, keep).reduce(function (l, p) { return l.concat(apart(p)); }, []);
+    whole.forEach(function (p0, pi) {
       cur = pi;
+      // An evening food makes only its own hour an evening one: "oatmeal at 7:30, wine at 9".
+      if (clock && !mm && whole.length > 1) { var k0 = pi; while (k0 > 0 && !seenAt[k0 - 1]) k0--; var own = whole.slice(k0, pi + 1).join(' '); clock.late = LATE.test(own) && !EARLY.test(own); }
+      // A weight or a feeling was read from the whole sentence; its own part says when.
+      out.forEach(function (x) { if (x.piece === undefined && (x.type === 'weight' && w && p0.indexOf(w[0].trim()) >= 0 || x.type === 'mood' && fm && p0.indexOf(fm[0].trim()) >= 0)) x.piece = pi; });
       var dm = /\bsharedby(\d)\b/.exec(p0), over = /\bsharedend\b/.test(p0); if (dm) div = +dm[1];
       if (dm || over) p0 = p0.replace(/\bshared(?:by\d|end)\b/g, ' ').replace(/\s+/g, ' ').trim();
       try { piece(p0, pi, div); } finally { if (over) div = 1; }
@@ -564,9 +601,10 @@
       got.forEach(function (x) {
         var wt = x.type === 'weight' && out.filter(function (o) { return o.type === 'weight'; })[0];
         if (wt) { Object.keys(x.fields).forEach(function (k) { if (wt.fields[k] === undefined) { wt.fields[k] = x.fields[k]; wt.detail += ', ' + x.label.toLowerCase() + ' ' + x.detail; } }); return; }
-        var was = x.type === 'oral' && out.filter(function (o) { return o.type === 'oral'; })[0], mood = x.type === 'mood' && out.filter(function (o) { return o.type === 'mood'; })[0];
+        var was = x.type === 'oral' && out.filter(function (o) { return o.type === 'oral'; })[0], mood = x.type === 'mood' && out.filter(function (o) { return o.type === 'mood'; }).pop();
         if (was) { x.fields.steps.forEach(function (s) { if (was.fields.steps.indexOf(s) < 0) was.fields.steps.push(s); }); was.detail += ', ' + x.detail; }
-        else if (mood) { Object.keys(x.fields).forEach(function (k) { if (mood.fields[k] === undefined) { mood.fields[k] = x.fields[k]; mood.detail += ', ' + x.detail; } }); }
+        // Calm at nine and stressed at three are two check-ins.
+        else if (mood && !(seenAt[pi] && seenAt[mood.piece] && seenAt[pi].at !== seenAt[mood.piece].at)) { Object.keys(x.fields).forEach(function (k) { if (mood.fields[k] === undefined) { mood.fields[k] = x.fields[k]; mood.detail += ', ' + x.detail; } }); }
         else put(x);
       });
       return true;
@@ -830,7 +868,7 @@
     return { items: out, unknown: unknown, left: left, other: other, taken: taken, either: either && either[0], meal: meal, named: mm ? meal : '' };
   }
 
-  var api = { parse: parse, pieces: pieces, foodLine: foodLine, matchItem: matchItem, leadQty: leadQty };
+  var api = { parse: parse, spell: spell, pieces: pieces, foodLine: foodLine, matchItem: matchItem, leadQty: leadQty };
   root.LumenVoice = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
