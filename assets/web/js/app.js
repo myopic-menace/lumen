@@ -8589,14 +8589,15 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
         : /^(?:alc|dri)/.test(k) ? llLi('llkind', 'drink', 'Alcohol', (t.alcohol || 0) + (t.alcohol === 1 ? ' drink' : ' drinks')) : llLi('lpane', 'food', k === 'protein' ? 'Protein' : 'Calories', k === 'protein' ? num(t.protein || 0) + ' g' : num(t.kcal || 0) + ' kcal');
     }
     const did = /^(?:did|have) i (?:already |ever )?(?:take|taken|have|had|eat|eaten|drink|drunk|drank|log|logged|do|done) (?:(?:any|my|the|a|an) )*(.+?)((?: (?:today|yet|already|this morning|tonight|yesterday|last night))*)$/.exec(q),
-      m = did || /^(?:when (?:did i|was|have i)|what (?:was|is)|whats) (?:(?:last|latest|my|the|take|have|had|eat|drink|log|do) )*(.+?)(?: last)?$/.exec(q) || /^last (?:time (?:i )?)?(?:(?:took|had|ate|drank|did) )?(?!night|week|month|year|time)(.+)$/.exec(q); if (!m) return '';
+      m = did || /^(?:when (?:did i|was|have i)|what (?:was|is)|whats) (?:(?:last|latest|my|the|take|have|had|eat|drink|log|do) )*(.+?)(?: last)?$/.exec(q) || /^(?:my |the )?last (?:(?:time (?:i )?)|(?:dose|cup|glass|can|shot) of )?(?:(?:took|had|ate|drank|did) )?(?!night|week|month|year|time)(.+)$/.exec(q); if (!m) return '';
     const w = m[1].trim(), st = live ? suppState(d) : {};
     if (did && /^(?:meds?|medicines?|medications?|pills?|vitamins|supplements?|everything|doses?)$/.test(w)) {
       let all = 0, got = 0; suppActive().forEach(x => suppSlots(x).forEach(k => { all++; if (st[x.id + '|' + k]) got++; }));
       return all && live ? llLi('llkind', 'supp', 'Supplements', got === all ? 'All taken' : got + ' of ' + all + ' taken') : '';
     }
     const moved = /^(?:work(?:ed)?[ -]?out|exercised?|train(?:ed)?|workout|go to the gym|went to the gym|gym)$/.test(w), e = S.log.filter(x => !x.del && x.at && x.day <= d && !x.skipped && !SX.isSexual(x) && !CR.isHistory(x) && (moved ? /^(?:cardio|workout|strength)$/.test(x.type) : saysName(x, w))).sort((a, b) => a.at < b.at ? 1 : -1)[0], x = live && suppActive().find(i => i.name.toLowerCase().includes(w)), sl = x && suppSlots(x).filter(k => !st[x.id + '|' + k])[0];
-    if (!e && !sl) return /^last/.test(q) && !CR.SYMPTOMS.some(n => n.toLowerCase() === w) ? '' : '<p class="muted ll-cant">Nothing logged by that name.</p>';
+    // "Last beer" with none logged is answered, never offered as something to log.
+    if (!e && !sl) return /^last/.test(q) && moved ? '' : '<p class="muted ll-cant">Nothing logged by that name.</p>';
     return (e ? llLi('llfix', e.id, lastValue(e), (did && live && e.day !== d && !/yesterday|last night/.test(did[2]) ? 'Not today. Last ' + (e.day === SC.addDays(d, -1) ? 'yesterday' : nice(e.day, true)) : nice(e.day)) + ', ' + clock(e.at.slice(11))) : '<p class="muted ll-cant">Not logged yet.</p>') +
       (sl ? llLi('llsuppgo', x.id + '|' + sl, 'Log ' + suppShort(x.name) + ' now', LS.doseWords(x.dose, x.unit), 'plus') : '');
   }
@@ -8632,6 +8633,9 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   }
   // Words for the app itself: its settings, a page to write on, what is still open, and what to leave out today.
   function cmdRows(q, d) {
+    // "Readiness", "last HRV", "what's my resting heart rate": what the ring fills in opens its page, and is never a meal or a tag.
+    const ask = /^(?:(?:what(?:[’']?s| is| was)|hows|how[’']?s|how (?:is|was)|show|open|see|check|last|latest|current) )(?:(?:me|my|the|last|latest|current|last nights?) )*/, bare = q.replace(/[?.!]+$/, '').replace(ask, '').replace(/^my /, '').replace(/ (?:today|last night|now|lately|this morning)$/, ''), page = RING_PAGES.find(p => p[0].test(bare)) || (ask.test(q) && (/night|sleep/.test(bare) || !S.log.some(e => !e.del && e.at && saysName(e, bare))) ? RING_ASKED.find(p => p[0].test(bare)) : 0);
+    if (page) { const at = jumpPlaces().find(p => p.t === page[1]); const k = Object.keys(TM).find(k => TM[k].name === page[1].replace(/^Readiness score$/, 'Readiness')), l = at && k ? latestOf(k, d) : null; return at ? llLi('llplace', at.t, at.t, l ? withUnit(TM[k].fmt(l.v), unitOf(k)) + (l.d === d ? '' : ', ' + nice(l.d, true)) : '', 'chev', '<em class="ll-ki">' + ic(at.icon) + '</em>') : '<p class="muted ll-cant">No reading from your ring yet.</p>'; }
     if (/^(?:(?:open |show |go to )?(?:the )?settings?|dark mode|light mode|theme|export(?: (?:my )?data)?|back ?up|restore|import|notifications?|units|log ?out|delete (?:all )?my data)$/.test(q)) return llLi('llset', '', 'Settings', '');
     if (/^(?:(?:add|write|new|make|log) (?:an? |my )?(?:note|journal(?: entry)?|diary)|note to self)$/.test(q)) return llLi('llkind', 'note', 'Journal', '', 'chev', '<em class="ll-ki">' + ic('pen') + '</em>');
     if (/^(?:add|new|make|log|create) (?:an? |my )?tags?$/.test(q)) return llLi('llkind', 'tag', 'Tag', '', 'chev', '<em class="ll-ki">' + ic('tag') + '</em>');
@@ -8646,6 +8650,10 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     const m = /^(?:skip(?:ping)?|snooze|no|not doing|hide) (?:my |the )?(.{2,30}?)(?: (?:for )?(?:today|tonight))?$/.exec(q), w = m && ({ gym: 'lifting', workout: 'lifting', lift: 'lifting', weights: 'lifting', bp: 'blood pressure', 'check in': 'check-in', 'weigh in': 'weight' }[m[1]] || m[1]), o = w && open().find(o => !/^(?:food|supp|missed):/.test(o.key) && o.name.toLowerCase() === w);
     return o ? llLi('llnot', o.key, o.name, 'Not today', 'ban') : '';
   }
+  const RING_PAGES = [[/^(?:sleep score|sleep quality)$/, 'Sleep score'], [/^(?:readiness|recovery)(?: score)?$/, 'Readiness score'], [/^movement(?: score)?$/, 'Movement score'], [/^(?:hrv|heart rate variability)$/, 'HRV'], [/^(?:resting (?:heart rate|hr|pulse)|rhr)$/, 'Resting heart rate'],
+    [/^(?:(?:sleeping|overnight|night(?:time)?) (?:heart rate|hr)|heart rate (?:while |when )?(?:asleep|sleeping))$/, 'Night average heart rate'], [/^(?:lowest|min(?:imum)?) (?:heart rate|hr)$/, 'Lowest heart rate'], [/^(?:breathing|respiratory|respiration) rate$/, 'Breathing rate'], [/^deep sleep$/, 'Deep sleep'], [/^rem(?: sleep)?$/, 'REM sleep'], [/^sleep debt$/, 'Sleep debt'], [/^body clock$/, 'Body clock'], [/^(?:longevity|roadmap|longevity (?:score|roadmap))$/, 'Longevity roadmap'], [/^(?:active calories|calories burned)$/, 'Active calories']],
+    // These can be logged too, so only asking about them opens the page.
+    RING_ASKED = [[/^(?:sleep|night|last night)$/, 'Sleep score'], [/^(?:blood )?oxygen$|^spo2$/, 'Blood oxygen'], [/^(?:body )?temp(?:erature)?$/, 'Temperature'], [/^(?:heart rate|hr|pulse)$/, 'Heart and recovery'], [/^stress$/, 'Stress']];
   const ASKS = /^(?:how (?:many|much|long|often|am|is|are|was|did|do|come)|what(?:[’']?s| is| are| was| did| do| should| can)|when (?:do|did|is|was|should|can)|did i|have i|am i|do i|should i|can i|is (?:my|it|the|there)|are (?:my|you|there)|will|why|which|where|who|average)\b/;
   /* More questions, each answered by what is logged: "how many coffees this week", "did I log lunch", "what did I weigh last week", "how long
      did I sleep", "when do I take magnesium". */
@@ -9336,7 +9344,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     llsym: function (id) { ll.sheet.name = id; llDraw(); }, llsev: function (id) { ll.sheet.sev = ll.sheet.sev === +id ? 0 : +id; llDraw(); },
     llsymgo: function () { var s = ll.sheet, f = { name: s.name }, at = llAt(); if (s.sev) f.severity = s.sev; llShut(); logMany([['symptom', f]], at); },
     lltag: function (id) { var d = ll.sheet.day, g = LS.dayTag(S, d, id.toLowerCase()); if (g && g.status === 'yes') return llOff(LS.forDay(S, d).filter(function (e) { return e.type === 'dailyTag' && e.status === 'yes' && e.name.toLowerCase() === id.toLowerCase(); }), id); var m = d === today() ? llTimed(id) : 0; LS.setDayTag(S, id, 'yes', d, nowAt(d), m ? { timed: true, min: m } : undefined); save(); haptic(); llDraw(); },
-    llrtadd: function (id) { var s = ll.sheet; rtSet(id, 'recurring', undefined, LS.tagName(id) + ' repeats every night'); ll.sheet = s.prev; llOpen('rtag', id); },
+    llrtadd: function (id) { var s = ll.sheet; if (!s) { llFromSearch(); llShut(); return rtSet(id, 'recurring', undefined, LS.tagName(id) + ' repeats every night'); } rtSet(id, 'recurring', undefined, LS.tagName(id) + ' repeats every night'); ll.sheet = s.prev; llOpen('rtag', id); },
     llrthome: function () { var r = rtOf(ll.sheet.arg); rtSet(r.name, 'recurring', { home: !r.home }, r.home ? 'On nights away too' : 'Not on nights away'); },
     llrtown: function () { ll.sheet.own = true; llDraw(); },
     llrtmin: function (id) { var s = ll.sheet, r = rtOf(s.arg), m = id === 'own' ? Math.round(llNum('ll-rmin')) : +id; llNeed(m >= (id === 'own' ? 1 : 0) && m <= 1440, 'How many minutes?'); s.own = false; if (m === (r.min || 0)) return llDraw(); rtSet(r.name, 'recurring', { min: m, note: undefined }, m ? 'Usually ' + minText(m) : 'No usual length'); },
@@ -9395,6 +9403,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     llmed: function (id) { llGo(['fopen', 'supp']); flowAct('fpedit', id); },
     llmednew: function (id) { var p = id.split('|'); llGo(['fopen', 'supp']); flowAct('fpnew'); sForm.name = cap(p[0]).replace(/\b([a-z]) ?(\d*)$/, function (a, l, k) { return l.toUpperCase() + k; }); if (window.LumenSaid.isMed(p[0])) sForm.med = true; if (p[1]) { sForm.dose = p[1]; sForm.unit = p[2]; } if (p[3]) { sForm.tod = p[3]; sForm.doses = [p[3]]; } render(true); },
     llsee: function (id) { var p = id.split('|'); llLeave(); llShut(); openLogDay(p[0]); if (p[1]) logPane = 'food'; else ll.done = true; render(true); },
+    llplace: function (id) { var at = jumpPlaces().find(function (p) { return p.t === id; }); llLeave(); llShut(); panel = ''; jumpQ = ''; go('today'); if (at) at.run(); },
     llnight: function () { llLeave(); llShut(); go('today'); ringSel = 'sleep'; sheet = 'score'; sheetIn = true; render(); },
     llover: function (id) { var t = 'Gone by ' + clock(LS.localStamp(new Date()).slice(11)); llMend([id], function (e) { return { note: e.note ? e.note + '. ' + t : t }; }, 'gone'); },
     llmoveto: function (id) { var p = id.split('|'); llMend(BP.whole(S, [p[0]]), function () { return { at: p[1] }; }, 'moved to ' + clock(p[1].slice(11))); },

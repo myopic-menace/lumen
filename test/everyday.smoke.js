@@ -218,4 +218,11 @@ A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'note'); A.field
 { const A = open(base(), 20), fill = q => { A.field('ll-day', DAY); A.field('ll-at', '18:00'); A.field('ll-q', q); }, of = t => live(A).find(e => e.type === t); search(A, '2 beers'); A.click('xhearlog', '2 beers');
   check('a typed entry can be changed from its message', /data-fix="1"/.test(A.els.toast.innerHTML), A); A.click('llfix', of('food').id); check('counted food shows its number', /id="ll-q"/.test(A.html()) && !/data-act="llx"/.test(A.html()), A);
   fill('2'); A.click('llstep', 'll-q|1'); check('three cans', of('food').qty === 3 && of('food').drinks === 3 && of('alcohol').drinks === 3 && !A.errors.length, A); A.undo(); check('undo takes the drinks back too', of('food').qty === 2 && of('alcohol').drinks === 2, A); }
+// Something never logged is answered when asked for, and what the ring fills in opens its page. Neither is offered as a meal or a tag.
+{ const M = base(); LS.add(M, 'caffeine', { name: 'Coffee', mg: 95 }, { at: DAY + 'T07:30' }); M.days[DAY] = { src: 'ring', total: 28800, timeInBed: 30000, efficiency: 96, latency: 600, hrv: 50, hrAvg: 54, rhr: 50, bedStart: ago(1) + 'T22:30:00-07:00', bedEnd: DAY + 'T06:50:00-07:00' };
+  const has = (w, re) => { const h = search(open(M, 17), w); check(w, re.test(h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')) && !/xhearlog|xguess|llastag/.test(h), { html: () => h, text: () => h, st: () => M, errors: [] }); };
+  ['last advil', 'last beer', 'last ibuprofen dose', 'last dose of advil', 'last nap', 'last pizza'].forEach(w => has(w, /Nothing logged by that name/)); has('last cup of coffee', /Coffee Today, 7:30 AM/);
+  has('readiness', /Readiness score/); has('last hrv', /HRV 50 ms/); has('what’s my resting heart rate', /Resting heart rate (?:5\d bpm)?/); has('last night', /Sleep score/); has('deep sleep', /Deep sleep/);
+  ['hrv 50', 'temperature 98.6', 'heart rate 62'].forEach(w => check(w + ' is still logged', !/llplace/.test(search(open(M, 17), w))));
+  const A = open(M, 17); search(A, 'hrv'); A.click('llplace', 'HRV'); check('opens the page', /HRV/.test(A.text()) && !A.errors.length, A); }
 console.log(n + ' everyday logging checks passed');

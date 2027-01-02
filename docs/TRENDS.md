@@ -162,6 +162,7 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
   when typed. See [NIGHTLY-TAGS.md](NIGHTLY-TAGS.md).
 - Typed tags can carry minutes ("nap 30 min"). How someone feels, a nap or a trip is never offered as a meal.
 - Typed in the plus: a question is answered from the log or declined, and never offers anything to log (`askRows`, `countRow`).
+  "Last advil" with none logged says so. What the ring fills in ("readiness", "last HRV", "last night") opens its page (`RING_PAGES`, `llplace`).
 - A slip of the thumb is read as the word that was meant (`spell` in voice.js): one letter off from exactly one everyday word, or from a
   long word in the name of a food or supplement of your own. Real words that lie that close (`SOUND`, from the npm list `wordlist-english`),
   every word of the food list and your own names stay as typed. Adding to `SPELL` means adding its real-word neighbors to `SOUND`.

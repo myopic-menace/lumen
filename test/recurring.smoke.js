@@ -41,6 +41,7 @@ A = plus(two); check('the plus finds them', ['recurring', 'recurring tags', 'nig
 check('"every night" offers to repeat it', opts(A, 'mouth tape every night').includes('data-act="llrtadd" data-id="Mouth tape"') && !/data-act="llrtadd"/.test(opts(A, 'earplugs every night')) && !/llrtadd/.test(opts(A, 'coffee every day')), A);
 check('a new name can repeat too, and "stop" finds the tag', opts(A, 'read every night').includes('data-act="llrtadd" data-id="Read"') && opts(A, 'stop repeating earplugs').includes('rtag|Earplugs') && !/xguess/.test(opts(A, 'stop earplugs')), A);
 check('"no earplugs" offers to skip them', opts(A, 'no earplugs tonight').includes('data-act="llrtnot" data-id="Earplugs"') && !/llrtnot/.test(opts(A, 'skip lunch')) && !/llrtnot/.test(opts(A, 'no nap')), A);
+{ const B = plus(); opts(B, 'mouth tape every night'); B.click('llrtadd', 'Mouth tape'); check('tapped there, it repeats and the plus closes without an error', rule(B, 'mouth tape').mode === 'recurring' && /Mouth tape repeats every night/.test(B.els.toast.innerHTML) && !B.errors.length && !/Cannot/.test(B.els.toast.innerHTML), B); }
 A.click('llrtnot', 'Earplugs'); check('and does', live(A).some(e => e.name === 'Earplugs' && e.status === 'no'), A); A.undo(); check('with Undo', !live(A).length, A);
 A = plus(S => { two(S); LS.setDayTag(S, 'Earplugs', 'yes', DAY, DAY + 'T09:00', { timed: true, min: 15 }); }); A.click('llrtnot', 'Earplugs'); A.undo(); check('Undo brings back what was logged', live(A).length === 1 && live(A)[0].status === 'yes' && live(A)[0].min === 15, A);
 
