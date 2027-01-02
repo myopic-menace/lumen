@@ -33,7 +33,7 @@ A workout never uses the ring's scores to add weight.
 
 The Gym page opens from one line on Today, and is off until someone starts it (`S.gymPlan`). Monday, Wednesday and Friday are
 full body on machines, two sessions in turn; Tuesday and Thursday are an easy treadmill, 15 to 45 minutes at a pace you can
-talk at. The weekend is free, unless it holds a day that moved: a missed day goes to the next one, and what no longer fits by Sunday is let go, an easy day before a lifting one. A walk on a lifting day counts as that week's easy day and leaves the lifting due. Away, the gym waits. In a busy week ten minutes anywhere are enough. With the plan on, the roadmap asks for the same session that day, so there are never two. A
+talk at. The weekend is free, unless it holds a day that moved: a missed day goes to the next one, and what no longer fits by Sunday is let go, an easy day before a lifting one. A walk on a lifting day counts as that week's easy day and leaves the lifting due. Away, the gym waits. In a busy week ten minutes anywhere are enough. The Gym page then shows those ten minutes, with the full session one tap away. Start runs them on a timer, and they count as that day's lifting. One easy day cut short changes nothing; two in a row lower the next one to what was done. With the plan on, the roadmap asks for the same session that day, so there are never two. A
 rest day, illness or a low reading comes first, and a small day is the first three exercises or 10 minutes. After four
 sessions an exercise gets a third set.
 
