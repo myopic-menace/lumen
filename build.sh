@@ -80,6 +80,7 @@ TZ=America/Denver node test/qol2.smoke.js | tail -1
 TZ=America/Denver node test/bedtime.test.js | tail -1
 TZ=America/Denver node test/remtimes.test.js | tail -1
 TZ=America/Denver node test/remtimes.smoke.js | tail -1
+TZ=America/Denver node test/reminders.smoke.js | tail -1
 TZ=America/Denver node test/bp.test.js | tail -1
 TZ=America/Denver node test/bp.smoke.js | tail -1
 TZ=America/Denver node test/said.test.js | tail -1

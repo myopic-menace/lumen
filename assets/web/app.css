@@ -3093,6 +3093,7 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .sc-wake #sc-anchor::-webkit-calendar-picker-indicator { width: 20px; height: 20px; margin-left: 8px; opacity: .7; } .view .chips + .glass.card.au-disc { margin-top: 16px !important; } .au-disc .bar { margin: 6px 0 12px; } .rwrap:has(> .rpaired:last-child) { margin-bottom: var(--sk-gap); }
 .view .hl-i .cfoot { margin: 6px 0; }
 .view .qb .lr-note { padding: 0; border: 0; margin: 0 0 12px; } .qb .lr-bar { margin: 4px 0 8px; } .view .qb .lr-pr { margin: 0 0 8px; } .view .qb .lr-p { margin: 0 0 12px; } .qb .au-map { margin-bottom: 12px; }
+.ffstar { width: 44px; height: 44px; font-size: 20px; color: var(--sk-muted-frost); } .ffstar.on { color: var(--sk-a1); }
 
 /* Large text. A button's words get room above and below when they take two lines, and a word is never cut in two while a
    smaller gap between its letters would keep it whole. */
@@ -3118,3 +3119,4 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 /* First or last of its kind: no line above nothing, no frame inside a frame, room before the next card. */
 .card > .lg-set:first-child { margin-top: 0; padding-top: 0; border-top: 0; } .view .week-view .sk-sleep .glass.card.wkb { box-shadow: none !important; }
 .view .rule-row { align-items: center; } .rule-row > span:first-child { display: flex; align-items: center; } .view .rule-row + .glass { margin-top: 16px !important; }
+.setrow.ns { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); } .setrow.bw.ns { grid-template-columns: 44px minmax(0, 1fr); }

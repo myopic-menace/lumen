@@ -245,7 +245,7 @@
           var t = x.t;
           if (x.drop || list && list.some(function (s) { return s.key === key(r, t) && (s.state === 'done' || s.state === 'skipped' || s.state === 'covered'); })) return;
           var at = new Date(LS.stampFor(S, day, x.time)).getTime();
-          if (at > now) out.push({ at: at, key: 'f:' + r.id + ':' + day + ':' + t.replace(':', ''), title: slotName(r, x.time), text: r.name, taken: true });
+          if (at > now) out.push({ at: at, key: 'f:' + r.id + ':' + day + ':' + t.replace(':', ''), title: slotName(r, x.time), text: r.name, taken: true, act: 'log' });
         });
       });
     }

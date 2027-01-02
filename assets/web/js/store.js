@@ -594,14 +594,20 @@
     Object.keys(copy).forEach(function (k) { e[k] = copy[k]; });
     e.mod = (opts && opts.now) || Date.now();
     touch();
-    if (e.type === 'food') cafSync(S, e, e.mod);
+    if (e.type === 'food') { cafSync(S, e, e.mod); if (e.name && !foodCalled(S, e.name)) remember(S, 'food', e, e.mod); }
     return true;
+  }
+  // A food taken back minutes after it was first logged was a slip: it doesn't stay among the saved ones.
+  function forget(S, e, now) {
+    var it = foodCalled(S, e.name); if (!it || it.fav || it.uses !== 1 || it.id.slice(0, 8) !== e.id.slice(0, 8) || !(now - parseInt(e.id.slice(0, 8), 36) < 6e5)) return;
+    if (S.log.some(function (x) { return x !== e && !x.del && x.type === 'food' && foodCalled(S, x.name) === it; }) || combos(S).some(function (c) { return (c.foods || []).indexOf(it.id) >= 0; })) return;
+    dropItem(S, 'food', it.id, { now: now });
   }
   function remove(S, id, opts) {
     var e = find(S, id);
     if (!e || e.del) return false;
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
-    if (e.type === 'food') unportion(S, e);
+    if (e.type === 'food') { unportion(S, e); forget(S, e, (opts && opts.now) || Date.now()); }
     var keep = { id: e.id, type: e.type, at: e.at, day: e.day, src: e.src, del: true, mod: (opts && opts.now) || Date.now() };
     if (e.hr) keep.hr = e.hr;
     Object.keys(e).forEach(function (k) { delete e[k]; });
@@ -952,7 +958,7 @@
     var it = foodCalled(S, e.name), back = it && /,@([\d.]+)=(.+)$/.exec(it.portions || '');
     if (!it || !it.portions) return;
     if (back && back[2] === e.id) timesFood(it, +back[1]);
-    it.portions = it.portions.replace(/,@.*$/, back && back[2] !== e.id ? '$&' : '').replace(/,\^[\d.]+$/, back && back[2] === e.id && /,\^/.test(it.portions) && +(/,\^([\d.]+)/.exec(it.portions)[1]) === +back[1] ? '' : '$&').split(',').map(function (p) { var a = p.split(':'); return +a[0] === +e.qty && a[1] > 1 ? a[0] + ':' + (a[1] - 1) : p; }).join(',');
+    it.portions = it.portions.replace(/,@.*$/, back && back[2] !== e.id ? '$&' : '').replace(/,\^[\d.]+$/, back && back[2] === e.id && /,\^/.test(it.portions) && +(/,\^([\d.]+)/.exec(it.portions)[1]) === +back[1] ? '' : '$&').split(',').map(function (p) { var a = p.split(':'); return +a[0] !== +e.qty ? p : a[1] > 1 ? a[0] + ':' + (a[1] - 1) : +e.qty === +it.qty ? p : ''; }).filter(Boolean).join(',');
   }
 
   /* ---------- meal combos: several saved foods logged as one ---------- */
