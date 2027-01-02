@@ -370,7 +370,7 @@
     });
     // "One eighty one", "two twenty five", "one eighteen over": hundreds said short. "Nine thirty" is a time unless a load or a weight is meant.
     s = s.replace(new RegExp('\\b(' + O1 + '|ten|eleven|twelve) (?:(' + T2S + ')(?: (' + O1 + '))?|(' + T1S + ')|(?:oh|o) (' + O1 + '))\\b', 'gi'), function (x, a, te, on, tn, oh) {
-      var h = low(a), r = te ? low(te) + low(on || '') : tn ? low(tn) : low(oh); if (oh) return h + ':0' + r;
+      var h = low(a), r = te ? low(te) + low(on || '') : tn ? low(tn) : low(oh); if (oh) return load ? h * 100 + r : h + ':0' + r;
       var clock = r < 60 && r % 5 === 0 && !(tn && r !== 15); if (h > 9) return clock ? h + ':' + r : x;
       if (load || te && r >= 60 && h < 4) return h * 100 + r; return clock ? h + ':' + r : x;
     });
