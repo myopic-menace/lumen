@@ -1320,10 +1320,11 @@
     if (k === 'resp' && SC.breathEst(r)) h += '<p class="small" style="margin:10px 0 0">An estimate from the rhythm your breath gives your heartbeat. It is left blank on nights it isn\'t clear, and your scores don\'t use it yet.</p>';
     if (k === 'spo2') {
       if (r.spo2Est) h += '<p class="small" style="margin:10px 0 0">An estimate from the ring\'s light readings. It can be a few points off, so watch the trend, not one night.</p>';
-      var ar = AL.spo2Range(S.altFt), rd = v != null ? AL.spo2Read(v, S.altFt) : null;
-      h += '<p class="small" style="margin:10px 0 0">' + (S.altFt ? 'At your home altitude (' + fmtNum(Math.round(S.altFt)) + ' ft), ' : 'At sea level, ') + 'overnight readings around ' + ar.lo + '–' + ar.hi + '% are common' +
-        (rd === 'low' ? '. Last night was well under that; if it keeps happening, or you wake short of breath, talk to a clinician.' : rd === 'below' ? '. Last night was a little under that.' : '.') +
-        (S.altFt ? '' : ' Set your home altitude in Settings → Goals and units → More options: higher up, healthy readings run lower.') + '</p>';
+      var af = knownFt(), ar = AL.spo2Range(af), rd = v != null ? (v < AL.spo2Low(af, r.spo2Est) ? 'low' : AL.spo2Read(v, af)) : null;
+      // Without an altitude nothing is called usual or low: an ordinary night in Denver is low for the coast.
+      h += af === null ? '<div class="inrow" style="margin:10px 0 0">' + fld('Home altitude <i>feet</i>', inp('alt-ft', '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div><p class="small">Shows what is usual where you live.</p>'
+        : '<p class="small" style="margin:10px 0 0">Usual at ' + fmtNum(Math.round(af)) + ' ft: ' + ar.lo + '–' + ar.hi + '%' +
+        (rd === 'low' ? '. Last night was well under that. If it keeps happening, or you wake short of breath, talk to a clinician.' : rd !== 'ok' && rd ? '. Last night was a little under that.' : '.') + '</p>';
     }
     if (k === 'vo2est') {
       var drop = AL.vo2Drop(S.altFt);
@@ -3638,6 +3639,12 @@
   function fitOn() { return S.fitAuto === true && hasNative(); }
   function fitActivity(a) { return /^(walk|walking|run|running|jog|jogging)$/i.test(String(a || '').trim()); }
   // The altitude readings are shown at: home, or where the newest walk was until that is set.
+  // Home altitude as far as it is known: typed in, else the middle of the walks' own. null: not known, which isn't sea level.
+  function knownFt() {
+    if (typeof S.altFt === 'number') return S.altFt;
+    var W = S.fitWalks || {}, a = Object.keys(W).map(function (k) { return W[k].altFt; }).filter(function (v) { return v > 0; }).sort(function (x, y) { return x - y; });
+    return a.length ? a[a.length >> 1] : null;
+  }
   function homeFt() { if (S.altFt) return S.altFt; var W = S.fitWalks || {}, k = Object.keys(W).sort(function (a, b) { return W[a].d < W[b].d ? -1 : 1; }).pop(); return k ? W[k].altFt || 0 : 0; }
   function fitOf(d) { return S.sample ? null : FW.best(fitKept(), d, homeFt()); }
   // The walks and runs still in the log: one that was deleted there says nothing about fitness anymore.
@@ -6068,7 +6075,7 @@
       var mx = ZN.maxHr(S);
       // 0.94: the rarely changed ones sit in one fold at the end of the page. Values and controls are the same.
       var rare = '<div class="subsec"><h2>Home altitude</h2><p class="hint first">Blood oxygen and cardio fitness both read lower the higher you live, so Lumen reads them against your altitude.</p>' +
-        '<div class="inrow">' + fld('Altitude <i>feet</i>', inp('alt-ft', S.altFt || '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
+        '<div class="inrow">' + fld('Altitude <i>feet</i>', inp('alt-ft', typeof S.altFt === 'number' ? S.altFt : '', ' type="number" inputmode="numeric" placeholder="e.g. 5,280"')) + '<button class="btn ghost" data-act="xalt">Save</button></div></div>';
       if (hasNative()) rare += toggle('xfit', S.fitAuto === true, 'Cardio fitness from walks and runs', 'Uses your location only during a walk or run you start in Lumen, to tell how far you went. Where you went is never saved.');
       rare += '<div class="subsec"><h2>Sex</h2><p class="hint first">With your age, it sets who your cardio fitness is compared with in the Longevity score.</p><div class="chips">' + [['m', 'Male'], ['f', 'Female']].map(function (x) { return '<button class="chip' + (S.sex === x[0] ? ' on' : '') + '" data-act="bsex" data-id="' + x[0] + '" aria-pressed="' + (S.sex === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
       rare += '<div class="subsec"><h2>Do you smoke?</h2><p class="hint first">Counts in the Longevity score.</p>' + smokeChips() + '</div>';
@@ -13946,7 +13953,7 @@
     var kg = null; LS.ofType(S, 'weight').forEach(function (e) { if (e.day <= today() && e.kg > 0) kg = e.kg; });
     var due = CR.markers(S.log, today()).rows.filter(function (r) { return r.status === 'due' && !/ BP$/.test(r.m.name); }).length;
     return cache.whole = WH.page({ today: today(), days: S.days, log: log, sex: sex, age: age, heightCm: +S.heightCm || null, labsDue: due,
-      watch: S.sample ? [] : WA.look({ log: S.log, today: today(), days: S.days, sex: S.sex, altFt: homeFt(), symptom: symptomOf, glp: glpOn(), rows: roadLabs().rows }),
+      watch: S.sample ? [] : WA.look({ log: S.log, today: today(), days: S.days, sex: S.sex, altFt: knownFt(), symptom: symptomOf, glp: glpOn(), rows: roadLabs().rows }),
       train: trainOf, bed: bedMins, pulse: function (d) { return restHR(S.days[d]); },
       // A test they did: typed in, or Lumen's own timed mile. An estimate from ordinary walks is not a test.
       fit: function (d) { var t = vo2For(d); if (t && t.measured) return t; var f = fitOf(d); return f && f.src === 'mile' ? { v: f.v, sea: f.sea, day: f.day } : null; },
@@ -14288,7 +14295,7 @@
   var watchTold = null;
   function watchList() {
     if (S.sample) return [];
-    var s = statinNow(), L = cache.watch || (cache.watch = WA.look({ log: S.log, today: today(), days: S.days, sex: S.sex, altFt: homeFt(), symptom: symptomOf, glp: glpOn(), rows: roadLabs().rows }));
+    var s = statinNow(), L = cache.watch || (cache.watch = WA.look({ log: S.log, today: today(), days: S.days, sex: S.sex, altFt: knownFt(), symptom: symptomOf, glp: glpOn(), rows: roadLabs().rows }));
     if (s) L = L.concat({ id: 'statin', level: s.today ? 'now' : 'visit', key: s.ack, title: s.title, text: s.text, note: s.note });
     return L.filter(function (p) { return !watchAcked(p); }).sort(function (a, b) { return (a.level === 'now' ? 0 : 1) - (b.level === 'now' ? 0 : 1); });
   }

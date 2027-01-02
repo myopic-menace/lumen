@@ -147,7 +147,8 @@
 
   /* Ring time (deciseconds) to unix seconds, using the nearest clock anchor.
      - The phone's own anchor pairs "now" with the newest reading, which can be some minutes old, so every time from
-       it can run late. It is only used where the ring's own time events don't already say the same within an hour.
+       it can run late: hours late when a read stopped halfway through a backlog. It is only used where the ring
+       restarted since its own nearest time event, and the two are over an hour apart.
      - The ring's counter stops while its battery is flat. When the clock moved on much further than the counter
        between two anchors, readings from before the restart follow the earlier anchor and later ones the later.
        Between several restarts nobody can tell: null, so the reading is left out and not given a wrong time. */
@@ -160,7 +161,8 @@
     var own = anchors.filter(function (a) { return !a.phone; });
     var use = own.length ? anchors.filter(function (a) {
       if (!a.phone) return true;
-      var n = nearest(own, a.ds); return Math.abs(a.unix - (n.unix + (a.ds - n.ds) / 10)) > 3600;
+      var n = nearest(own, a.ds); if (Math.abs(a.unix - (n.unix + (a.ds - n.ds) / 10)) <= 3600) return false;
+      return (boots || []).some(function (b) { return b > Math.min(a.ds, n.ds) && b <= Math.max(a.ds, n.ds); });
     }) : anchors.slice();
     use.sort(function (a, b) { return a.ds - b.ds; });
     return function (ds) {
@@ -382,7 +384,7 @@
 
     // Less than the night: known to be at least this long, so it is an estimate and has no score.
     if (n.cut) { r.nightCut = true; r.sleepEstimated = true; }
-    r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null);
+    r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null, r.latency);
     if (!r.wakes.length) delete r.wakes;
 
     var rm = [], hr = [], br = [], tc = [], curve = [], hr6 = [], curve6 = [], sent = { window: n.est ? 'estimated' : 'ring', heart: 0, samples: 0, stages: ph.length >= 20 };
@@ -541,16 +543,23 @@
 
   /* Sleep without stages, from what the ring itself measured: it writes a 5-minute heart block (0x5d) only while it
      sees you asleep, and its activity bins (0x50) show when you moved. Each minute of the window is asleep when a
-     heart block covers it and no movement of 1.5 MET or more was counted in it. Latency is the time to the first
+     heart block covers it and no movement of 1.5 MET or more was counted in it. The first blocks of a night, and some
+     later ones, fail while every beat still comes in (0x60): a minute of beats with a hand that never moved (0x6b)
+     counts like a block. And lying awake the hand keeps moving, mostly too little for 1.5 MET: where it moved in more
+     than half of the half minutes in the 5 minutes around it, a minute is awake. Latency is the time to the first
      10 asleep minutes in a row. Under 3 hours asleep, or heart blocks over under a third of the window, is not
      enough to call it a night: null, and the night keeps its time in bed only. */
   function heartSleep(ev, n) {
     var mins = Math.round((n.end - n.start) / 600);
     if (!(mins > 0) || mins > 20 * 60) return null;
-    var cov = new Uint8Array(mins), moved = new Uint8Array(mins), at = function (ts) { return Math.floor((ts - n.start) / 600); };
+    var cov = new Uint8Array(mins), moved = new Uint8Array(mins), beat = new Float64Array(mins), hand = new Uint8Array(mins), stir = new Uint8Array(mins), at = function (ts) { return Math.floor((ts - n.start) / 600); };
     ev.forEach(function (e) {
       if (e.ts < n.start - 3000 || e.ts > n.end + 6000) return;
-      if (e.tag === 0x5d) {
+      if (e.tag === 0x60 && e.ibi) {
+        var q = at(e.ts - 30); if (q >= 0 && q < mins) e.ibi.forEach(function (v) { beat[q] += v; });
+      } else if (e.level) {
+        e.level.forEach(function (v, j) { var h = at(e.ts - (e.level.length - 1 - j) * 300 - 150); if (h >= 0 && h < mins) { hand[h] = 1; if (v) stir[h]++; } });
+      } else if (e.tag === 0x5d) {
         for (var i = 0; i < e.hr.length; i++) {
           if (!(e.hr[i] > 0 || e.rmssd[i] > 0)) continue;
           var end = e.ts - (e.hr.length - 1 - i) * 3000;
@@ -566,8 +575,10 @@
     });
     var asleep = 0, covered = 0, run = 0, onset = -1;
     for (var x = 0; x < mins; x++) {
+      if (beat[x] >= 30000 && hand[x] && !stir[x]) cov[x] = 1;
       if (cov[x]) covered++;
-      if (cov[x] && !moved[x]) { asleep++; if (++run === 10 && onset < 0) onset = x - 9; } else run = 0;
+      var busy = 0; for (var y = Math.max(0, x - 2); y <= Math.min(mins - 1, x + 2); y++) busy += stir[y];
+      if (cov[x] && !moved[x] && busy < 6) { asleep++; if (++run === 10 && onset < 0) onset = x - 9; } else run = 0;
     }
     if (asleep < 180 || covered < mins / 3) return null;
     return { total: asleep * 60, latency: onset < 0 ? null : onset * 60, from: 'heart' };
@@ -649,9 +660,11 @@
 
   /* Times awake in the night, for logging a bathroom trip the next morning: runs of 2 minutes or more awake after
      falling asleep and before the final wake-up, merged when under 3 minutes apart. moved: the ring's activity
-     bins show movement (1.5 MET or more) around it. Without sleep stages, bursts of movement alone are used.
+     bins show movement (1.5 MET or more) around it. Without sleep stages, bursts of movement are used, and the whole of
+     any 5 minutes or more without one heartbeat while the hand moves: the ring stops reading the heart when someone
+     gets up, and 40 minutes up used to show as the 7 with the most walking in them.
      [{ at: local 'YYYY-MM-DDTHH:MM', min, moved }], at most 8. */
-  function wakeBouts(ev, n, ph) {
+  function wakeBouts(ev, n, ph, latency) {
     var len = n.e - n.s, toU = function (ts) { return n.s + (ts - n.start) / 10; }, mv = [];
     ev.forEach(function (e) {
       if (e.tag !== 0x50 || !e.met || e.ts < n.start || e.ts > n.end + 3000) return;
@@ -669,7 +682,13 @@
         runs.push([n.s + j * ep, n.s + (k + 1) * ep]); j = k;
       }
     } else {
-      mv.forEach(function (t) { if (t > n.s + 1200 && t < n.e - 600) runs.push([t - 60, t]); });
+      var from = n.s + Math.max(1200, latency || 0), beats = [];
+      mv.forEach(function (t) { if (t > from && t < n.e - 600) runs.push([t - 60, t]); });
+      ev.forEach(function (e) { if (e.tag === 0x60 && e.ibi && e.ts >= n.start && e.ts <= n.end && e.ibi.some(function (v) { return v > 0; })) beats.push(e.ts); });
+      for (var b = 1; b < beats.length; b++) {
+        var p0 = toU(beats[b - 1]), p1 = toU(beats[b]) - 5, up = p1 - p0 >= 300 && p0 > from && p1 < n.e - 600 ? restless(ev, beats[b - 1], beats[b]) : null;
+        if (up > 0.3) runs.push([p0, p1]);
+      }
       if (n.parts) for (var g = 1; g < n.parts.length; g++) runs.push([n.parts[g - 1].e, n.parts[g].s]);
       runs.sort(function (a, b) { return a[0] - b[0]; });
     }
@@ -1015,7 +1034,7 @@
     return days;
   }
 
-  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, addStages: addStages, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, pastPaces: pastPaces, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts };
+  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, addStages: addStages, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, pastPaces: pastPaces, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts, _heartSleep: heartSleep };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);
