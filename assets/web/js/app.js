@@ -11881,7 +11881,8 @@
     var old = SC.addDays(today(), -2), when = function (d) { return d ? ' since ' + nice(d, true) : ''; };
     if (S.exportAuto && gh && !gh.folder && S.backedUp) return { k: 'folder', t: 'Lumen has no folder to save copies to anymore.', act: 'stopcopy', btn: 'Fix' };
     if (S.exportAuto && S.exportError && !(S.backedUp >= old)) return { k: 'copy', t: 'No copy saved' + (gh && gh.folder ? ' to ' + gh.folder : '') + when(S.backedUp) + '.', act: 'stopcopy', btn: 'Fix' };
-    if (S.ghAuto && S.ghError && !(S.ghLast >= old)) return { k: 'git', t: 'No copy on GitHub' + when(S.ghLast) + '.', act: 'stopcopy', btn: 'Fix' };
+    if (S.ghAuto && gh && (S.ghError || !gh.hasToken) && !(S.ghLast >= old)) return { k: 'git', t: 'No copy on GitHub' + when(S.ghLast) + '.', act: 'stopcopy', btn: 'Fix' };
+    if (S.vaultOn && S.vaultBad && !(S.vaultBad >= old)) return { k: 'vault', t: 'No encrypted copy saved' + when(S.vaultBad) + '.', act: 'stopcopy', btn: 'Fix' };
     return null;
   }
   function stopNote() {
@@ -12330,7 +12331,7 @@
     });
   }
   // The sealed copy is written along with the folder. One that failed is said, never passed over.
-  function vaultNote(o) { if (o.vaultError) S.vaultError = o.vaultError; else delete S.vaultError; }
+  function vaultNote(o) { if (o.vaultError) { S.vaultError = o.vaultError; S.vaultBad = S.vaultBad || today(); } else { delete S.vaultError; delete S.vaultBad; } }
   document.addEventListener && document.addEventListener('visibilitychange', function () { if (!document.hidden) return; writeLogDraft(); if ((needsWrite() || !blocked && S && S.workout && !S.workout.endAt) && !saveNow()) return; if (exportTimer) writeFolder(true); });
   window.addEventListener('pagehide', function () { writeLogDraft(); if (needsWrite()) saveNow(); });
   var ghTried=0, revision=0, ghBusy=false, waiting=false, waitTimer=null;

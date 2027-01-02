@@ -34,5 +34,6 @@ A.click('stopcopy'); check('and its button opens the page that fixes it', /The f
 check('one missed day is not worth a word', open({}, Object.assign({}, fail, { backedUp: '2026-12-20' })).note() === '');
 check('a folder Lumen can no longer reach is said', /no folder to save copies/.test(open({}, { exportAuto: true, backedUp: '2026-12-17' }, { folder: '' }).note()));
 check('GitHub that stopped is said', /No copy on GitHub since .*Dec 16/.test(open({}, { ghAuto: true, ghError: 'GitHub push failed', ghLast: '2026-12-16' }).note()));
+check('and so is an encrypted copy that keeps failing', /No encrypted copy saved since .*Dec 17/.test(open({}, { vaultOn: true, vaultError: 'x', vaultBad: '2026-12-17' }).note()));
 A = open({ notes: false }, fail); check('two things wrong: one at a time', (A.html().match(/ringnote/g) || []).length === 1);
 console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);
