@@ -117,6 +117,9 @@ A = open(W, 12); check('a walk the ring logs is never due', !/Walk/.test((A.html
   const e = live(A)[0]; A.click('llfix', e.id); check('the small sheet opens there', /ll-sheet/.test(A.html()) && /data-act="llx" data-id="0.5"/.test(A.html()), A); A.field('ll-day', DAY); A.field('ll-at', '07:00'); A.click('llx', '0.5'); A.flush(); check('half is half', live(A)[0].kcal === 150, A); }
 // The type of a bowel movement is changed in place.
 { const M = base(), e = LS.add(M, 'stool', { bristol: 4 }, { at: DAY + 'T07:40' }); A = open(M); A.click('lldone'); A.click('llfix', e.id); A.field('ll-day', DAY); A.field('ll-at', '07:40'); A.click('llbris', '6'); A.flush(); check('type 6', live(A)[0].bristol === 6, A); A.undo(); check('with Undo', live(A)[0].bristol === 4, A); }
+// What was typed is called by its own name, and a dose still to take is there once.
+{ const T = q => search(open(base()), q).replace(/<[^>]+>/g, '|').replace(/\|+/g, '|'); check('coffee is called coffee', /\|Coffee\|about 95 mg caffeine\|/.test(T('coffee'))); check('a walk asks how long', /\|Walk\|how long\?\|/.test(T('went for a walk'))); check('a run is called a run', /\|Run\|30 min\|/.test(T('ran 30 min')));
+  const M = base(); LS.saveItem(M, 'supplement', { name: 'Magnesium glycinate', dose: 2, unit: 'capsule', tod: 'morning', daily: true }); const h = search(open(M), 'magnesium'); check('one row for one dose', (h.match(/Magnesium glycinate/g) || []).length === 1 && /llsuppgo/.test(h)); }
 // What is private opens its own page and is never offered as a tag.
 check('private words open their page', /data-act="llkind" data-id="sex"/.test(search(open(base()), 'had sex')) && !/llastag/.test(search(open(base()), 'had sex')));
 // A journal entry is called that once saved, not by its whole text.
