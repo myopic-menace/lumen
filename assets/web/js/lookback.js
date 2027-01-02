@@ -149,11 +149,12 @@
     }
     var dose = function (e) { return e.skipped ? null : e.name; }; // a dose skipped on purpose was not taken
     var supNow = names('supplement', from, to, dose), supPrev = names('supplement', prev[0], prev[prev.length - 1], dose);
-    var supOld = names('supplement', pFrom, addDays(from, -1), dose);
     var tag = function (e) { return e.status === 'yes' ? LS.tagName(e.name) : null; };
     var tagNow = names('dailyTag', from, to, tag), tagOld = names('dailyTag', pFrom, addDays(from, -1), tag);
     var symNow = names('symptom', from, to, function (e) { return e.name; }), symOld = names('symptom', pFrom, addDays(from, -1), function (e) { return e.name; });
-    var started = Object.keys(supNow).filter(function (k) { return !supOld[k]; }).map(function (k) { return supNow[k].name; });
+    // First time in the log, ever: it says nothing about when someone began taking it.
+    var supEver = names('supplement', '', addDays(from, -1), dose);
+    var started = Object.keys(supNow).filter(function (k) { return !supEver[k]; }).map(function (k) { return supNow[k].name; });
     var stopped = Object.keys(supPrev).filter(function (k) { return supPrev[k].n >= 3 && !supNow[k]; }).map(function (k) { return supPrev[k].name; });
     var fresh = Object.keys(tagNow).filter(function (k) { return !tagOld[k]; }).map(function (k) { return tagNow[k].name; })
       .concat(Object.keys(symNow).filter(function (k) { return !symOld[k] && !tagNow[k]; }).map(function (k) { return symNow[k].name; }));
