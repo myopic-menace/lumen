@@ -234,6 +234,24 @@
     const z=2.87, v=n-1;
     return z+(z**3+z)/(4*v)+(5*z**5+16*z**3+3*z)/(96*v*v)+(3*z**7+19*z**5+17*z**3-15*z)/(384*v**3);
   }
+  // How likely chance alone makes a difference this many standard errors wide, from n pairs (two sides, Student's t).
+  function chance(t,n) {
+    if (!Number.isFinite(t)) return 0;
+    const v=n-1, z=Math.abs(t)*(1-1/(4*v))/Math.sqrt(1+t*t/(2*v))/Math.SQRT2, u=1/(1+z/2);
+    return u*Math.exp(-z*z-1.26551223+u*(1.00002368+u*(.37409196+u*(.09678418+u*(-.18628806+u*(.27886807+u*(-1.13520398+u*(1.48851587+u*(-.82215223+u*.17087277)))))))));
+  }
+  /* With a few things logged a day, some 250 differences are looked at, and a bar for twelve lets one through by luck
+     alone. So the bar also rises with how many were looked at (Benjamini and Hochberg 1995, 5%): with nothing to find
+     it nearly always stays silent, and a real difference still clears it. */
+  function settle(items) {
+    // Dinner is often the last food too: the same pairs said twice are one finding, not two that agree.
+    const all=items.flatMap(x=>x.results), one=[...new Set(all.map(r=>r.n+SEP+r.chance.toPrecision(3)))].map(x=>+x.split(SEP)[1]).sort((x,y)=>x-y);
+    let most=0;
+    one.forEach((p,k)=>{ if (p<=.05*(k+1)/Math.max(12,one.length)) most=p; });
+    for (const r of all) { r.repeated=r.repeated && r.chance<=most*1.01; if (!r.repeated) r.linked=[]; }
+  }
+  // A gap to bedtime is long mostly because bedtime was late, which moves these by itself. It says nothing about the meal.
+  const BEDS=['Sleep','Sleep gap','Sleep score','Sleep midpoint'];
   function patterns(rows) {
     const cases=rows.slice(0,-1).map((row,i)=>({...row,next:rows[i+1],i}));
     // Once a day, not once a factor: whether it is a weekend, and what the day after measured.
@@ -290,17 +308,19 @@
         }
       }
       for (const {metric,unit,pairs} of groups.values()) {
-        if (pairs.length<7) continue;
+        if (pairs.length<7 || gap && BEDS.includes(metric)) continue;
         const halves=[0,1].map(h=>pairs.filter(p=>p.half===h).map(p=>p.a-p.b));
         const diffs=pairs.map(p=>p.a-p.b), diff=mean(diffs);
         const spread=Math.sqrt(diffs.reduce((s,x)=>s+(x-diff)**2,0)/(pairs.length-1));
         const repeated=halves.every(h=>h.length>=3 && mean(h)*diff>0);
         item.results.push({metric,unit,n:pairs.length,a:round(mean(pairs.map(p=>p.a))),b:round(mean(pairs.map(p=>p.b))),
           linked:repeated?overlaps(name,pairs):[],
-          diff:round(diff),spread:round(spread), repeated:repeated && Math.abs(diff)>bar(pairs.length)*spread/Math.sqrt(pairs.length)});
+          diff:round(diff),spread:round(spread), repeated:repeated && Math.abs(diff)>bar(pairs.length)*spread/Math.sqrt(pairs.length),
+          chance:diff ? chance(diff/(spread/Math.sqrt(pairs.length)),pairs.length) : 1});
       }
       if (!item.results.length) item.reason='Too few comparable pairs after matching travel, weekends, period and data source.';
     }
+    settle(result);
     return result.sort((a,b)=>b.results.length-a.results.length);
   }
 
@@ -381,11 +401,11 @@
     const order=['Dinner','Eating window','Last movement log','Last caffeine','Last food','First food','Movement minutes'];
     for (const metric of metrics) for (const name of order) {
       const item=items.find(x=>x.name===name);
-      const result=item?.results.find(x=>x.metric===metric && x.n>=14 && x.repeated && x.diff!==0);
+      const result=item?.results.find(x=>x.metric===metric && x.n>=14 && x.repeated && !(x.chance>.05/(order.length*metrics.size)) && x.diff!==0); // it leads the page, so luck gets one chance in twenty over all it could have been
       if (result) return {item,result};
     }
     return null;
   }
-  const api={bar,timing,gapNames,highlight,days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,refsFor,DV,LIMIT};
+  const api={bar,chance,timing,gapNames,highlight,days,plan,goals,measures,collect,patterns,benchmarks,forecast,round,mean,nutrientGaps,refsFor,DV,LIMIT};
   if (typeof module!=='undefined') module.exports=api; else root.LumenOptimize=api;
 })(this);

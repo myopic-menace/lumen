@@ -491,7 +491,7 @@ check('calorie comparisons use the calorie source even when steps came from Fit'
   const a = app(s, { clock: { now: NOON } });
   a.tab('trends');
   a.click('vusual');
-  check('the week leaves out the partial day and other source', /420 active calories a day/.test(a.text()),a);
+  check('the week leaves out the partial day and other source', /420 kcal Active calories a day/.test(a.text()),a);
   a.click('vtab','metrics');
   a.click('vall'); a.range(30);
   check('pinned calories omit today and other sources', /<b>Active calories<\/b>(?:(?!<\/button>)[\s\S])*<i>420 kcal<\/i>/.test(a.html()), a);

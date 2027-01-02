@@ -82,4 +82,7 @@ Every page that says what to do asks the same few functions, so none of them con
   bedtime that has gone by.
 - **A smaller week** (busy, away or after an illness) never calls a target "Behind", and the gym page offers ten minutes anywhere
   instead of calling the day free.
+- **Last week and By month** call a difference a change only when it clears one and a half standard errors of the days behind it.
+  Less is "a usual swing" and never leads the page. Counts a week (workouts, minutes, drinks) are said as they are.
+- **After an illness or a trip** Today gives the roadmap's own reason, never how many minutes are still missing.
 - **A timed run** waits while `testHeld()`: three days of blood pressure or a doctor's word come first. Fitness says so too.
