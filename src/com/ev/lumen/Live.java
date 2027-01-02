@@ -10,6 +10,8 @@ import android.content.Intent;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -17,8 +19,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /* A workout or breathing session in progress (0.51): the ongoing notification with its running timer (the "live
    activity" on the lock screen), and live heart rate from the ring while it lasts. Samples are kept here, one every
    2 seconds at most (since 0.125 from the ring's exercise measurement, see RingLink.live), so a page paused behind the lock screen loses nothing: it takes them when it comes back and
-   when the session is saved. Track keeps Lumen running with the screen off meanwhile (0.130.1). Nothing is written to
-   disk. Swiping Lumen away ends a breathing session's stream, never a workout's: its notification is still there, so its
+   when the session is saved. Track keeps Lumen running with the screen off meanwhile (0.130.1). Every half
+   minute a workout's readings also go to a file (live.txt), deleted with the workout, in case Android closes Lumen. Swiping Lumen away ends a breathing session's stream, never a workout's: its notification is still there, so its
    heart rate and distance go on, and the page takes them when it opens again. After End they stop by themselves. */
 final class Live {
     private Live() { }
@@ -50,12 +52,15 @@ final class Live {
     /* A workout that is still going outlives the page. */
     static boolean keepsOn() { return active && sport && !endedNow; }
 
-    static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr, String why, final int[] workout, boolean gps, boolean again, final String strap, final boolean ring) {
+    static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr, String why, final int[] workout, boolean gps, boolean again, final String strap, final boolean ring, int goalMin) {
         stopStream(); turnN++; endedNow = false; sport = workout != null; if (!again) dud = 0;
-        if (!again) synchronized (samples) { samples.clear(); } // asked again in the same workout: what the page has not taken yet stays
+        if (!again) { synchronized (samples) { samples.clear(); } forget(c); } // asked again in the same workout: what the page has not taken yet stays
+        else if (sport) recall(c);
+        goalMs = goalMin * 60000L; goalDone = false;
         title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; strapOn = false; state = hr ? strap == null && RingLink.taken() ? "waiting" : strap != null ? "looking" : "connecting" : why != null ? "error: " + why : "off"; heardAt = 0; pausedNow = false; active = true; exercise = hr && workout != null;
         note(c);
         Track.begin(c, gps, hr, again);
+        if (goalMs > 0) watchGoal(c, turnN);
         if (hr) {
             final AtomicBoolean s = new AtomicBoolean(false);
             stop = s;
@@ -119,9 +124,55 @@ final class Live {
     private static long keep(Context c, int b, long lastAt) {
         long now = System.currentTimeMillis();
         bpm = b; bpmAt = heardAt = now;
-        if (now - lastAt >= 1900) { lastAt = now; synchronized (samples) { if (samples.size() < 8000) samples.add(new long[]{ now, b }); } }
+        if (now - lastAt >= 1900) { lastAt = now; synchronized (samples) { if (samples.size() < 8000) { samples.add(new long[]{ now, b }); if (sport) jot(c, now, b); } } }
         if (now - lastNote >= 10000) note(c);
         return lastAt;
+    }
+
+    /* The spare copy on disk. All three are called with samples held, or before anything measures. */
+    private static final StringBuilder jotted = new StringBuilder();
+    private static long jotAt = 0;
+    static long JOT_MS = 30000;
+    private static File spare(Context c) { return new File(c.getFilesDir(), "live.txt"); }
+    private static void jot(Context c, long at, int b) {
+        jotted.append(at).append(' ').append(b).append('\n');
+        if (at - jotAt < JOT_MS) return;
+        jotAt = at;
+        try (FileOutputStream o = new FileOutputStream(spare(c), true)) { o.write(jotted.toString().getBytes("UTF-8")); } catch (Exception e) { App.logError(c, "live copy: " + e.getMessage()); }
+        jotted.setLength(0);
+    }
+    private static void recall(Context c) {
+        synchronized (samples) {
+            if (!samples.isEmpty()) return;
+            String s = App.readFile(spare(c));
+            if (s == null) return;
+            long from = System.currentTimeMillis() - 12 * 3600000L, last = 0;
+            for (String l : s.split("\n")) try {
+                int i = l.indexOf(' '); long at = Long.parseLong(l.substring(0, i)); int b = Integer.parseInt(l.substring(i + 1).trim());
+                if (at > Math.max(from, last) && b >= 30 && b <= 230 && samples.size() < 8000) { samples.add(new long[]{ at, b }); last = at; }
+            } catch (RuntimeException torn) { } // a line cut off halfway
+        }
+    }
+    private static void forget(Context c) { synchronized (samples) { jotted.setLength(0); jotAt = 0; File f = spare(c); if (f.exists() && !f.delete()) App.logError(c, "live copy: could not be deleted"); } }
+
+    /* The minutes a workout was meant to last (0 for none): one buzz when they are up, also with the screen off. */
+    private static volatile long goalMs = 0;
+    private static volatile boolean goalDone = false;
+    static void goal(Context c, int min) { long g = min * 60000L; if (g == goalMs) return; boolean watching = goalMs > 0 && !goalDone; goalMs = g; goalDone = false; if (!watching && g > 0 && active) watchGoal(c, turnN); }
+    private static void watchGoal(final Context c, final int turn) {
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                while (turnN == turn && active && goalMs > 0) {
+                    if (!pausedNow && t0 > 0 && System.currentTimeMillis() - t0 >= goalMs) {
+                        // Opened again long after: nothing to buzz about.
+                        boolean late = System.currentTimeMillis() - t0 > goalMs + 60000;
+                        if (!goalDone && !late) Track.buzz(c);
+                        goalDone = true; note(c); return;
+                    }
+                    Thread.sleep(500);
+                }
+            } catch (InterruptedException ignored) { }
+        } }, "lumen-live-goal").start();
     }
 
     /* The strap's turn. True when the workout or its time is over; false when the strap isn't there; an exception when it
@@ -166,6 +217,7 @@ final class Live {
         Rest.clear(c);
         try { c.getSystemService(NotificationManager.class).cancel(ID); } catch (Exception ignored) { }
         synchronized (samples) { samples.clear(); }
+        forget(c); goalMs = 0; goalDone = false;
         return o;
     }
 
@@ -190,7 +242,7 @@ final class Live {
     /* Paused: the notification's timer stops and says so; resumed: it runs again from the right start. */
     static void pause(Context c, boolean paused, boolean ended, long startMs) {
         t0 = startMs; pausedNow = paused;
-        if (ended != endedNow) { endedNow = ended; turnN++; if (ended) letGo(c, turnN); }
+        if (ended != endedNow) { endedNow = ended; turnN++; if (ended) letGo(c, turnN); else if (goalMs > 0 && !goalDone) watchGoal(c, turnN); }
         note(c);
     }
     private static void letGo(final Context c, final int turn) {
@@ -252,6 +304,7 @@ final class Live {
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int bpm = now();
         String text = endedNow ? "Finished. Open Lumen to save it" : pausedNow ? "Paused" : bpm > 0 ? bpm + " bpm" : state.equals("live") ? "No clear heart rate right now" : state.equals("waiting") ? "Finishing the ring sync first" : state.equals("looking") || state.equals("nostrap") ? "Looking for your chest strap" : state.equals("connecting") ? "Connecting to the ring" : state.startsWith("error") ? "No heart rate from the ring" : "In progress";
+        if (goalDone && !endedNow) text = goalMs / 60000 + " minutes done" + (pausedNow || bpm > 0 ? " · " + text : "");
         Notification.Builder b = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_mono)
             .setContentTitle(title)

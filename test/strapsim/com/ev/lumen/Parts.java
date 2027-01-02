@@ -7,7 +7,8 @@ final class MainActivity { }
 final class R { static final class drawable { static final int ic_mono = 0; } }
 final class Track {
     static void begin(Context c, boolean gps, boolean heart, boolean again) { }
-    static int stops = 0;
+    static int stops = 0, buzzes = 0;
+    static void buzz(Context c) { buzzes++; }
     static void stop(Context c) { stops++; }
     static void finish(Context c) { }
     static void heartOver(Context c) { }

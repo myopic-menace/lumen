@@ -10896,7 +10896,7 @@
     if (!hasNative()) return;
     if (!w && title !== 'Breathing') w = S.workout; // without it a chosen strap was never asked for
     liveN = 0; liveSt = null;
-    try { liveSt = call('liveStart', Object.assign({ title: title, t0: t0, hr: liveWanted(w), ring: liveRing(w), strap: liveStrap(w) ? S.strap.id : '', gps: !!gps, again: !!again }, title === 'Breathing' ? {} : ringWorkout(title))) || null; } catch (e) { liveSt = null; }
+    try { liveSt = call('liveStart', Object.assign({ title: title, t0: t0, hr: liveWanted(w), ring: liveRing(w), strap: liveStrap(w) ? S.strap.id : '', gps: !!gps, again: !!again, goal: w && !w.test && w.goalMin || 0 }, title === 'Breathing' ? {} : ringWorkout(title))) || null; } catch (e) { liveSt = null; }
   }
   function liveTake(into) {
     if (!hasNative()) return null;
@@ -10918,7 +10918,7 @@
   }
   function liveFinish(into) { var o = liveTake(into); if (hasNative()) try { call('liveEnd'); } catch (e) { } liveSt = null; liveN = 0; return o; }
   // The notification's timer stops or runs again with the workout's own.
-  function livePause(w, now) { if (hasNative()) try { call('livePause', { paused: !!(w.pauseAt || w.endAt), ended: !!w.endAt, t0: now - wElapsed(w, now) }); } catch (e) { } }
+  function livePause(w, now) { if (hasNative()) try { call('livePause', { paused: !!(w.pauseAt || w.endAt), ended: !!w.endAt, goal: !w.test && w.goalMin || 0, t0: now - wElapsed(w, now) }); } catch (e) { } }
   // Back on screen with a session the phone no longer tracks (Lumen was closed): start the notification and stream again.
   function liveResume() {
     var w = S.workout; if (!w || w.endAt || !hasNative()) return;
@@ -11558,7 +11558,7 @@
       else if (a === 'fwoff') {
         var easy = id === 'easy', by = easy ? 5 : -5, left = w.goalMin && Math.max(10, w.goalMin + by);
         if (left && !w.offN) { by = left - w.goalMin; w.goalMin = left; } else by = 0;
-        w.offN = 1; w.effort = id; w.offSay = (easy ? 'Go a little faster or steeper, as long as you can still talk.' : 'Slow down until you can talk in full sentences.') + (by ? ' ' + Math.abs(by) + ' minutes ' + (by > 0 ? 'more' : 'less') + ' today.' : ''); save();
+        w.offN = 1; w.effort = id; w.offSay = (easy ? 'Go a little faster or steeper, as long as you can still talk.' : 'Slow down until you can talk in full sentences.') + (by ? ' ' + Math.abs(by) + ' minutes ' + (by > 0 ? 'more' : 'less') + ' today.' : ''); save(); livePause(w, now);
       }
       else if (a === 'fwsure') { w.sure = true; save(); }
       else if (a === 'fwended') {
