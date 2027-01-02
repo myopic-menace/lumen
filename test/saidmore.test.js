@@ -94,4 +94,7 @@ assert.deepStrictEqual(hear('eggs 2 at 8, toast 1').map(x => x[2] + x[3]), ['2 e
 // Medicines that aren't on the list: their strength, puffs and units, and a name nobody listed with milligrams after it.
 [['took my lexapro', 'no amount'], ['gabapentin 300', '300 mg'], ['amlodipine 5', '5 mg'], ['xanax .5', '0.5 mg'], ['advil 2', '2 tablets'], ['albuterol 2 puffs', '2 puffs'], ['insulin 10 units', '10 units'], ['foobarol 20 mg', '20 mg']].forEach(x => { const h = hear(x[0]); assert.strictEqual(h[0][0], 'supplement', x[0]); assert.strictEqual(h[0][2], x[1], x[0]); });
 assert.ok(/T20:00|T08:00/.test(hear('tylenol 8')[0][3])); assert.strictEqual(hear('sodium 500 mg')[0][0], '?');
+// Symptoms, the bathroom and lifts in the words people use.
+[['numb hand', 'Numb hand'], ['my ankle is swollen', 'Swollen ankle'], ['tight chest', 'Chest pain'], ['dizzy when standing', 'Dizziness'], ['pain 6 in my knee', 'Knee pain'], ['burning eyes', 'Irritated eyes'], ['no appetite', 'Low appetite']].forEach(x => { const i = V.parse(x[0], shelf(), now2).items; assert.ok(i.length === 1 && i[0].type === 'symptom' && i[0].fields.name === x[1], x[0]); });
+[['dark pee', 'urine', 'color', 7], ['bm 4', 'stool', 'bristol', 4], ['8/10 day', 'mood', 'score', 4], ['deadlift 1rm 315', 'strength', 'exercise', 'Deadlift'], ['squat bodyweight 20', 'strength', 'exercise', 'Bodyweight squat']].forEach(x => { const i = V.parse(x[0], shelf(), now2).items[0]; assert.ok(i && i.type === x[1] && i.fields[x[2]] === x[3], x[0]); });
 console.log('saidmore: ok');
