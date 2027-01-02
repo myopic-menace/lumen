@@ -114,4 +114,16 @@ assert.deepStrictEqual(hear('bench 3x5 185 row 3x8 135').map(x => x[0]), ['stren
 // A machine's level isn't minutes, a carry in metres isn't forty minutes, and a sandwich with its fries is two things.
 [['elliptical 30 level 8', 'Elliptical, 30 min'], ['incline walk 30 3.5mph', 'Walk, 30 min']].forEach(x => assert.strictEqual(hear(x[0])[0][2], x[1], x[0]));
 assert.ok(!hear('farmers carry 70s 4x40m').some(x => x[0] === 'strength')); assert.strictEqual(hear('chicken sandwich large fry').length, 2); assert.strictEqual(V.parse('large cold brew', shelf(), now2).items[0].fields.mg, 300);
+// An amount for each food with nothing between them, plus signs, halves after the name, and the protein said with a meal.
+[['chicken 6oz rice 1 cup', 2], ['4oz ground beef 1/2 cup black beans', 2], ['eggs 3 bacon 2 toast 1', 3], ['huel + banana', 2], ['huel/banana', 2], ['mac/cheese', 1], ['took vitamin d and energy 4', 2]].forEach(x => assert.strictEqual(hear(x[0]).length, x[1], x[0]));
+assert.strictEqual(V.parse('huel 1/2', shelf(), now2).items[0].fields.qty, .5);
+{ const f = V.parse('lunch 600 cal 40g protein', shelf(), now2).items[0]; assert.strictEqual(f.fields.protein, 40); assert.strictEqual(f.fields.kcal, 600); assert.ok(/40 g protein/.test(f.detail)); }
+// Dictated with no commas.
+[['i had eggs for breakfast a salad for lunch and chicken for dinner', ['12-09T08:00', '12-09T12:30']], ['i had coffee at seven huel at nine and another huel at eleven', ['12-09T07:00', '12-09T09:00', '12-09T11:00']], ['headache started around two took two advil at two thirty', ['12-09T14:00', '12-09T14:30']]].forEach(x => assert.deepStrictEqual(hear(x[0]).map(i => i[3]).slice(0, x[1].length), x[1], x[0]));
+[['slept great feeling good energy is four', 1], ['energy is 4', 1], ['chicken sandwich chips', 2]].forEach(x => { const r = V.parse(x[0], shelf(), now2).items; assert.ok(r.length === x[1] && !/drink/i.test(r[0].fields.name || ''), x[0]); });
+// "A" or a count begins the next thing, and a change of mind keeps the last one.
+[['i had a huel a bowl of oatmeal and a banana', 3], ['a protein shake an apple and a cookie', 3], ['a huel a few almonds', 2], ['a bite of a cookie', 1], ['had a beer a few hours ago', 1], ['coffee no wait tea', 1], ['had two coffees this morning and one this afternoon', 2]].forEach(x => assert.strictEqual(hear(x[0]).length, x[1], x[0]));
+assert.strictEqual(V.parse('i had three tacos no wait four', shelf(), now2).items[0].fields.qty, 4);
+// Plain words in a row: nothing said is dropped without a word.
+[['turkey sandwich coffee burrito', 3], ['burger red wine latte', 3], ['salmon advil greek yogurt', 3], ['bacon cheese burger', 1], ['huel\ncoffee\nbanana', 3]].forEach(x => assert.strictEqual(hear(x[0]).length, x[1], x[0]));
 console.log('saidmore: ok');
