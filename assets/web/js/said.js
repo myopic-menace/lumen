@@ -345,7 +345,7 @@
     return { type: 'supplement', once: true, fields: { name: cap(m[1]), dose: +m[2], unit: m[3] }, label: cap(m[1]), detail: +m[2] + ' ' + m[3] };
   }
   // "Another advil", "ibuprofen again": one more of it.
-  function pill(p) { p = String(p || '').replace(/\bdosex([\d.]+) /, '$1 ').replace(/^(?:another|one more|more) (?=[a-z]+$)/, '').replace(/^([a-z]+) again$/, '$1'); return pill1(p) || extra(p); }
+  function pill(p) { p = String(p || '').replace(/\bdosex([\d.]+) /, '$1 ').replace(/\ba couple(?: of)?(?: (?:my|the|those))? /i, '2 ').replace(/\b(one|two|three|four|[1-4]) of (?:my|the|those) (?=[a-z])/i, '$1 ').replace(/^(.*[a-z]) x ?([1-9])$/i, '$2 $1').replace(/^(?:another|one more|more) (?=[a-z]+$)/, '').replace(/^([a-z]+) again$/, '$1'); return pill1(p) || extra(p); }
   function pill1(p) {
     var d = / ?\b(\d{1,3}) (units?|puffs?|drops?|sprays?)(?: of)?\b/i.exec(p = String(p || '')); if (d) p = p.replace(d[0], '').trim();
     var m = /^(?:(?:i |ive )?(?:just )?(?:took|take|taken|had|popped) )?(?:my )?(?:(\d{1,2}(?:\.\d)?|an?|one|two|three|four|half an?) )?(?:(\d{1,4}) ?mg (?:of )?)?(?:(?:pills?|tablets?|capsules?|doses?) (?:of )?)?([a-z]+)(?: (?:pills?|tablets?|capsules?|gummy|gummies|pm))?(?: (\d{1,4}(?:\.\d)?) ?(mg)?)?$/.exec(String(p || '').toLowerCase().trim()); if (!m || !PILLS.test(m[3])) return null;
@@ -473,6 +473,7 @@
     s = s.replace(/^(?:i )?(?:just )?(?:had|ate|drank) (?=[a-z][a-z ]* \d{1,2}$)(?!.*\b(?:at|around|by|about|type|number|level|for)\b)/i, '');
     // "At 11 last night I had a beer": the time goes behind what it belongs to, where it is read whole.
     s = s.replace(/\b(\d{1,2}) ?o[’']? ?clock\b/gi, '$1').replace(/^((?:at |around |about )?\d{1,2}(?::\d\d)? (?:this (?:morning|afternoon|evening)|in the (?:morning|afternoon|evening)|last night|tonight)),? (?:(?:i|we) )?(?:had |ate |drank |took )?(.+)$/i, function (x, t, r) { return /\bat \d|\bnoon\b|\bago\b|\b(?:this (?:morning|afternoon|evening)|last night|tonight|yesterday)\b/i.test(r) ? x : r + ' ' + (/^\d/.test(t) ? 'at ' + t : t); });
+    s = s.replace(/^((?:my |morning )?(?:weight|bp|blood pressure|pulse|temp|waist|mood|energy|stress|water|coffee|breakfast|lunch|dinner)) ?[:=] ?(?=\d)/i, '$1 ');
     // Dictated with no commas: "eggs for breakfast a salad for lunch", "coffee at seven huel at nine", "slept great feeling good energy is four".
     var MEAL = '(?:breakfast|brunch|lunch|dinner)'; if ((s.match(new RegExp('\\bfor ' + MEAL + '\\b', 'gi')) || []).length > 1) s = /^(?:(?:today |yesterday )?i (?:had |ate )|today |yesterday )?for /i.test(s) ? s.replace(new RegExp('([a-z\\d]) (?:and )?(?=for ' + MEAL + '\\b)', 'gi'), function (x, a, i, all) { return /\bhad$|\bate$|^today$|^yesterday$/i.test(all.slice(0, i + 1)) ? x : a + ', '; }) : s.replace(new RegExp('(\\bfor ' + MEAL + ') (?:and )?(?=[a-z\\d])(?!at |around |today|yesterday|this |last )', 'gi'), '$1, ');
     s = s.replace(/\b(at|around) (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b(?! (?:oh|o|hundred|point|five|ten|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|pounds|kilos|percent|of))/gi, function (x, a, n) { return a + ' ' + ('one two three four five six seven eight nine ten eleven twelve'.split(' ').indexOf(n.toLowerCase()) + 1); })

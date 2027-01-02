@@ -23,5 +23,14 @@ const C=[['8am','09T08:00'],['8 am','09T08:00'],['8:15 am','09T08:15'],['815am',
 for(const x of X)for(const c of C){t(x+' at '+c[0],new RegExp('@'+c[1]));if(!/^1230$|815am/.test(c[0]))t('at '+c[0]+' '+(/^\d|bp|weight/.test(x)?'i had ':'')+x,new RegExp('@'+c[1]))}
 for(const x of X)for(const a of [['yesterday at 3pm','08T15:00'],['yesterday 3pm','08T15:00'],['an hour ago','09T19:20'],['2 hours ago','09T18:20'],['two hours ago','09T18:20'],['30 min ago','09T19:50'],['half an hour ago','09T19:50'],['an hour and a half ago','09T18:50'],['1.5 hours ago','09T18:50'],['20 minutes ago','09T20:00']])t(x+' '+a[0],new RegExp('@'+a[1]));
 }
+{ // Doses, weights, pressures and water.
+const t = (q, re) => { n++; const i = show(q).i; if (i.length !== 1 || !re.test(i[0])) miss(q, i.join(' | ')); };
+for(const [d,a,u] of [['ibuprofen',400,'mg'],['tylenol',500,'mg'],['lexapro',10,'mg'],['metformin',500,'mg'],['melatonin',3,'mg'],['levothyroxine',50,'mcg'],['aspirin',81,'mg'],['zinc',30,'mg'],['vitamin d',2000,'IU'],['fish oil',1000,'mg'],['caffeine',200,'mg']])
+ for(const q of [`${d} ${a}${u}`,`${d} ${a} ${u}`,`${a}${u} ${d}`,`${a} ${u} of ${d}`,`took ${a}${u} of ${d}`,`took ${d} ${a}${u} at noon`,`i took my ${d} ${a} ${u}`,`${d} ${a} ${u} this morning`,`took my ${a} ${u} ${d} at 8am`])t(q,new RegExp('\\b'+(a+'').replace(/^(\d)(\d{3})$/,'$1,?$2')+' ?'+u,'i'));
+for(const d of ['advil','tylenol','benadryl','ibuprofen','zyrtec','tums','magnesium','melatonin'])for(const [w,k] of [['one',1],['two',2],['three',3],['a couple',2]])for(const q of [`${w} ${d}`,`took ${w} ${d}`,`took ${w} ${d} at noon`,`${w} ${d} pills`,`${w} tablets of ${d}`,`i took ${w} of my ${d}`,`${d} x${k}`])t(q,new RegExp(k===1?'\\b1 |tablet|capsule|1 mg|no amount|gumm':'\\b'+k+' ','i'));
+for(const w of [150.5,181,203.4])for(const q of [`weight ${w}`,`${w} lbs`,`weighed ${w}`,`i weigh ${w}`,`weighed in at ${w} this morning`,`scale said ${w}`,`weight was ${w} lb`,`${w} pounds`,`weight: ${w}`])t(q,new RegExp('Weight '+w+' lb'));
+for(const [a,b] of [[118,76],[132,85]])for(const q of [`${a}/${b}`,`bp ${a}/${b}`,`${a} over ${b}`,`bp ${a} ${b}`,`blood pressure ${a} over ${b}`,`my bp was ${a}/${b}`,`blood pressure: ${a}/${b} at 8am`,`bp ${a}-${b}`])t(q,new RegExp(a+' over '+b));
+for(const o of [8,12,20,32])for(const q of [`${o} oz water`,`water ${o} oz`,`water ${o}`,`drank ${o} ounces of water`,`${o}oz of water at noon`,`had ${o} oz of water`])t(q,new RegExp('Water '+o+' oz'));
+}
 console.log((n - bad) + ' of ' + n + ' ways of saying it come back the same');
 if (bad) process.exit(1);
