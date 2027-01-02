@@ -10878,7 +10878,8 @@
   function liveStrap(w) { return !!(S.strap && S.strap.id) && !!w && (w.kind === 'cardio' || w.kind === 'strength'); }
   function liveFrom(w) { return liveSt && liveSt.strap || !liveRing(w) ? 'strap' : 'ring'; }
   // The ring can't sync while it is streaming live heart rate to a workout or a breathing session.
-  function ringStreaming() { var w = S.workout; return !!(w && !w.endAt && w.kind !== 'strength' || breath && breath.running); }
+  // After End the phone reads on for 100 seconds (Live.java), then lets the ring go.
+  function ringStreaming() { var w = S.workout; return !!(w && !(w.endAt && Date.now() - w.endAt > 105000) && !(w.endAt && w.test) && w.kind !== 'strength' || breath && breath.running); }
   /* 0.125: a workout uses the ring's exercise measurement, which wants the kind of activity (the ring maker's numbers,
      65535 for any other) and the span heart rate can move in. The top of the span is kept wide, so a max set too low
      never cuts off a real reading. Breathing sits still and is read beat by beat. */
@@ -10890,6 +10891,7 @@
   }
   function liveBegin(title, t0, gps, again, w) {
     if (!hasNative()) return;
+    if (!w && title !== 'Breathing') w = S.workout; // without it a chosen strap was never asked for
     liveN = 0; liveSt = null;
     try { liveSt = call('liveStart', Object.assign({ title: title, t0: t0, hr: liveWanted(w), ring: liveRing(w), strap: liveStrap(w) ? S.strap.id : '', gps: !!gps, again: !!again }, title === 'Breathing' ? {} : ringWorkout(title))) || null; } catch (e) { liveSt = null; }
   }
@@ -10913,12 +10915,13 @@
   }
   function liveFinish(into) { var o = liveTake(into); if (hasNative()) try { call('liveEnd'); } catch (e) { } liveSt = null; liveN = 0; return o; }
   // The notification's timer stops or runs again with the workout's own.
-  function livePause(w, now) { if (hasNative()) try { call('livePause', { paused: !!(w.pauseAt || w.endAt), t0: now - wElapsed(w, now) }); } catch (e) { } }
+  function livePause(w, now) { if (hasNative()) try { call('livePause', { paused: !!(w.pauseAt || w.endAt), ended: !!w.endAt, t0: now - wElapsed(w, now) }); } catch (e) { } }
   // Back on screen with a session the phone no longer tracks (Lumen was closed): start the notification and stream again.
   function liveResume() {
     var w = S.workout; if (!w || w.endAt || !hasNative()) return;
-    if (!liveSt || liveSt.state === 'off' && liveWanted(w)) {
-      if (!liveSt) liveTake(w); // measured after this page last looked
+    var back = !liveSt; if (back) liveTake(w); // measured after this page last looked
+    // Still going on the phone, which outlives a Lumen that was swiped away: nothing to start again.
+    if (!liveSt || liveSt.state === 'off' && (back && !(liveSt.gps === 'live' && !liveWanted(w)) || liveWanted(w)) || back && liveSt.state === 'ended') {
       liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, Date.now() - wElapsed(w, Date.now()), w.gps, true, w); if (w.pauseAt) livePause(w, Date.now());
     }
   }
@@ -11160,7 +11163,8 @@
     var now = Date.now(), f = (w.fix || []).slice(-1)[0], g = liveSt && liveSt.gps || '', st = liveSt && liveSt.state || '', b = liveSt && liveSt.bpm;
     var o = { gps: !!f && now - f[0] < 15000 && !/^error/.test(g), hr: st === 'live' && b > 0, gpsText: 'Looking…', hrText: 'Connecting…', bad: /^error/.test(st) || st === 'ended' };
     if (o.gps) o.gpsText = 'Found'; else if (/^error/.test(g)) o.gpsText = /permission/.test(g) ? 'Needs precise location' : g.slice(7) || 'Not working';
-    if (o.hr) o.hrText = b + ' bpm'; else if (o.bad) { o.btOff = /Bluetooth is off/.test(st); o.hrText = o.btOff ? 'Bluetooth is off' : 'The ring did not answer'; }
+    if (o.hr) o.hrText = b + ' bpm'; else if (o.bad) { o.btOff = /Bluetooth is off/.test(st); o.hrText = o.btOff ? 'Bluetooth is off' : 'The ' + liveFrom(w) + ' did not answer'; }
+    else if (st === 'waiting') o.hrText = 'Finishing the ring sync'; else if (st === 'nostrap') o.hrText = 'Strap not found yet'; else if (st === 'looking') o.hrText = 'Looking for your strap';
     o.ok = o.gps && o.hr; return o;
   }
   function mileNow(w) {
@@ -11198,7 +11202,7 @@
     if (w.hold) {
       var r = mileReady(w);
       return '<div class="mile">' + mileHead('Fitness walk', 'fwcancel') + '<div class="mile-mid" id="mile-ready" data-was="' + esc([r.gpsText, r.hrText, r.ok].join()) + '"><span class="mile-word" aria-live="polite">' + (r.ok ? 'Ready' : 'Getting ready') + '</span><p class="mile-sub">' + (r.ok ? 'Start when you are ready to walk.' : 'Stand still in the open for a moment.') + '</p></div>' +
-        mileRows([['GPS', r.gpsText], ['Heart rate', r.hrText]]) + (r.bad ? '<button class="btn ghost" data-act="fwmretry">' + (r.btOff ? 'Turn on Bluetooth' : 'Try the ring again') + '</button>' : '') + '<button class="btn" data-act="fwmstart"' + (r.ok ? '' : ' disabled') + '>Start the mile</button></div>';
+        mileRows([['GPS', r.gpsText], ['Heart rate', r.hrText]]) + (r.bad ? '<button class="btn ghost" data-act="fwmretry">' + (r.btOff ? 'Turn on Bluetooth' : 'Try the ' + liveFrom(w) + ' again') + '</button>' : '') + '<button class="btn" data-act="fwmstart"' + (r.ok ? '' : ' disabled') + '>Start the mile</button></div>';
     }
     var o = mileNow(w);
     return '<div class="mile">' + mileHead('Fitness walk', 'fwmstop') + '<div class="mile-mid"><span class="mile-word" id="mile-word" aria-live="polite">' + o.word + '</span>' +
@@ -11211,7 +11215,7 @@
   var MILE_TIP = { gps: 'Try a route with open sky, away from tall buildings and thick trees.', hr: 'Make sure the ring is snug, and wear it on the hand you don’t hold the phone in.', hill: 'Pick a more level route next time.', pace: 'Walk it next time, as fast as you can.', slow: 'Try again on a day you can walk quicker.', easy: 'Walk as fast as you can next time.', 'short': 'It needs the full mile.' };
   function viewMileDone(w) {
     var o = mileOf(w), secs = Math.round(wElapsed(w, Date.now()) / 1000);
-    if (!o.sea) return '<div class="mile">' + mileHead('Fitness walk', 'fwdrop') + '<div class="glass card"><h2 class="df-name">No result this time</h2><p>' + esc(o.why === 'pace' ? 'That mile was fast enough to be a run' : FW.WHY[o.why]) + '.</p>' + (MILE_TIP[o.why] ? '<p class="small muted">' + MILE_TIP[o.why] + '</p>' : '') + '</div>' +
+    if (!o.sea) return '<div class="mile">' + mileHead('Fitness walk', 'fwdrop') + '<div class="glass card"><h2 class="df-name">No result this time</h2><p>' + esc(o.why === 'pace' ? 'That mile was fast enough to be a run' : FW.WHY[o.why]) + '.</p>' + (MILE_TIP[o.why] ? '<p class="small muted">' + (o.why === 'hr' && w.hrStrap ? 'Wet the strap’s pads and pull it snug.' : MILE_TIP[o.why]) + '</p>' : '') + '</div>' +
       mileRows([['Distance', kmText(wDist(w))], ['Time', mmss(secs * 1000)]]) + '<div class="mile-end"><button class="btn" data-act="fwsave">Save as a walk</button><button class="btn danger" data-act="fwdrop">Discard</button></div></div>';
     var ft = homeFt() || o.altFt, x = FW.shown(o, ft), k = x.v / x.sea, e = [5, 25, 50, 75, 95].map(function (p) { return LG.needed(p, S.hrAge, S.sex) * k; });
     var pos = function (v) { return Math.max(0, SC.curve(v, e.map(function (y, i) { return [y, i * 25]; }))); }, a = pos(x.lo), b = pos(x.hi);
@@ -11340,7 +11344,7 @@
   function recSay(w, now) {
     var r = recNow(w, now); if (r.no === 'easy') return '';
     if (r.no === 'wait') { var left = Math.max(0, Math.ceil((w.endAt + 60000 - now) / 1000)); return '<b>' + (left ? 'Stand still for ' + left + ' seconds' : 'One moment') + '</b><span>Lumen measures how far your heart rate falls in the first minute, from ' + r.from + '. Walk slowly instead if you feel dizzy. Save sooner if you like.</span>'; }
-    if (r.no) return now - w.endAt > 68000 && now - w.endAt < 10 * 60000 && ZN.recovery(w.hr, w.endAt, ZN.maxHr(S), w.endAt).no === 'wait' ? '<b>No clear reading after a minute</b><span>The ring needs a still hand for it. Next time.</span>' : '';
+    if (r.no) return now - w.endAt > 68000 && now - w.endAt < 10 * 60000 && ZN.recovery(w.hr, w.endAt, ZN.maxHr(S), w.endAt).no === 'wait' ? '<b>No clear reading after a minute</b><span>' + (w.hrStrap ? 'The strap lost you for a moment.' : 'The ring needs a still hand for it.') + ' Next time.</span>' : '';
     var u = ZN.usualDrop(ZN.recoveries(S), r.from), d = u && r.drop - u.drop;
     return '<b>Fell ' + r.drop + ' beats in the first minute</b><span>From ' + r.from + ' to ' + r.to + '. ' + (!u ? 'After a few workouts Lumen can say what is usual for you.' : Math.abs(d) < 4 ? 'About usual for you after a similar effort.' : 'That is ' + Math.abs(d) + (d > 0 ? ' more' : ' fewer') + ' than your usual ' + u.drop + ' after a similar effort.') + '</span>';
   }
@@ -11545,7 +11549,9 @@
       else if (a === 'fwpause') { w.pauseAt = now; save(); livePause(w, now); }
       else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); livePause(w, now); }
       else if (a === 'fwend') { wStop(w, 'endAt', now); w.rest = null; restSync(w); liveTake(w); save(); livePause(w, now); }
-      else if (a === 'fwresume') { w.paused = (w.paused || 0) + now - w.endAt; wGap(w, w.endAt, now); w.endAt = null; w.sure = w.retype = false; save(); livePause(w, now); }
+      else if (a === 'fwresume') { w.paused = (w.paused || 0) + now - w.endAt; wGap(w, w.endAt, now); w.endAt = null; w.sure = w.retype = false; save();
+        liveTake(w); if (liveSt && liveSt.state === 'ended') liveBegin(w.kind === 'strength' ? 'Strength' : w.activity, now - wElapsed(w, now), w.gps, true, w); // let go after End
+        livePause(w, now); }
       else if (a === 'fwoff') {
         var easy = id === 'easy', by = easy ? 5 : -5, left = w.goalMin && Math.max(10, w.goalMin + by);
         if (left && !w.offN) { by = left - w.goalMin; w.goalMin = left; } else by = 0;

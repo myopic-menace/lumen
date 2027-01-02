@@ -196,7 +196,7 @@ public final class Track extends Service implements LocationListener, SensorEven
     }
     @Override public void onAccuracyChanged(Sensor s, int a) { }
 
-    // Lumen swiped away from recents: the heart rate stream ends with it, so this does too.
-    @Override public void onTaskRemoved(Intent i) { Live.stopStream(); stop(this); stopSelf(); }
+    // Lumen swiped away from recents: a breathing session ends with it. A workout goes on, with its notification.
+    @Override public void onTaskRemoved(Intent i) { if (Live.keepsOn()) return; Live.stopStream(); stop(this); stopSelf(); }
     @Override public void onDestroy() { up = false; quiet(); stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy(); }
 }

@@ -77,6 +77,22 @@ public final class StrapSim {
         Live.end(ctx); s.visible = false; Thread.sleep(700);
         begin(false, RUN); Thread.sleep(300); Live.end(ctx); s.visible = true; Thread.sleep(3000);
         ok("nothing connects after the end", s.link == null && Live.take(0, 0).getString("state").equals("off"));
+        // 7. In reach but without a number, again and again: the ring is left in peace after two tries.
+        Live.dud = 0; ring = fresh(true); s = strap(0); begin(true, RUN);
+        until("a strap with no number: the ring", 25000, from(false, 120));
+        until("tried once more", 25000, new Is() { public boolean yes(JSONObject o) { return Live.dud == 2; } });
+        until("and the ring again", 25000, from(false, 120));
+        for (int i = 0; i < 60; i++) { Thread.sleep(100); ok("the ring keeps its turn", Live.take(0, 0).getString("state").equals("live")); }
+        // 8. After End it reads a little longer and lets go by itself; going on again cancels that.
+        Live.LINGER_MS = 1500; ok("a workout outlives the page", Live.keepsOn());
+        Live.pause(ctx, true, true, 0); ok("an ended one doesn't", !Live.keepsOn());
+        Thread.sleep(600); Live.pause(ctx, false, false, 0); Thread.sleep(2000);
+        ok("keep going keeps the heart rate", !Live.take(0, 0).getString("state").equals("ended") && Track.stops == 0);
+        Live.pause(ctx, true, true, 0);
+        until("let go after End", 5000, state("ended"));
+        for (int i = 0; i < 100 && RingLink.BUSY.get(); i++) Thread.sleep(50);
+        ok("the ring is free before anything is saved", !RingLink.BUSY.get() && Track.stops == 1 && Live.take(0, 0).getJSONArray("samples").length() > 0);
+        Live.end(ctx);
         if (Sim.crash != null) { Sim.crash.printStackTrace(); System.exit(1); }
         System.out.println(n + " chest strap tests passed");
         System.exit(0);

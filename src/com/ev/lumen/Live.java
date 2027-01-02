@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
    activity" on the lock screen), and live heart rate from the ring while it lasts. Samples are kept here, one every
    2 seconds at most (since 0.125 from the ring's exercise measurement, see RingLink.live), so a page paused behind the lock screen loses nothing: it takes them when it comes back and
    when the session is saved. Track keeps Lumen running with the screen off meanwhile (0.130.1). Nothing is written to
-   disk; closing Lumen ends the stream (the timer in the saved workout carries on). */
+   disk. Swiping Lumen away ends a breathing session's stream, never a workout's: its notification is still there, so its
+   heart rate and distance go on, and the page takes them when it opens again. After End they stop by themselves. */
 final class Live {
     private Live() { }
     static final String CHANNEL = "workout";
@@ -38,9 +39,19 @@ final class Live {
     private static volatile boolean strapOn = false; // the numbers come from the chest strap now
     /* The chest strap is looked for this long before the ring takes over, and again this often while the ring measures. */
     static long LOOK_MS = 8000, AGAIN_MS = 60000, GLANCE_MS = 5000;
+    /* A strap that is in reach but gives no number (in the gym bag, or held by another app) is asked less and less often:
+       every try takes the ring's heart rate away for a while. One number from it, and it is back to normal. */
+    static volatile int dud = 0;
+    private static long again() { return AGAIN_MS * (dud < 2 ? 1 : dud == 2 ? 5 : 15); }
+    /* After End the ring is read a little longer, for how far the heart rate falls; then it is let go, saved or not. */
+    static long LINGER_MS = 100000;
+    private static volatile int turnN = 0; // changes whenever the workout starts, ends or goes on
+    private static volatile boolean sport = false, endedNow = false;
+    /* A workout that is still going outlives the page. */
+    static boolean keepsOn() { return active && sport && !endedNow; }
 
     static synchronized JSONObject start(final Context c, String name, long startMs, boolean hr, String why, final int[] workout, boolean gps, boolean again, final String strap, final boolean ring) {
-        stopStream();
+        stopStream(); turnN++; endedNow = false; sport = workout != null; if (!again) dud = 0;
         if (!again) synchronized (samples) { samples.clear(); } // asked again in the same workout: what the page has not taken yet stays
         title = name == null || name.isEmpty() ? "Workout" : name; t0 = startMs; bpm = 0; strapOn = false; state = hr ? strap == null && RingLink.taken() ? "waiting" : strap != null ? "looking" : "connecting" : why != null ? "error: " + why : "off"; heardAt = 0; pausedNow = false; active = true; exercise = hr && workout != null;
         note(c);
@@ -55,10 +66,12 @@ final class Live {
                 final long end = System.currentTimeMillis() + MAX_MS;
                 while (!s.get()) {
                     if (strap != null) {
+                        boolean tried = false;
                         try { if (strapLive(c, strap, s, end)) { if (stop == s) over(c); return; } }
                         catch (InterruptedException x) { return; }
-                        catch (Exception x) { App.logError(c, "chest strap: " + x.getMessage()); }
+                        catch (Exception x) { tried = true; App.logError(c, "chest strap: " + x.getMessage()); }
                         if (stop != s || s.get()) return;
+                        if (tried && !strapOn) dud++;
                         if (strapOn) { strapOn = false; state = "looking"; note(c); continue; } // it was giving numbers: look for it again at once
                         // No ring to fall back on, or a workout the ring isn't used for: keep looking for the strap.
                         if (!ring) { if (System.currentTimeMillis() >= end) { over(c); return; } if (!state.equals("nostrap")) { state = "nostrap"; note(c); } try { Thread.sleep(3000); } catch (InterruptedException x) { return; } continue; }
@@ -119,7 +132,7 @@ final class Live {
         if (d == null) return false;
         Strap.live(c, d, new RingLink.Beat() {
             long lastAt = 0;
-            @Override public void beat(int b) { if (stop != s) return; strapOn = true; lastAt = keep(c, b, lastAt); }
+            @Override public void beat(int b) { if (stop != s) return; strapOn = true; dud = 0; lastAt = keep(c, b, lastAt); }
             @Override public void state(String st) { if (stop == s) { state = st; heardAt = System.currentTimeMillis(); } }
         }, s, end - System.currentTimeMillis());
         return true;
@@ -127,14 +140,14 @@ final class Live {
 
     private static void watch(final Context c, final String addr, final AtomicBoolean s, final AtomicBoolean turn) {
         new Thread(new Runnable() { @Override public void run() {
-            long next = System.currentTimeMillis() + AGAIN_MS;
+            long next = System.currentTimeMillis() + again();
             while (!s.get() && !turn.get()) {
                 try {
                     Thread.sleep(200);
                     if (System.currentTimeMillis() < next) continue;
                     if (Strap.find(c, addr, GLANCE_MS, turn) != null) break;
                 } catch (Exception e) { App.logError(c, "chest strap: " + e.getMessage()); }
-                next = System.currentTimeMillis() + AGAIN_MS;
+                next = System.currentTimeMillis() + again();
             }
             turn.set(true); // the strap is there, or the workout is over: the ring's stream only knows `turn`
         } }, "lumen-strap-watch").start();
@@ -146,7 +159,7 @@ final class Live {
     static void stopStream() { AtomicBoolean s = stop; stop = null; if (s != null) s.set(true); }
 
     static synchronized JSONObject end(Context c) {
-        stopStream();
+        stopStream(); turnN++; endedNow = false; sport = false;
         JSONObject o = take(0, 0);
         Track.finish(c);
         state = "off"; bpm = 0; strapOn = false; pausedNow = false; active = false;
@@ -175,7 +188,22 @@ final class Live {
     }
 
     /* Paused: the notification's timer stops and says so; resumed: it runs again from the right start. */
-    static void pause(Context c, boolean paused, long startMs) { t0 = startMs; pausedNow = paused; note(c); }
+    static void pause(Context c, boolean paused, boolean ended, long startMs) {
+        t0 = startMs; pausedNow = paused;
+        if (ended != endedNow) { endedNow = ended; turnN++; if (ended) letGo(c, turnN); }
+        note(c);
+    }
+    private static void letGo(final Context c, final int turn) {
+        if (!active) return;
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                for (long until = System.currentTimeMillis() + LINGER_MS; System.currentTimeMillis() < until; Thread.sleep(200)) if (turnN != turn) return;
+                synchronized (Live.class) { if (turnN != turn) return; stopStream(); state = "ended"; Track.stop(c); }
+                Thread.sleep(1500); // Track takes its notification with it: this puts it back
+                if (turnN == turn) note(c);
+            } catch (InterruptedException ignored) { }
+        } }, "lumen-live-end").start();
+    }
     private static volatile boolean pausedNow = false;
 
     /* The rest is up (0.60): the same notification, on the rest timer's channel, says which set to lift, counts the
@@ -223,7 +251,7 @@ final class Live {
         nm.createNotificationChannel(ch);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int bpm = now();
-        String text = pausedNow ? "Paused" : bpm > 0 ? bpm + " bpm" : state.equals("live") ? "No clear heart rate right now" : state.equals("waiting") ? "Finishing the ring sync first" : state.equals("looking") || state.equals("nostrap") ? "Looking for your chest strap" : state.equals("connecting") ? "Connecting to the ring" : state.startsWith("error") ? "No heart rate from the ring" : "In progress";
+        String text = endedNow ? "Finished. Open Lumen to save it" : pausedNow ? "Paused" : bpm > 0 ? bpm + " bpm" : state.equals("live") ? "No clear heart rate right now" : state.equals("waiting") ? "Finishing the ring sync first" : state.equals("looking") || state.equals("nostrap") ? "Looking for your chest strap" : state.equals("connecting") ? "Connecting to the ring" : state.startsWith("error") ? "No heart rate from the ring" : "In progress";
         Notification.Builder b = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_mono)
             .setContentTitle(title)

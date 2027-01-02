@@ -213,8 +213,7 @@ public class MainActivity extends Activity {
         if (web != null) { web.removeJavascriptInterface("LumenNative"); web.destroy(); }
         io.shutdown();
         ringExec.shutdown();
-        Live.stopStream();
-        Track.stop(getApplicationContext());
+        if (!Live.keepsOn()) { Live.stopStream(); Track.stop(getApplicationContext()); } // a workout goes on without the page
         net.shutdown();
         food.shutdown();
         super.onDestroy();
@@ -864,7 +863,7 @@ public class MainActivity extends Activity {
             case "nearTake": return Near.take(RingLink.read(this, "address")).toString();
             case "nearStop": Near.stop(); return "{\"ok\":true}";
             case "liveTake": return Live.take(a.optInt("from", 0), a.optInt("fromFix", 0)).toString();
-            case "livePause": Live.pause(getApplicationContext(), a.optBoolean("paused"), a.optLong("t0", System.currentTimeMillis())); return "{\"ok\":true}";
+            case "livePause": Live.pause(getApplicationContext(), a.optBoolean("paused"), a.optBoolean("ended"), a.optLong("t0", System.currentTimeMillis())); return "{\"ok\":true}";
             // The timed mile: buzz at this distance, and keep the screen on while the pace coach is showing.
             case "liveGoal": Track.goal(a.optDouble("m", 0)); return "{\"ok\":true}";
             case "screenOn": {
