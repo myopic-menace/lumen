@@ -388,12 +388,29 @@
     });
   }
   function toks2(n) { return String(n).toLowerCase().split(/[^a-z]+/).filter(Boolean); }
+  /* A bare number after a medicine on your list is in that medicine's own unit: "levothyroxine 100" is 100 mcg, "semaglutide 0.5" is 0.5 mg
+     and never half of a dose. "Magnesium 2" stays two of them. Spoons of a liquid are milliliters. */
+  function ownDose(t, sups) {
+    t = t.replace(/\b5[ -]?htp\b/gi, '5-HTP');
+    sups.forEach(function (x) {
+      var u = String(x.unit || '').toLowerCase(), d = +x.dose, full = String(x.name || '').toLowerCase().replace(/[^a-z0-9 -]/g, '').trim(), first = full.split(/[ -]/)[0];
+      if (!(d > 0) || !/^(?:mg|mcg|g|iu|ml)$/.test(u) || first.length < 3 || /\b\d+ ?(?:mg|mcg|g|iu|ml)\b/.test(full)) return;
+      var esc = function (w) { return w.replace(/[-]/g, '[- ]?'); }, names = [full].concat(/^(?:vitamin|fish|omega|cough|baby|st|co|alpha|milk|green|red|black|magnesium)$/.test(first) && first !== 'magnesium' ? [] : [first]).map(esc).join('|');
+      if (!new RegExp('\\b(?:' + names + ')\\b', 'i').test(t)) return;
+      if (u === 'ml') t = t.replace(/\b(\d+(?:\.\d+)?|an?|one|two|three|half an?) (tbsps?|tablespoons?|tsps?|teaspoons?)\b/gi, function (m, n, w) { var k = { a: 1, an: 1, one: 1, two: 2, three: 3, 'half a': .5, 'half an': .5 }[n.toLowerCase()] || +n; return k * (/^ta|^tb/i.test(w) ? 15 : 5) + ' ml'; });
+      t = t.replace(new RegExp('\\b(\\d[\\d.]*) ?(mg|mcg|g|iu|ml) (?:of )?(' + names + ')(?= *$| *[,;]| (?:and|at|this|yesterday|today|tonight|last|with|before|after|now)\\b)', 'gi'), '$3 $1 $2');
+      t = t.replace(new RegExp('\\b(' + names + ')( \\d*\\.?\\d+)(?= *$| *[,;]|\\. |\\.$| (?:and|at|this|yesterday|today|tonight|last|with|before|after|now)\\b)', 'gi'), function (m, n, v) {
+        v = +v; var r = v / d; if (v % 1 === 0 && v > 0 && v <= 4 && r < .3) return v + ' ' + n; if (!(r >= .2 && r <= 10)) return m; return n + ' ' + v + ' ' + u; });
+    });
+    return t;
+  }
   function parse(text, S, opts) {
     opts = opts || {}; text = spell(text, S);
     var jr = SD.journal(text); if (jr) return { items: [jr], unknown: [], left: [], other: false, either: null, meal: '', named: '' };
     var lab = SD.panel(text, S, opts.now || opts.day); if (lab) return { items: lab, unknown: [], left: [], other: false, either: null, meal: '', named: '' };
     // A speech app that has never met the name writes "fuel" or "heel" for a Huel that is among your foods.
     if (/\b(?:fuels?|hewel|heels?|hughes|hugh|hulu|you[’']?ll)\b/i.test(text) && (S && S.items && S.items.food || []).some(function (x) { return !x.del && /\bhuel\b/i.test(x.name); })) text = text.replace(/\b(?:fuels?(?! up| tank| pump)|hewel|hughes|hugh|hulu)\b/gi, 'huel').replace(/^((?:i )?(?:had |drank |another |an? |\d |two )*)(?:heels?|you[’']?ll)(?=$| (?:for|at|and|this|last|yesterday)\b)/i, '$1huel');
+    text = ownDose(String(text || ''), (S && S.items && S.items.supplement || []).filter(function (x) { return !x.del; }));
     text = SD.plain(text, S && S.units === 'us');
     var grams = 0; // "40g protein shake": what is in it, not how much of it there was
     // "Burrito 900 cal 45g protein", "500 kcal 40p 50c 10f": the macros of the one food named.
@@ -774,8 +791,9 @@
         if (/^\d/.test(sp.name) && matchItem([sp], p) && toks(p).join(' ').indexOf(toks(sp.name).join(' ')) === 0) sq = null; // 5-HTP: the number is its name
         if (dx && sp.dose !== undefined) sfld.dose = sp.dose * +dx[1]; // "half a dose" is half of what one dose is
         else if (sm && toks(sp.name).join(' ').indexOf(toks(sm[0]).join(' ')) < 0 && sp.name.replace(/,/g, '').split(/\D+/).indexOf(sm[1]) < 0) { sfld.dose = +sm[1] * (sq || 1); sfld.unit = { iu: 'IU', ml: 'mL' }[sm[2]] || sm[2]; }
+        else if (sq > 0 && sq !== 1 && sp.dose === undefined) { sfld.dose = sq; sfld.unit = 'dose'; }
         else if (sq !== null && sp.dose !== undefined) sfld.dose = /^(mg|mcg|g|iu|ml)$/i.test(sp.unit || '') ? sq * sp.dose : sq;
-        put({ type: 'supplement', fields: sfld, label: 'Supplement', detail: sp.name + (sp.dose !== undefined ? ', ' + LS.doseWords(sfld.dose, sfld.unit) : ''), itemId: sp.id });
+        put({ type: 'supplement', fields: sfld, label: 'Supplement', detail: sp.name + (sfld.dose !== undefined ? ', ' + LS.doseWords(sfld.dose, sfld.unit) : ''), itemId: sp.id });
         return;
       }
       if (dx) p = p.replace(dx[0], dx[1] + ' ').trim();

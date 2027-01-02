@@ -72,6 +72,14 @@
     return out.slice(0, 40);
   }
 
+  // What an ingredient list is multiplied by when a dose is logged, so dayTotals comes out right. A count ("2 capsules") is multiplied there.
+  // An amount is one serving there, so "400 mg" of a 200 mg supplement brings two. 0 when the two units can't be compared.
+  function share(item, e) {
+    var M = { mcg: .001, mg: 1, g: 1000 }, a = String(item.unit || '').toLowerCase(), b = String(e.unit || '').toLowerCase();
+    if (M[a] && M[b] || a === 'iu' && b === 'iu') return +item.dose > 0 && +e.dose > 0 ? +e.dose * (M[b] || 1) / (+item.dose * (M[a] || 1)) : 0;
+    return a === b ? 1 : 0;
+  }
+
   // The day's totals from the logged doses: [{ name, unit, total, from: [product names] }], and the amounts that
   // count toward food nutrients ({ vitC: mg, ... }). A skipped dose counts for nothing.
   function dayTotals(entries) {
@@ -394,7 +402,7 @@
   }
   function strip(o) { Object.keys(o).forEach(function (k) { if (o[k] === undefined) delete o[k]; }); return o; }
 
-  var api = { parseLines: parseLines, toLines: toLines, asNutrient: asNutrient, cleanIngs: cleanIngs, dayTotals: dayTotals, countText: countText, fmtAmt: fmtAmt, parse: parse, plan: plan, apply: apply, pastNights: pastNights, isDay: isDay, dayText: dayText,
+  var api = { parseLines: parseLines, share: share, toLines: toLines, asNutrient: asNutrient, cleanIngs: cleanIngs, dayTotals: dayTotals, countText: countText, fmtAmt: fmtAmt, parse: parse, plan: plan, apply: apply, pastNights: pastNights, isDay: isDay, dayText: dayText,
     UNITS: UNITS, PLURAL: PLURAL, SKIN_KINDS: SKIN_KINDS };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenIngredients = api;

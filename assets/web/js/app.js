@@ -7107,7 +7107,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
           // A workout said without a time has just ended, so it starts its length ago.
           const when = {at: x.at || (/^(?:cardio|workout|dailyTag)$/.test(x.type) && fields.min > 0 && at.slice(0, 10) >= today() ? llStart(at, fields.min) : at)}, item = x.type === 'supplement' && x.itemId && LS.items(S,'supplement').find(i=>i.id===x.itemId);
           // A saved supplement brings what one unit holds, as a tap on it does; not when the dose was said in another unit.
-          if (item && item.ings && item.unit === fields.unit) fields.ings = JSON.parse(JSON.stringify(item.ings));
+          if (item && item.ings) { const k = IG.share(item, fields); if (k) fields.ings = item.ings.map(g => ({...g, a: Math.round(g.a * k * 1000) / 1000})); }
           if (x.type === 'bp') { const es = BP.add(S, fields, when); done.push(...es); count++; bpSaid = es; }
           else if (x.type === 'dailyTag') { done.push(LS.setDayTag(S, fields.name, 'yes', LS.dayOf(S, when.at), when.at, { timed: fields.timed, min: fields.min })); count++; }
           else { if (x.once) when.once = true; done.push(LS.add(S,x.type,fields,when)); count++; }
@@ -9473,7 +9473,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       }
       if (e.type === 'stool' && s.bris) { o.bristol = s.bris; s.bris = 0; }
       if (e.type === 'symptom' && s.sev) { o.severity = s.sev; s.sev = 0; }
-      if (q && !(e.type === 'supplement' && !(+e.dose > 0) && !String(llVal('ll-q') || '').trim())) { var v = llNum('ll-q'), shown = q[1] ? toShow({ unit: q[1] }, e[q[0]]) : +e[q[0]]; llNeed(Number.isFinite(v) && (v > 0 || e.type !== 'supplement'), 'Type a number'); if (v !== shown) { o[q[0]] = q[1] && S.units === 'us' ? LS.fromUS(v, q[1]) : v; if (e.type === 'supplement' && !e.unit) o.unit = llUnitOf(e); if (e.type === 'metric') o.entered = ''; } }
+      if (q && !(e.type === 'supplement' && !(+e.dose > 0) && !String(llVal('ll-q') || '').trim())) { var v = llNum('ll-q'), shown = q[1] ? toShow({ unit: q[1] }, e[q[0]]) : +e[q[0]]; llNeed(Number.isFinite(v) && (v > 0 || e.type !== 'supplement'), 'Type a number'); if (v !== shown) { o[q[0]] = q[1] && S.units === 'us' ? LS.fromUS(v, q[1]) : v; if (e.type === 'supplement' && !e.unit) o.unit = llUnitOf(e); if (e.type === 'supplement' && Array.isArray(e.ings) && e.dose > 0) { var sh = IG.share(e, { dose: v, unit: e.unit }); if (sh && sh !== 1) o.ings = e.ings.map(function (g) { return Object.assign({}, g, { a: Math.round(g.a * sh * 1000) / 1000 }); }); } if (e.type === 'metric') o.entered = ''; } }
       put(e, o);
     }
     // After typing, the page stays as it is: drawing it again here would swallow the tap that left the box.
