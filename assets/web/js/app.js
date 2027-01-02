@@ -7820,7 +7820,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       h += '<div class="glass card bunlist"><div class="kicker">' + g[1] + '</div>' + '';
       list.forEach(function (e) {
         var f = fmtEntry(e), late = bundleLate(e), on = !!b.pick[e.id] && !late;
-        var detail = late ? 'Later than now' : e.type === 'food' ? (Number.isFinite(e.kcal) ? kcalWords(e) : '') : e.type === 'supplement' ? LS.doseWords(e.dose, e.unit) : f.detail;
+        var detail = late ? 'Later than now' : e.type === 'food' || e.type === 'supplement' ? '' : f.detail; // the time tells two of the same apart
         h += '<button class="erow' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + on + '"' + (late ? ' disabled' : '') + ' data-act="lbunpick" data-id="' + esc(e.id) + '">' + '<span class="tickbox' + (on ? ' on' : '') + '">' + (on ? ic('check') : '') + '</span>' +
           '<span class="k"><b>' + esc(e.type === 'food' ? foodShort(e) : e.type === 'supplement' ? suppShort(e.name) : f.name) + '</b></span><span class="t">' + esc((detail ? detail + ' · ' : '') + (late ? '' : clock(e.at.slice(11)))).replace(/ · $/, '') + '</span></button>';
       });
