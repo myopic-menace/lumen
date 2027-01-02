@@ -137,6 +137,21 @@ final class RingLink {
     /* ---------- files kept for the ring ---------- */
     static File dir(Context c) { File d = new File(c.getFilesDir(), "ring"); d.mkdirs(); return d; }
     static File eventsFile(Context c) { return new File(dir(c), "events.txt"); }
+    /* Held while events.txt is added to, and while it is written anew: readings added in between would be lost, and the
+       ring is never asked for them again. */
+    private static final Object EVENTS = new Object();
+    /* The end of the readings, some hours of them, for the daytime look at the last half hour. The whole file is two weeks. */
+    static String lastEvents(Context c) {
+        File f = eventsFile(c);
+        if (!f.isFile()) return null;
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+            byte[] b = new byte[(int) Math.min(512 * 1024, r.length())];
+            r.seek(r.length() - b.length);
+            r.readFully(b);
+            String s = new String(b, StandardCharsets.UTF_8);
+            return b.length < r.length() ? s.substring(s.indexOf('\n') + 1) : s;
+        } catch (java.io.IOException e) { App.logError(c, "ring last readings: " + e.getMessage()); return null; }
+    }
     static String read(Context c, String name) { String s = App.readFile(new File(dir(c), name)); return s == null ? null : s.trim(); }
     static void write(Context c, String name, String v) throws Exception {
         File f = new File(dir(c), name), tmp = new File(dir(c), name + ".tmp");
@@ -961,7 +976,7 @@ final class RingLink {
             // The newest event was written just now, so it pairs ring time with the phone's clock.
             if (newest > 0) {
                 String anchor = "A " + newest + " " + (System.currentTimeMillis() / 1000) + "\n";
-                try (Writer w = new OutputStreamWriter(new FileOutputStream(eventsFile(ctx), true), StandardCharsets.UTF_8)) { w.write(anchor); }
+                synchronized (EVENTS) { try (Writer w = new OutputStreamWriter(new FileOutputStream(eventsFile(ctx), true), StandardCharsets.UTF_8)) { w.write(anchor); } }
                 rawAppend(ctx, anchor);
             }
             if (!complete) throw new Exception("This sync reached its read limit. Sync again to continue from the last saved batch.");
@@ -994,7 +1009,7 @@ final class RingLink {
             savedAt = SystemClock.elapsedRealtime();
             if (raw.length() > 0) rawAppend(ctx, raw.toString());
             if (kept.length() > 0) {
-                try (FileOutputStream o = new FileOutputStream(eventsFile(ctx), true)) { o.write(kept.toString().getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); }
+                synchronized (EVENTS) { try (FileOutputStream o = new FileOutputStream(eventsFile(ctx), true)) { o.write(kept.toString().getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); } }
             }
             raw.setLength(0); kept.setLength(0);
             if (held.isEmpty()) return;
@@ -1193,7 +1208,7 @@ final class RingLink {
     }
 
     static void pruneSyncedEvents(Context c) throws Exception {
-        prune(eventsFile(c), cursor(c));
+        synchronized (EVENTS) { prune(eventsFile(c), cursor(c)); }
     }
 
     /* Keep the last 14 days of ring time once the UI has committed the derived days. */

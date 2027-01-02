@@ -1,0 +1,48 @@
+name: Phone asleep
+
+# Lumen closed and the phone asleep, on an Android emulator (tools/asleep): a reminder on time, the morning read,
+# widget taps, daytime reads, Android ending the page, and a restart. Runs when the parts behind those change.
+on:
+  pull_request:
+    paths: ['src/com/ev/lumen/Background.java', 'src/com/ev/lumen/BgScore.java', 'src/com/ev/lumen/Phone.java', 'src/com/ev/lumen/Widget.java', 'AndroidManifest.xml', 'tools/asleep/**', '.github/workflows/asleep.yml']
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-xo77i6']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asleep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  asleep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        of: [this, main]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.of == 'main'
+        with:
+          ref: main
+          path: before
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Put the phone to sleep and wait
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          tools/asleep/run.sh ${{ matrix.of == 'main' && 'before' || '.' }}

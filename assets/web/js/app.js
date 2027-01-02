@@ -59,12 +59,19 @@
       var reply = readNative();
       if (!reply || !reply.state) return done(null);
       var o = JSON.parse(reply.state); validateShape(o);
-      S = LS.migrate(Object.assign(blank(), o)); cache = {};
+      S = LS.migrate(Object.assign(blank(), o)); cache = {}; blocked = false;
       if (S.sample) return done({ skip: true });
       var ri = call('ringStatus') || {}, tr = ri.pendingTransfer;
       ringInfo = ri;
       (tr ? applyTransfer({ ok: true }, ri, tr).catch(function (e) { try { call('logError', { msg: 'summary transfer: ' + e.message }); } catch (x) { } }) : Promise.resolve())
-        .then(function () { if (nightSettle()) saveNow(); if (DS.shiftOn(S, today())) try { call('setReminders', reminderArgs()); } catch (e) { } if (tr) try { ringInfo = call('ringStatus') || ri; call('setWidget', { data: widgetArgs() }); } catch (e) { } done(morningSummary()); }, function () { done(null); });
+        .then(function () {
+          // Taps on a widget or a reminder since Lumen was last open count too: until they are saved the phone takes no new widgets or reminders.
+          if (pullActions() || nightSettle()) saveNow();
+          try { ringInfo = call('ringStatus') || ri; } catch (e) { }
+          try { call('setReminders', reminderArgs()); } catch (e) { }
+          try { call('setWidget', { data: widgetArgs() }); } catch (e) { }
+          done(morningSummary());
+        }, function () { done(null); });
     } catch (e) { try { call('logError', { msg: 'summary: ' + e.message }); } catch (x) { } done(null); }
   };
   // The calendar day Lumen last drew for. When it changes (left open overnight, or opened again the next morning),
