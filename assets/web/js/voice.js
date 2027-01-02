@@ -349,6 +349,11 @@
     text = SD.plain(text, S && S.units === 'us');
     var grams = 0; // "40g protein shake": what is in it, not how much of it there was
     text = String(text || '').replace(/\b(\d{1,3}) ?g(?:rams?)?(?: of)? (?=protein (?:shake|bar|drink|smoothie|cookie)\b)/i, function (m, n) { grams = +n; return ''; });
+    // "Magnesium and melatonin before bed": tonight's when it is evening, else last night's.
+    text = text.replace(/^(?:i )?(?:just )?(?:took |had |take )?(.+?) (?:right |just )?(?:before|at) bed(?:time)?( last night| tonight)?$/i, function (x, w, n) {
+      if (!opts.now || !w.split(/\s*,\s*|\s+and\s+/).every(function (p) { p = p.replace(/^(?:my|some|the) /i, ''); return p && (SD.pill(p.toLowerCase()) || matchItem((S && S.items && S.items.supplement || []).filter(function (s) { return !s.del; }), p)); })) return x;
+      var h = +opts.now.slice(11, 13); return 'took ' + w + (/last/.test(n || '') || h >= 4 && h < 19 ? ' last night' : '');
+    });
     var raw = SD.rows(BP.mark(text.toLowerCase().replace(/[’']/g, ''))), units = S && S.units === 'us' ? 'us' : 'metric';
     var foods = (S && S.items && S.items.food || []).filter(function (x) { return !x.del; }),
       sups = (S && S.items && S.items.supplement || []).filter(function (x) { return !x.del; });
@@ -369,7 +374,7 @@
     var mw = raw.replace(/\bbreakfast (?:burrito|sandwich|sausage|potato|taco|bar|plate|bowl)\w*|\bdinner rolls?\b|\bsnack (?:mix|bar|pack|size)\w*|\b(?:thanksgiving|christmas|turkey|steak|holiday|tv|frozen|salmon|chicken|fish) dinner\b|\blunch ?meat\b/g, ' ');
     var mm = mw.match(/\b(breakfast|brunch|lunch|dinner|supper|snack)\b/), meal = mm ? MEALS[mm[1]] : LS.mealFor(opts.hour !== undefined ? opts.hour : new Date().getHours());
     var keep = KEEP.concat(foods.map(function (f) { return String(f.name).toLowerCase(); }));
-    var out = [], unknown = [], left = [], cur = null, seenAt = [], other = false, taken = false, either = null;
+    var mealAt = {}, out = [], unknown = [], left = [], cur = null, seenAt = [], other = false, taken = false, either = null;
     var clock = opts.now ? { now: opts.now, day: opts.day || LS.dayOf(S, opts.now) } : null;
     // When each meal is usually eaten, for a meal said without an hour.
     // The middle of the clock times this was last logged at, once it has been there three times.
@@ -449,10 +454,13 @@
       var gm = /^(?:large|big|huge|heavy)\b|too much/.test(vagueMeal) ? 'large ' : /^(?:small|light|quick|little)\b/.test(vagueMeal) ? 'small ' : '';
       cur = 0; food({ x: FD.find('restaurant meal').x, near: true }, FD.amount(gm + 'meal'), 0, 1, vagueMeal.replace(/^(?:a |the |large |big |huge |heavy |small |light |quick |little )+/, '') || 'meal');
       left = left.filter(function (l) { return !/\bno (?:idea|clue)\b|not sure|dont know/.test(l); });
+      // "Ate out around 1200 calories": the number said is the number.
+      var gk = /\b(\d{2,4}) ?(?:k?cals?|calories|kcals?)\b/.exec(raw), gx = out[out.length - 1]; if (gk && gx && gx.type === 'food') { ['protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'].forEach(function (k) { delete gx.fields[k]; }); gx.fields.kcal = +gk[1]; delete gx.fields.db; delete gx.est; gx.detail = gk[1].replace(/(\d)(\d{3})$/, '$1,$2') + ' kcal'; }
     }
     /* "Big Mac 560", "500 calorie burrito", "300 calories": the number is the calories, whatever the list says. And "burger no bun"
        is the burger less its bun. Both are taken off the words, then put on the food the rest of them named. */
     function piece(p0, pi, div) {
+      var mp = /\b(breakfast|brunch|lunch|dinner|supper)\b/.exec(p0); if (mp) mealAt[pi] = MEALS[mp[1]];
       if (other1(p0, pi)) return;
       // "Walked 20 min this morning and 15 min after lunch": the second length is the same exercise again. A length alone is never food.
       var ln = /^(?:(?:and |then |for |another |about )*)(\d+(?:\.\d+)?|half an?|an?) ?(minutes?|mins?|hours?|hrs?)(?: more)?(?: (?:(before|after) (breakfast|lunch|dinner)|(?:in the |this )?(morning|afternoon|evening)|(tonight)|at .+))?$/.exec(figures(p0).trim());
@@ -762,6 +770,9 @@
         X.src = src; X.am = am;
         put(X);
     }
+    // "A huel at 7, a coffee at 8 and a salad for lunch": the salad was at lunch, the huel was not.
+    var hours = seenAt.filter(function (t) { return t && !t.bare && !t.part; }).length;
+    if (clock && hours) Object.keys(mealAt).forEach(function (pi) { if (seenAt[pi]) return; var u = LS.stampFor(S, clock.day, usual[mealAt[pi]]); if (u <= clock.now) seenAt[pi] = { at: u, about: true }; });
     // One time said for several things covers them all. With several times, a thing without one takes the next, else the last.
     // Said in order, they happened in order: "oatmeal at 8 and huel at 10" is 8 in the morning when 10 was.
     for (var si = seenAt.length - 1, nx = null; si >= 0; si--) {
@@ -781,7 +792,8 @@
       if (x.fields.sleepFeel && t.part === 'night') { delete x.at; return; }
       // "Two beers yesterday" says no hour: the hour that drink, dose or food usually has, else the evening for a drink, midday for the rest.
       var u0 = t.bare && !mm && (usualHour(x) || !x.fields.drinks && hour1); x.at = u0 ? LS.stampFor(S, LS.dayOf(S, t.at), u0) : t.bare && x.fields.drinks ? t.at.slice(0, 11) + '20:00' : t.at; if (t.about) x.about = true;
-      if (x.type === 'food' && !mm && !x.drink) x.fields.meal = LS.mealFor(+x.at.slice(11, 13));
+      if (x.type === 'food' && (!mm || hours && Object.keys(mealAt).length && !mealAt[i] && seenAt[i] && (+i > 0 || out.length > 1)) && !x.drink) x.fields.meal = LS.mealFor(+x.at.slice(11, 13));
+      if (x.type === 'food' && hours && mealAt[i]) x.fields.meal = mealAt[i];
       // "Sushi last night", "lunch yesterday": the usual hour of that meal.
       if (x.type === 'food' && t.about && (t.part === 'night' || t.part === 'evening' || mm && t.bare)) {
         if (!mm && !x.drink) x.fields.meal = 'dinner';
@@ -793,7 +805,7 @@
     // "Sushi for dinner", with no hour and no day: now if it is about that time, else that meal's usual hour, last night's when today's is still to come.
     else if (mm && clock && meal !== 'snack' && clock.day === LS.dayOf(S, clock.now)) {
       var u = LS.stampFor(S, clock.day, usual[meal]), gap = (stampMs(clock.now) - stampMs(u)) / 6e4;
-      if (gap > 90 || gap < -150) { if (gap < 0) u = LS.stampFor(S, shiftDay(clock.day, -1), usual[meal]); if (gap > 0 || meal === 'dinner') out.forEach(function (x) { if (x.type === 'food' || x.type === 'alcohol') { x.at = u; x.about = true; } }); }
+      if (gap > 90 || gap < -150) { if (gap < 0) u = LS.stampFor(S, shiftDay(clock.day, -1), usual[meal]); if (gap > 0 || meal === 'dinner') out.forEach(function (x) { if (/^(?:food|alcohol|caffeine|water)$/.test(x.type)) { x.at = u; x.about = true; } }); }
     }
     if (grams) out.some(function (x) { if (x.type !== 'food' || !/protein/i.test(x.label)) return false; x.fields.protein = grams; return true; });
     var plate = out.filter(function (x) { return x.type === 'food' && !x.drink; })[0];

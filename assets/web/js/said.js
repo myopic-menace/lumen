@@ -355,6 +355,13 @@
     var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
     var HOUR = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
     s = s.replace(/\b(?:ran|run|running|jog(?:ged)?|walk(?:ed|ing)?|did|went) on (?:the |a |my )?(treadmill|elliptical|stair ?master|rower|bike|peloton)\b/gi, '$1');
+    // Dictated in one breath: "a huel at 7 a coffee at 8 and a salad", "protein bar around 3 and another at 5", "two eggs toast and a coffee".
+    s = s.replace(/([a-z]{3,}) (?:around|about) ((?:1[0-2]|[1-9])(?::[0-5]\d)?)(?= ?(?:and|then|,)|(?<=:\d\d)$)/gi, function (x, a, h) { return /^(?:ran|run|walk(?:ed)?|biked?|swam|swim|drank|had|ate|for|was|slept|mile|miles|time|did|took|weigh\w*|energy|stress|mood|pain)$/i.test(a) ? x : a + ' at ' + h; })
+      .replace(/( at (?:1[0-2]|[1-9])(?::[0-5]\d)?(?: ?[ap]m)?) (?=(?:a|an|another|one|two|some) [a-z]{3,})/gi, '$1, ')
+      .replace(/\b(\d|two|three|four) eggs (?=(?:toast|bacon|sausage|hash browns?|oatmeal|coffee)\b)/gi, '$1 eggs, ')
+      .replace(/^((?:my )?(?:bp|blood pressure)\b.*?\d),? (?:with |and )?(?:a |my )?(?:pulse|heart rate)(?: (?:of|was|at|is))? (?=\d)/i, '$1, pulse ')
+      .replace(/^((?:i )?(?:just )?(?:took|take|had) .+?|(?:\d |two |one )?[a-z]+(?: \d+ ?(?:mg)?)?) for (?:my |a |the |this |some )?(?:bad |slight )?(?:head|tooth|stomach|back|neck|knee|body)? ?-?(?:aches?|pains?|headaches?|migraines?|fever|cramps|allerg(?:y|ies)|heartburn|sore throat|cold|sleep)$/i, '$1')
+      .replace(/^(?:i )?(?:just )?(?:had |ate )?(?:my |the )usual (breakfast|lunch|dinner)$/i, 'same $1');
     s = s.replace(/^check-in\b/i, 'check in').replace(/^(?:one|1) more (?=[a-z])/i, '').replace(/^(two|three|2|3) more (?=[a-z])/i, '$1 ').replace(/^(?:im |i am |i feel |feel |feeling )?fine$/i, 'feeling ok')
       .replace(/^((?:my )?(?:[a-z]+ )?(?:head|throat|back|neck|knee|stomach|tummy|belly|jaw|shoulder|hip|foot|ankle|wrist|elbow|leg|arm|hand|finger|ear)s? (?:hurts?|aches?)|sneezing|coughing|nauseous|dizzy) (?:a little(?: bit)?|a bit|a lot|so much|really bad(?:ly)?)$/i, '$1');
     // "Mood good energy low stress 3": each feeling on its own.
