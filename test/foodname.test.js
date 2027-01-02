@@ -19,7 +19,8 @@ const k = L.slice(0, 3).map(x => F.kind(x, L)); is(new Set(k).size, 3, k.join(' 
 is(F.amount(1, 'serving (1 bottle (500 ml))'), [1, 'bottle']); is(F.amount(2, 'serving (1 bottle (500 ml))'), [2, 'bottle']); is(F.amount(1, 'serving (2 cookies (30 g))'), [2, 'cookie']); is(F.amount(1, 'serving (40 g)'), [40, 'g']); is(F.amount(100, 'g'), [100, 'g']);
 is([F.one(1, 'serving (1 bottle (500 ml))'), F.one(2, 'bottle'), F.one(100, 'g'), F.one(2, 'eggs'), F.one(1, 'shake')], [true, false, false, false, true]);
 // Supplements keep their name and strength, and lose the rest. Two alike stay whole.
-is([F.pill('Example complex with one thing and another'), F.pill('Example acid (fish free), 90 softgels'), F.pill('Calcium with vitamin D'), F.pill('Example medicine 10 mg tablet')], ['Example complex', 'Example acid', 'Calcium with vitamin D', 'Example medicine 10 mg tablet']);
+is([F.pill('Example complex with one thing and another'), F.pill('Example acid (fish free), 90 softgels'), F.pill('Calcium with vitamin D'), F.pill('Example medicine 10 mg tablet')], ['Example complex', 'Example acid', 'Calcium with vitamin D', 'Example medicine 10 mg']);
+const pair = [{ name: 'Example tablet' }, { name: 'Example capsules' }]; is(F.pill('Example tablet'), 'Example'); is(F.pill('Example tablet', pair), 'Example tablet'); is(F.pill('Cap'), 'Cap');
 const two = [{ name: 'Example complex with one thing and another' }, { name: 'Example complex with something else' }]; is(F.pill(two[0].name, two), two[0].name);
 is([F.short('Egg, large'), F.short('Toast, plain'), F.short('Milk, whole'), F.short('Chocolate peanut butter meal replacement shake')], ['Egg', 'Toast', 'Milk, whole', 'Chocolate peanut butter shake']);
 console.log(n + ' food name checks passed');

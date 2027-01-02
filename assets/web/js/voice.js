@@ -96,10 +96,12 @@
   // Something to eat that is named after a drink: rum cake, coffee ice cream, beer bread.
   var EATEN = /\b(cakes?|ice cream|gelato|cookies?|bread|batter|battered|gums?|gummies|gummy|muffins?|brownies?|yogurt|sauce|chicken|brats?|cheese|extract|creamer|tiramisu|pudding|candy|glazed?|beans|cocktail sauce|(?:shrimp|crab|fruit) cocktail|frappuccinos?|frappes?|milkshakes?|smoothies?|donuts?|doughnuts?|vinaigrette|popsicles?|alla vodka|a la vodka|pastas?|penne|rigatoni|braised|marinated|marinade|ribs|roast|stew|risotto|mussels|sausages?|mustard|fondue|jelly|soup)\b/;
   // Said not to have happened. Never logged as if it had.
-  var NOT = /\b(didnt|did not|havent|have not|hasnt|wasnt|was not|isnt|wont|will not|never|no|without|skipped|skip|quit|gave up|instead of|zero|stopped)\b/;
+  var NOT = /\b(forgot|missed|didnt|did not|havent|have not|hasnt|wasnt|was not|isnt|wont|will not|never|no|without|skipped|skip|quit|gave up|instead of|zero|stopped)\b/;
   // Words that sound like a drink and hold no alcohol: a flu shot, a root beer, a soft drink, vinegar.
   var DRY = /\b(flu|allergy|b-? ?12|vitamin|vaccine|covid|booster|tetanus|shingles|pneumonia|hepatitis|cortisone|steroid|insulin|testosterone|semaglutide|ozempic|wegovy|zepbound|mounjaro|ginger|turmeric|wellness|immunity|energy|protein|espresso|coffee) shots?\b|\bshots? of (espresso|coffee|ginger|turmeric|insulin|b-? ?12|vitamin)|\b(energy|protein|sports?|soft|electrolyte|recovery|hydration|collagen|coffee|chocolate|yogurt|probiotic|fruit|juice|malt) drinks?\b|\bdrinks? of (water|milk|juice)\b|\b(root|ginger|birch) beers?\b|\b(non|zero|no)[- ]?alcohol(ic)?\b|\b(?:virgin|mock|mocktails?|na|n\/a|0\.0%?|near|af|heineken 0) (?:\w+ )?(?:beers?|ipas?|wines?|margaritas?|mojitos?|daiquiri|mary|colada|cocktails?|seltzers?|lager)\b|^(?!.*\b(?:hard|angry|spiked|alcoholic|strongbow)\b).*\b(?:apple|hot|warm|mulled|spiced|sparkling|martinellis|cup|mug|cups|mugs) (?:of )?(?:\w+ )?ciders?\b|\b(?:beers?|wines?) (?:0\.0|na)\b|\balcohol[- ]free\b|\b(cider|wine) vinegar\b/;
   // Never food, whatever number follows: supplements, medicines and lifts have pages of their own in Log.
+  // Said of a day, and close to the name of a food only by its letters: an eye exam is no ribeye, a movie no popcorn.
+  var PLACE = /^(?:(?:went to|saw|watched|had|got|did|wore|used|cut|broke|hurt|burned|a|an|the|my) )*(?:eye (?:mask|exam|doctor|appointment|test)s?|sleep mask|(?:flu |covid |booster |allergy |b ?12 )?(?:shots?|vaccines?|boosters?)(?! of)|finger|thumb|toe|movies?|theater|concert|show|church|class|meeting)$/;
   var NOTFOOD = /\b(?:(?:multi ?)?vitamins?(?! ?water)|multivitamins?|magnesium|zinc|melatonin|ashwagandha|creatine|biotin|probiotics?|omega ?3|fish oil|turmeric (?:pill|capsule)|b-? ?12|folate|folic acid|potassium|calcium|electrolytes|glucosamine|coq10|l-?theanine|ibuprofen|advil|motrin|tylenol|acetaminophen|aspirin|aleve|naproxen|benadryl|zyrtec|claritin|allegra|metformin|(?:bench|leg|chest|shoulder|overhead) ?press(?:es|ed)?|bench(?:ed)?|squats?|squatted|dead ?lifts?|push ?-?ups?|pull ?-?ups?|chin ?-?ups?|sit ?-?ups?|crunches|lunges|planks?|burpees|kettlebells?|(?:bicep|hammer|leg) curls?|steps)\b|^(?:iron(?: (?:pills?|tablets?|supplements?|\d+.*))?$|d3\b|vit [a-e]\d?\b)/;
   // No caffeine to speak of: decaf and herbal teas are logged as what they are, not as a coffee or a black tea.
   var NOCAF = /\bdecaf|\bcaffeine[- ]free\b|\b(herbal|chamomile|camomile|peppermint|spearmint|mint|rooibos|hibiscus|ginger|turmeric|lemon balm|valerian|sleepytime) (herbal )?teas?\b/;
@@ -150,6 +152,8 @@
       else {
         var hit = pt.filter(function (w) { return nt.indexOf(w) >= 0; }).length;
         sc = hit / Math.max(pt.length, nt.length) * 0.9;
+        // "Chicken rice broccoli" is not the salmon, rice and broccoli he saved: another food stands in its place.
+        if (sc >= .6 && pt.some(function (w) { var o = nt.indexOf(w) < 0 && FD && FD.find(w); return o && !o.near; }) && nt.some(function (w) { return pt.indexOf(w) < 0; })) sc = .5;
         // Another flavor of a Huel he has is still that Huel, not the flavor as a food.
         if (sc < .6 && drinkOf(phrase) && drinkOf(called)) sc = .6 + hit / 100;
       }
@@ -339,6 +343,7 @@
     opts = opts || {};
     var jr = SD.journal(text); if (jr) return { items: [jr], unknown: [], left: [], other: false, either: null, meal: '', named: '' };
     var lab = SD.panel(text, S, opts.now || opts.day); if (lab) return { items: lab, unknown: [], left: [], other: false, either: null, meal: '', named: '' };
+    text = SD.plain(text, S && S.units === 'us');
     var grams = 0; // "40g protein shake": what is in it, not how much of it there was
     text = String(text || '').replace(/\b(\d{1,3}) ?g(?:rams?)?(?: of)? (?=protein (?:shake|bar|drink|smoothie|cookie)\b)/i, function (m, n) { grams = +n; return ''; });
     var raw = SD.rows(BP.mark(text.toLowerCase().replace(/[’']/g, ''))), units = S && S.units === 'us' ? 'us' : 'metric';
@@ -375,9 +380,9 @@
       // "Oatmeal 7": breakfast, or a food of your own, at that hour; "tacos 3" stays a count.
       var h1 = /^([a-z][a-z ]*?) ([5-9]|1[0-2])$/.exec(s); if (h1 && (matchItem(foods, h1[1]) && !/[^s]s$/.test(h1[1]) || /^(?:oatmeal|cereal|yogurt|smoothie)$/.test(h1[1]))) return h1[1] + ' at ' + h1[2];
       var c1 = /^([a-z][a-z ]*[^s]s) (\d{1,2})$/.exec(s); if (c1 && known(c1[1])) return c1[2] + ' ' + c1[1];
-      var m = /^([a-z][a-z ]*?)(?: at)? ((?:\d{1,4}(?::\d\d)?(?:,? and |, ?| ))+\d{1,4}(?::\d\d)?)$/.exec(s); if (!m || !known(m[1])) return s;
-      var ts = m[2].split(/[^\d:]+/), ok = ts.some(function (t) { return t.length > 2; }) && ts.every(function (t) { return /^(?:1[0-2]|0?[1-9])(?::?[0-5]\d)?$/.test(t); });
-      return ok ? ts.map(function (t) { return m[1] + ' at ' + t.replace(/^(\d{1,2})(\d\d)$/, '$1:$2'); }).join(', ') : s;
+      var m = /^([a-z][a-z ]*?)(?: at)? ((?:\d{1,4}(?::\d\d)?(?: ?[ap]m)?(?:,? and |, ?| ))+\d{1,4}(?::\d\d)?(?: ?[ap]m)?)$/.exec(s); if (!m || !known(m[1])) return s;
+      var ts = m[2].replace(/ (?=[ap]m)/g, '').split(/,? and |, ?| /), ok = ts.some(function (t) { return t.length > 2; }) && ts.every(function (t) { return /^(?:1[0-2]|0?[1-9])(?::?[0-5]\d)?(?:[ap]m)?$/.test(t); });
+      return ok ? ts.map(function (t) { return m[1] + ' at ' + t.replace(/^(\d{1,2})(\d\d)(?=$|[ap]m)/, '$1:$2'); }).join(', ') : s;
     }
 
     // Whole-sentence things first: weight and how you feel.
@@ -457,6 +462,7 @@
         }
         if (kc !== null) p0 = (kc && p0.slice(0, p0.lastIndexOf(m[0])) + ' ' + p0.slice(p0.lastIndexOf(m[0]) + m[0].length)).replace(/\s+/g, ' ').replace(/^ ?(?:a|an|the|had|ate|i had|i ate) $/, '').trim();
       }
+      if (kc !== null && p0 && clock) { var wk = when(p0, S, clock); if (wk.at && /^(?:(?:i |we )?(?:had |ate )?(?:a |my )?)?(?:food|something|snack|meal|breakfast|brunch|lunch|dinner|supper)$/.test(wk.rest.trim())) { seenAt[pi] = { at: wk.at, about: wk.about, bare: wk.bare, part: wk.part, open: wk.open }; p0 = wk.rest.trim().replace(/^.* /, ''); } }
       if (kc !== null && (!p0 || /^(?:(?:i |we )?(?:had|ate)|a|an|of|food|something|snack|meal|for|(?:for )?(?:breakfast|lunch|dinner))$/.test(p0))) {
         var nm = mm ? cap1(mm[1]) : 'Food'; put({ type: 'food', fields: { name: nm, meal: meal, qty: 1, unit: 'serving', kcal: kc }, label: nm, detail: foodLine({ qty: 1, unit: 'serving', kcal: kc }) }); return;
       }
@@ -489,6 +495,8 @@
         x.typed = true;
         var r = f.kcal > 0 ? kc / f.kcal : 0;
         ['protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'].forEach(function (k) { if (f[k] !== undefined) { if (r) f[k] = Math.round(f[k] * r * 10) / 10; else delete f[k]; } });
+        // A saved food that only shares a word, at very different calories, is another food: "burrito 900" is a burrito.
+        if (x.itemId && r && (r > 1.25 || r < .75)) { var st = tidy(p0).replace(/^(?:(?:i |we )?(?:had|ate) )?(?:a |an |the |my |some |\d+ )?/, ''), it = foods.filter(function (o) { return o.id === x.itemId; })[0]; if (/^[a-z][a-z ]{2,}$/.test(st) && it && !drinkOf(it.name) && toks(it.name).join(' ') !== toks(st).join(' ')) { f.name = x.label = cap1(st); delete x.itemId; delete f.barcode; ['protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'].forEach(function (k) { delete f[k]; }); f.unit = 'serving'; } }
         f.kcal = kc; delete f.db; delete x.est; delete x.like;
       }
       x.detail = foodLine(f, x.est) + (x.more || '');
@@ -498,7 +506,7 @@
     function cap1(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
     // Anything that isn't food: a health number, a size, a symptom, teeth, lifts. True when it was one of those.
     function other1(p0, pi) {
-      var said = p0.trim(), list = opts.doses && SD.doses(said), got = list && opts.doses(list), wh = clock ? when(said, S, clock) : { rest: said };
+      var said = p0.trim(), wh = clock ? when(said, S, clock) : { rest: said }, list = opts.doses && (SD.doses(said) || SD.doses(wh.rest)), got = list && opts.doses(list);
       if (!got || !got.length) {
         if (matchItem(foods, wh.rest) && toks(matchItem(foods, wh.rest).name).join(' ') === toks(wh.rest).join(' ')) return false; // a food you saved by that name
         got = SD.read(wh.rest, S, units === 'us');
@@ -526,6 +534,7 @@
     function piece1(p0, pi, div) {
       if (clock) { var wh = when(p0, S, clock); p0 = wh.rest; seenAt[pi] = wh.at ? { at: wh.at, about: wh.about, bare: wh.bare, part: wh.part, open: wh.open } : null; }
       var p = tidy(p0);
+      if (PLACE.test(p)) { left.push(p); other = true; return; }
       if (/^(?:i |we )?(?:went |ate |eating |dined )?out(?: to eat| for (?:food|a meal))?$/.test(p) && /\b(?:ate|eating|dined|dinner|lunch|breakfast|brunch|to eat|food)\b/.test(raw)) { vagueMeal = vagueMeal || (mm ? mm[1] : 'meal') + ' out'; return; }
       if (/^(?:(?:i |we )?(?:ate |had )?(?:way )?too much(?: food)?|no idea(?: how much| what)?)$/.test(p)) { vagueMeal = vagueMeal || (/no idea/.test(p) ? 'meal out' : 'too much ' + (mm ? mm[1] : 'food')); return; }
       if (/^(?:a |the )?(?:(?:big|huge|large|heavy|small|light|quick|nice|little|long|early|late) )*(?:(?:work|catered|catering|airplane|plane|hotel|birthday|holiday|office|church|school|diner|cafeteria|conference|business|team|family|restaurant|fancy) )*(?:breakfast|brunch|lunch|dinner|supper|meal|food|potluck|cookout|banquet)(?: out)?$/.test(p) && !/^(?:(?:for|a|my|big|late|early|quick)\s+)*(?:breakfast|brunch|lunch|dinner|supper|snack|food)$/.test(p) || /^big (?:breakfast|brunch|lunch|dinner)$/.test(p)) { vagueMeal = p; return; }
@@ -725,7 +734,7 @@
     // Said in order, they happened in order: "oatmeal at 8 and huel at 10" is 8 in the morning when 10 was.
     for (var si = seenAt.length - 1, nx = null; si >= 0; si--) {
       var sa = seenAt[si]; if (!sa) continue;
-      if (nx && sa.open && sa.at > nx) { var e12 = new Date(stampMs(sa.at) - 432e5).toISOString().slice(0, 16); if (e12 < nx) sa.at = e12; }
+      if (nx && sa.open && sa.at > nx) { var e12 = new Date(stampMs(sa.at) - 432e5).toISOString().slice(0, 16); if (e12 < nx && e12.slice(0, 10) === sa.at.slice(0, 10)) sa.at = e12; }
       nx = sa.at;
     }
     var said = seenAt.filter(Boolean);

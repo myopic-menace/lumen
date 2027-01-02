@@ -130,6 +130,11 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
 - Typed in the plus, a saved food or a dose not taken yet is one tap on today, with Undo. An earlier day asks the time first.
 - Food on an earlier day offers the usual times of day (`llusual`); the clock beside them opens day and time.
 - Words Lumen does not know can be a tag in one tap (`llastag`). Only words that could be food are asked how big it was (`NO_FOOD`).
+- The time word on a due dose opens that one dose (`dose`): took it now, took it at its usual time, skip. Several doses at one time
+  open the list, where Skip a dose asks which.
+- A row on the Food page opens the same small sheet as a row on Log (`llfix`). The time shows when a food is there twice.
+- `LumenSaid.plain` turns everyday ways of putting it ("legs", "double espresso", "nap 1-1:30") into words the rest reads. Add a
+  new one there. A medicine typed without an amount takes the one it had last time and says so.
 - "Skipped magnesium" marks the dose as skipped. A lift with no sets ("bench") offers the last ones again.
 - "Water" with no amount is the amount logged most. A bare number within 5% of the last weight is a weight.
 - The symbols at the bottom are the kinds used most, always in the same order (`llFast`). Blood pressure and weight keep theirs,
