@@ -149,11 +149,11 @@
   });
   BASICS.forEach(function (x) { if (!x.alt && /^Pizza/.test(x.name)) x.alt = { pizza: 8, pie: 8, whole: 8 }; });
   // Standard drinks in one helping: a beer logged as food counts as alcohol too.
-  BASICS.forEach(function (x) { if (/^(?:Beer|Light beer|IPA or strong beer|Long Island iced tea|Irish coffee|Hard seltzer|Hard cider|Wine, |Cocktail$|Liquor|Drink, any alcohol)/.test(x.name)) { x.drinks = /^Long Island/.test(x.name) ? 2.5 : 1; if (/^Irish/.test(x.name)) x.caffeine = 95; if (!x.alt) x.alt = /^Wine/.test(x.name) ? { bottle: 5, cup: 1.6 } : { pint: 1.33, bottle: 1, glass: 1.33 }; } });
+  BASICS.forEach(function (x) { if (/^(?:Beer|Light beer|IPA or strong beer|Long Island iced tea|Irish coffee|Hard seltzer|Hard cider|Wine, |Cocktail$|Liquor|Cream liqueur|Soju|Drink, any alcohol)/.test(x.name)) { x.drinks = /^Long Island/.test(x.name) ? 2.5 : /^(?:Cream|Soju)/.test(x.name) ? .5 : 1; if (/^Irish/.test(x.name)) x.caffeine = 95; if (!x.alt) x.alt = /^Wine/.test(x.name) ? { bottle: 5, cup: 1.6 } : { pint: 1.33, bottle: 1, glass: 1.33 }; } });
 
   // Typical caffeine by drink name, for a food or label that doesn't give it. Sizes in fl oz where the name says.
   var CAF = [
-    [/\bdecaf|\bcaffeine[- ]free\b/, 0], [/\bcoffee ?(cake|mate)\b|\bghost (pepper|chili)|^(?!.*\b(with|and)\b).*\bcreamer\b/, 0], [/\b(herbal|chamomile|peppermint|rooibos)\b/, 0],
+    [/\bdecaf|\bcaffeine[- ]free\b/, 0], [/\bcoffee ?(cake|mate)\b|\bghost (pepper|chili)|^(?!.*\b(with|and)\b).*\bcreamer\b/, 0], [/\b(herbal|chamomile|peppermint|rooibos|sleepytime)\b/, 0], [/\b(vanilla bean|strawberry|creme)\b.*\bfrapp/, 0], [/\bdirty chai\b/, 158], [/\bchai latte\b/, 95], [/\bfrapp(uccino|e)?s?\b/, 95], [/\bmatcha\b/, 70], [/\bgreen tea\b/, 28], [/\btea latte|\blondon fog\b/, 47],
     [/\b(bang|reign)\b/, 300], [/\b(celsius|ghost|c4|alani|prime energy|5.hour)\b/, 200],
     [/\bred ?bull\b/, 80], [/\b(monster|rockstar|nos|full throttle)\b/, 160],
     [/\benergy (drink|shot)\b/, 160], [/\bpre.?workout\b/, 200],
@@ -216,7 +216,7 @@
      food; share() turns the amount into that food's own helping. An answer that is only near is marked, never passed off as exact. */
   var NUMS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
     fifteen: 15, sixteen: 16, twenty: 20, half: .5, quarter: .25, third: .33, couple: 2, few: 3, several: 4, dozen: 12, another: 1, single: 1, double: 2 };
-  var UNITRE = 'slices? pieces? counts? ct pcs? rolls? bowls? cups? plates? platefuls? glass(?:es)? mugs? bottles? cans? cartons? orders? servings? helpings? portions? sides? scoops? handfuls? spoonfuls? spoons? bites? sips? bags? packs? packets? packages? box(?:es)? baskets? buckets? sticks? strips? wedges? squares? bars? stacks? loa(?:f|ves) pints? tablespoons? tbsps? teaspoons? tsps? ounces? oz fl\\.?\\s?oz lbs? pounds? grams? g kgs? ml milliliters? liters? racks? pats? dollops? ears? stalks? spears? links? patt(?:y|ies) fillets? cones? cobs? balls? bunch(?:es)? sheets? inch(?:es)? foot'.split(' ').join('|').replace('fl\\.?|\\s?oz', 'fl\\.?\\s?oz');
+  var UNITRE = 'slices? pieces? counts? ct pcs? rolls? bowls? cups? plates? platefuls? glass(?:es)? mugs? bottles? cans? cartons? orders? servings? helpings? portions? sides? scoops? handfuls? spoonfuls? spoons? bites? sips? bags? packs? packets? packages? box(?:es)? baskets? buckets? sticks? strips? wedges? squares? bars? stacks? loa(?:f|ves) pints? tablespoons? tbsps? teaspoons? tsps? ounces? oz fl\\.?\\s?oz lbs? pounds?(?!\\s+cakes?\\b) grams? g kgs? ml milliliters? liters? racks? pats? dollops? ears? stalks? spears? links? patt(?:y|ies)(?!\\s+melt) fillets? cones? cobs? balls? bunch(?:es)? sheets? inch(?:es)? foot'.split(' ').join('|').replace('fl\\.?|\\s?oz', 'fl\\.?\\s?oz');
   var SAME = { count: 'piece', ct: 'piece', pc: 'piece', pcs: 'piece', plateful: 'plate', spoon: 'spoonful', spoons: 'spoonful', tablespoon: 'tbsp', teaspoon: 'tsp', ounce: 'oz', 'fl oz': 'floz', 'fl. oz': 'floz', floz: 'floz', lb: 'lb', pound: 'lb', gram: 'g', milliliter: 'ml',
     patties: 'patty', loaves: 'loaf', portion: 'serving', helping: 'serving', packet: 'pack', package: 'pack', boxe: 'box', bunche: 'bunch', inche: 'inch', glasse: 'glass', ball: 'scoop', dollop: 'tbsp', pat: 'tbsp', platefuls: 'plate' };
   var G = { g: 1, kg: 1000, oz: 28.35, lb: 453.6 }, ML = { ml: 1, liter: 1000, cup: 240, tbsp: 15, tsp: 5, floz: 29.57, pint: 473, glass: 300, mug: 300, bowl: 360, can: 355, bottle: 480, scoop: 120, handful: 60, spoonful: 20 };
@@ -251,7 +251,7 @@
     s = s.replace(/^(?:(?:about|around|like|maybe|roughly|probably|approximately|just|only|almost|nearly|some|the|my|her|his|their|our|other|a whole(?= [a-z])|an entire(?= [a-z])|whole|entire|a bit of|a little bit of|little bit of|a little|some of the|most of|rest of|first|second|third|last|usual|another|one more|extra|leftover|this|that|these|those)\s+)+(?=\S)/, function (x) { if (/a (little )?bit of|a little/.test(x)) a.k = .5; else if (/most of/.test(x)) a.k = .8; return ''; });
     for (var i = 0; i < 6 && !NAMED.test(s); i++) {
       if ((m = /^(\d+(?:\.\d+)?|\.\d+|\d+\/\d+)\s*x?\s*-?\s*(?=[a-z(])/.exec(s)) && !/^\d+%/.test(s)) { a.q = (a.q || 1) * numOf(m[1]); s = s.slice(m[0].length); }
-      else if ((m = /^([a-z]+)(?: of)?(?:\s+|$)/.exec(s)) && NUMS.hasOwnProperty(m[1]) && !(m[1] === 'double' || m[1] === 'single') && s.length > m[0].length) { if (m[1] === 'few' || m[1] === 'several') a.few = true; a.q = m[1] === 'a' || m[1] === 'an' ? a.q || 1 : (a.q === null || a.q === 1 ? 1 : a.q) * NUMS[m[1]]; s = s.slice(m[0].length); }
+      else if ((m = /^([a-z]+)(?: of)?(?:\s+|$)/.exec(s)) && NUMS.hasOwnProperty(m[1]) && !(m[1] === 'double' || m[1] === 'single') && s.length > m[0].length) { if (m[1] === 'few' || m[1] === 'several') a.few = true; if (m[1] === 'couple') a.pair = true; a.q = m[1] === 'a' || m[1] === 'an' ? a.q || 1 : (a.q === null || a.q === 1 ? 1 : a.q) * NUMS[m[1]]; s = s.slice(m[0].length); }
       else if ((m = /^(?:really |pretty |very |nice )?([a-z]+)(?:[ -]sized?)?\s+(?:order of |orders of )?(?=\S)/.exec(s)) && SIZES.hasOwnProperty(m[1])) { a.size = m[1]; s = s.slice(m[0].length); }
       else if (!a.unit && (m = new RegExp('^(' + UNITRE + ')(?: and a half)?\\.?(?:\\s+(of)(?: the| my| some)?\\s+|[\\s-]+|$)').exec(s)) && (m[2] || a.q !== null || s.length === m[0].length) &&
           !(/^rolls?$|^bars?$|^sticks?$|^sides?$|^balls?$|^links?$/.test(m[1]) && !m[2])) { a.unit = sing(m[1]); s = s.slice(m[0].length); }
@@ -292,7 +292,7 @@
   });
   // The plain word on its own, or a common way to say it: which food it means, and sometimes how much of it.
   var MEANS = { 'hershey kiss': 'Milk chocolate bar', 'hersheys kiss': 'Milk chocolate bar', 'chocolate kiss': 'Milk chocolate bar', footlong: 'Sub sandwich, Italian cold cut', skittle: 'Gummy candy', 'greek yogurt granola': 'Granola and yogurt parfait', nutella: 'Chocolate hazelnut spread', starbucks: 'Latte, 2% milk', starbuck: 'Latte, 2% milk', sushi: 'Sushi roll', sandwich: 'Sandwich, deli turkey', sub: 'Sub sandwich, Italian cold cut', burger: 'Hamburger, large with toppings', 'hamburger': 'Hamburger, large with toppings', pizza: ['Pizza, any kind', 2], 'pepperoni pizza': ['Pizza, pepperoni', 2], 'cheese pizza': ['Pizza, cheese', 2],
-    salad: 'Side salad with dressing', 'chicken salad sandwich': 'Sandwich, chicken salad', soup: 'Vegetable soup', pasta: 'Pasta with tomato sauce', spaghetti: 'Spaghetti with meat sauce', noodle: 'Lo mein', taco: 'Taco, soft, beef', burrito: 'Burrito, chicken', 'burrito bowl': 'Burrito bowl, chicken', 'steak burrito': 'Burrito, beef', 'chicken burrito': 'Burrito, chicken', 'chicken bowl': 'Burrito bowl, chicken', 'rice bowl': 'Burrito bowl, chicken',
+    'frozen waffle': 'Waffle, frozen', 'toaster waffle': 'Waffle, frozen', 'cookie dough': 'Cookie dough', salad: 'Side salad with dressing', 'grilled chicken salad': 'Salad with chicken and dressing', 'chicken green salad': 'Salad with chicken and dressing', 'steak salad': 'Salad with chicken and dressing', 'salmon salad': 'Salad with chicken and dressing', 'shrimp salad': 'Salad with chicken and dressing', 'steak green salad': 'Salad with chicken and dressing', 'salmon green salad': 'Salad with chicken and dressing', 'shrimp green salad': 'Salad with chicken and dressing', 'grilled salmon salad': 'Salad with chicken and dressing', 'grilled steak salad': 'Salad with chicken and dressing', 'grilled shrimp salad': 'Salad with chicken and dressing', 'entree salad': 'Salad with chicken and dressing', 'dinner salad': 'Salad with chicken and dressing', 'sweetgreen salad': 'Salad with chicken and dressing', 'big salad': 'Salad with chicken and dressing', 'southwest salad': 'Salad with chicken and dressing', 'bbq chicken salad': 'Salad with chicken and dressing', 'buffalo chicken salad': 'Salad with chicken and dressing', 'crispy chicken salad': 'Salad with chicken and dressing', 'chicken salad sandwich': 'Sandwich, chicken salad', soup: 'Vegetable soup', pasta: 'Pasta with tomato sauce', spaghetti: 'Spaghetti with meat sauce', noodle: 'Lo mein', taco: 'Taco, soft, beef', burrito: 'Burrito, chicken', 'burrito bowl': 'Burrito bowl, chicken', 'steak burrito': 'Burrito, beef', 'chicken burrito': 'Burrito, chicken', 'chicken bowl': 'Burrito bowl, chicken', 'rice bowl': 'Burrito bowl, chicken',
     curry: 'Curry with rice', wing: 'Chicken wings, fried with sauce', 'chicken wing': 'Chicken wings, fried with sauce', 'fry': 'French fries', roll: 'Bread roll', cream: 'Half and half', 'cheese stick': 'String cheese', domino: ["Domino's pizza", 2], 'papa john': ["Papa John's pizza", 2], 'pizza hut': ['Pizza Hut pizza', 2], 'little caesar': ['Little Caesars pizza', 2], cooky: 'Chocolate chip cookie', cake: 'Cake with frosting', pie: 'Pie, any kind', chip: 'Potato chips', cereal: 'Cereal with milk', toast: 'Toast, plain', egg: 'Egg, large', steak: 'Steak, sirloin, cooked', chicken: 'Chicken breast, cooked', 'grilled chicken': 'Chicken breast, cooked',
     'chicken breast': 'Chicken breast, cooked', fish: 'Fish, white, baked', rice: 'Rice, white, cooked', bread: 'Bread, white', 'ice cream': ['Ice cream, any flavor', 2], candy: 'Candy bar', chocolate: 'Milk chocolate bar', nut: 'Mixed nuts', popcorn: ['Popcorn, buttered, microwave', .5], smoothy: 'Smoothie, fruit', milkshake: 'Milkshake', 'protein shake': 'Protein shake, ready to drink', 'protein bar': 'Protein bar', beer: 'Beer', wine: 'Wine, red',
     ramen: 'Ramen, restaurant', 'fried chicken': ['Fried chicken, thigh or breast', 2], 'chinese food': 'Chinese takeout plate', 'chinese takeout': 'Chinese takeout plate', 'chinese': 'Chinese takeout plate', 'mexican food': 'Burrito, chicken', mexican: 'Burrito, chicken', thai: 'Pad thai', indian: 'Chicken tikka masala with rice', 'italian food': 'Spaghetti with meat sauce', 'japanese food': 'Sushi roll', bacon: 'Bacon', 'egg bacon plate': 'Eggs and bacon', 'indian food': 'Chicken tikka masala with rice', 'thai food': 'Pad thai', 'stir fry': 'Stir fry with rice', oatmeal: 'Oatmeal, cooked with water', pancake: 'Pancakes with butter and syrup', waffle: 'Waffle, Belgian, with butter and syrup',
@@ -307,8 +307,10 @@
     return a.length > 5 && x.slice(1) === y.slice(1) || x === y.slice(1) || x.slice(1) === y || x.charAt(0) === y.charAt(1) && x.charAt(1) === y.charAt(0) && x.slice(2) === y.slice(2);
   }
   var FIXED = {};
+  // Real words a letter away from a food: "friend" is not fried, "better" is not butter.
+  var REAL = / (?:better|friends?|started|starting|starts?|trials?|filed|shared|sharing|proper|properly|launch|launche[ds]|threats?|diary|beast|rising|raising|raised|partly|sealed|finder|buffer|salon|packet|packets|spider|butler|staffing|breeds?|backed|collar|burner|hitachi|coated|weddings?|welding|scared|stared|fired|tired|bears?|stripes?|stripe|create[ds]?|cheers?|cheese[dy]?|crash(?:ed)?|stock|stack|stick|plane|plank|later|latter|matter|bitter|batter|litter|letter|quiet|quite|chose|chase|chess|check|choke|shake[ns]?|shape|sharp|shirt|short|shorts|skirt|spoke|smoke[dr]?|bread|broad|dread|tread|beard|board|toast|coast|roast|boast|steal|steam|steel|stake|snake|sneak|speak|break|brake|clean|cream|dream|clear|beach|bench|peace|piece|place|plate|plant|plain|paint|point|print|price|pride|prize|wheel|wheat|sweat|sweet|swear|sweep|sleep|slept|sheep|sheet|shower|flower|flour|floor|honey|money|monkey|hockey|turkey|jersey|kidney|barely|barley|parsley|pasta|paste|pasted|taste[ds]?|tested|toasted|roasted) /;
   function spelled(w) {
-    if (DF[w] || w.length < 5 || SKIP[w]) return w;
+    if (DF[w] || w.length < 5 || SKIP[w] || REAL.test(' ' + w + ' ')) return w;
     if (!FIXED.hasOwnProperty(w)) { FIXED[w] = w; for (var v in DF) if (v.length > 4 && near1(w, v)) { FIXED[w] = v; break; } }
     return FIXED[w];
   }
@@ -316,7 +318,11 @@
      closest thing's; q: helpings meant by the bare word ("pizza" is two slices). */
   // "Drink" alone, or with a word that leaves it one, is alcohol. "Hot drink" or "kids drink" is not in the list, and no alcohol is counted for it.
   var TIPPLE = /^(?:an?|the|any|one|two|three|four|five|\d+|of|drinks?|alcohol|alcoholic|mixed|stiff|strong|weak|couple|few|some|my|bar|happy|hour|free|work|office|birthday|holiday|party|cocktail|adult|tropical|fruity|frozen|first|last|late|night|another|more|with|at|after|friends?|dinner|lunch|glass|single|double|club|wedding|vodka|rum|gin|tequila|whiske?y|bourbon)$/;
+  // Words that only describe a food say nothing by themselves: "a friend's house" is no house salad, "the news" no clam chowder.
+  var BARE = / (?:free|news?|health|healthy|numbers?|links?|general|full|parts?|long|black|sports?|house|houses|homes?|county|countries|country|power|powers|personal|individual|individuals|white|john|values?|york|english|servers?|serves?|carts?|streets?|part(?:y|ies)|papers?|single|singles|hard|court|courts|light|lights|stars?|child|children|gardens?|bab(?:y|ies)|energy|original|green|drives?|drivers?|short|five|islands?|fast|india|holidays?|yellow|near|french|king|queen|western|double|samples?|england|choices?|mode|summer|asian|spring|springs|chicago|ready|animals?|strong|ground|express|ways?|grand|cool|chinese|indian|indiana|ring|rings|match|matches|deep|plants?|mini|boards?|mission|boston|dark|martin|jersey|mike|eyes?|beyond|spanish|firms?|balls?|root|patch(?:es)?|soft|italian|pick|picks|guys?|drops?|smart|ones?|corners?|quarters?|recipes?|aids?|sweet|dave|bears?|frank|alaska|replacement|korea|birthdays?|famous|instant|dogs?|combination|planets?|holes?|irish|mixed|wheels?|bell|greek|spread|kits?|plain|keys?|trail|crafts?|denver|filled|specialty|engineer|slides?|supreme|friends?|fingers?|stickers?|impossible|awesome|packets?|strips?) /;
+  function bare(text) { var w = String(text || '').toLowerCase().replace(/[’']s?\b/g, '').split(/[^a-z]+/).filter(Boolean).filter(function (x) { return !/^(?:an?|the|my|our|at|to|in|of|on|went|was|is|some|had|ate)$/.test(x); }); return w.length > 0 && w.every(function (x) { return BARE.test(' ' + x + ' '); }); }
   function find(text) {
+    if (bare(text) && !/double.double|sweet green|half and half/i.test(text)) return null;
     var r = find0(text);
     return r && /^Drink, any alcohol/.test(r.x.name) && !String(text).toLowerCase().split(/[^a-z\d]+/).filter(Boolean).every(function (w) { return TIPPLE.test(w); }) ? null : r;
   }
@@ -327,7 +333,7 @@
     if (!M) for (var j = 0; j < IDX.length; j++) if (whole && (IDX[j].head.join(' ') === whole || IDX[j].head.concat(IDX[j].tail).join(' ') === whole)) return { x: IDX[j].x, cov: 1, near: false, q: null };
     if (!pt.length && !M) return null;
     if (!M) M = MEANS.hasOwnProperty(key) ? MEANS[key] : null;
-    if (M) { var it = named([].concat(M)[0]); if (it) return { x: it, cov: 1, near: false, q: typeof M === 'string' ? null : M[1] }; }
+    if (M) { var it = named([].concat(M)[0]); if (it) return { x: it, cov: 1, near: /^Salad with chicken/.test(it.name) && /steak|salmon|shrimp|sweetgreen|southwest/.test(key), q: typeof M === 'string' ? null : M[1] }; }
     function wt(w) { return (DF[w] ? Math.log(1 + N / DF[w]) : 4) * (MILD[w] ? .15 : 1); }
     var sum = 0, last = toks(String(text).split(/ (?:from|at|with|in) /)[0]).map(spelled).filter(function (w) { return !SKIP[w]; }).pop() || pt[pt.length - 1]; pt.forEach(function (w) { sum += wt(w); });
     IDX.forEach(function (e) {
@@ -358,9 +364,9 @@
   function unitWord(u) { var w = String(u || '').toLowerCase().replace(/\(.*$/, '').replace(/^(?:\d+-inch|small|medium|large|regular|grande|tall|half|bone-in)\s*/, '').trim().split(' ')[0]; return sing(w); }
   /* Small things kept by the ounce, the cup or the order, counted one by one: how many of them make the listed helping. "15 fries" are
      fifteen fries, never fifteen orders. The second number is the fewest that are pieces: "2 fries" are two orders. */
-  var PIECES = { 'Sushi roll': [8, 3], 'Egg whites': [3.7, 1], 'Almonds': [23, 1], 'Walnuts': [7, 1], 'Cashews': [18, 1], 'Peanuts': [28, 1], 'Pistachios': [49, 1], 'Pecans': [19, 1], 'Macadamia nuts': [11, 1], 'Mixed nuts': [20, 3], 'Strawberries': [12, 1], 'Blueberries': [105, 1], 'Raspberries': [65, 1],
-    'Blackberries': [30, 1], 'Grapes': [30, 1], 'Cherries': [17, 1], 'Raisins': [85, 5], 'Potato chips': [15, 5], 'Tortilla chips': [10, 5], 'Nacho cheese tortilla chips': [11, 5], 'Corn chips': [32, 5], 'Pretzels': [17, 5], 'Shrimp, cooked': [16, 1], 'French fries': [40, 5], 'McDonald\'s fries': [45, 5],
-    'Curly fries': [25, 5], 'Sweet potato fries': [25, 5], 'Ravioli': [12, 2], 'Falafel wrap': [9, 2], 'M&M\'s': [55, 3], 'Peanut M&M\'s': [21, 3], 'Jelly beans': [10, 2], 'Green beans, cooked': [23, 3], 'Brussels sprouts, roasted': [8, 1], 'Dried fruit': [6, 1], 'Edamame, in the pod': [31, 5], 'Milk chocolate bar': [10, 1], 'Mushrooms, cooked': [4, 1], 'Celery sticks': [25, 2] };
+  var PIECES = { 'Sushi roll': [8, 3], 'Nachos, loaded': [30, 3], 'Nachos with cheese': [30, 3], 'Cheese fries': [40, 3], 'Chick-fil-A waffle fries': [20, 3], 'Cheese curds, fried': [20, 3], 'Pretzel bites with cheese': [15, 3], 'Egg whites': [3.7, 1], 'Almonds': [23, 1], 'Walnuts': [7, 1], 'Cashews': [18, 1], 'Peanuts': [28, 1], 'Pistachios': [49, 1], 'Pecans': [19, 1], 'Macadamia nuts': [11, 1], 'Mixed nuts': [20, 3], 'Strawberries': [12, 1], 'Blueberries': [105, 1], 'Raspberries': [65, 1],
+    'Blackberries': [30, 1], 'Grapes': [30, 1], 'Cherries': [17, 1], 'Raisins': [85, 5], 'Potato chips': [15, 3], 'Tortilla chips': [10, 3], 'Nacho cheese tortilla chips': [11, 3], 'Corn chips': [32, 3], 'Pretzels': [17, 3], 'Shrimp, cooked': [16, 1], 'French fries': [40, 3], 'McDonald\'s fries': [45, 3],
+    'Curly fries': [25, 3], 'Sweet potato fries': [25, 3], 'Ravioli': [12, 2], 'Falafel wrap': [9, 2], 'M&M\'s': [55, 3], 'Peanut M&M\'s': [21, 3], 'Jelly beans': [10, 2], 'Green beans, cooked': [23, 3], 'Brussels sprouts, roasted': [8, 1], 'Dried fruit': [6, 1], 'Edamame, in the pod': [31, 5], 'Milk chocolate bar': [10, 1], 'Mushrooms, cooked': [4, 1], 'Celery sticks': [25, 2] };
   function pieceOf(name, nouns) {
     if (nouns.indexOf('baby') >= 0 && /^Carrot/.test(name)) return [6, 1]; if (nouns.indexOf('cherry') >= 0 && /^Tomato/.test(name) || nouns.indexOf('grape') >= 0 && /^Tomato/.test(name)) return [7, 1];
     if (name === 'Cheese crackers') return nouns.indexOf('goldfish') >= 0 ? [54, 3] : [27, 3]; if (name === 'Gummy candy') return nouns.indexOf('skittle') >= 0 ? [26, 3] : null;
@@ -385,7 +391,7 @@
         // A helping that says its own size goes by that: "glass (5 fl oz)", "bar (1.5 oz)".
         var fl = +(/([\d.]+) fl oz/.exec(x.unit) || [])[1] || 0, solid = fl ? 0 : +(/([\d.]+) oz\)$/.exec(x.unit) || [])[1] || 0;
         if (u === 'oz' && one) f = n * one;
-        else if (fl && !G[bu]) f = n * (u === 'oz' ? 1 : G[u] / 29.57) / fl / bq;
+        else if (fl && !G[bu]) f = u !== 'oz' && t && t.grams ? n * G[u] / t.grams * scale : n * (u === 'oz' ? 1 : G[u] / 29.57) / fl / bq;
         else if (solid && !G[bu]) f = n * G[u] / 28.35 / solid / bq;
         else if (cup && ML[bu] && (u !== 'oz' || !WET.test(x.name))) f = n * G[u] / (cup * ML[bu] / 240) / bq;
         else if (u === 'oz' && ML[bu] && !G[bu] && !(t && t.grams)) {
@@ -396,7 +402,7 @@
         else if (G[bu]) f = n * G[u] / G[bu] / bq;
         else if (t && t.grams) f = n * G[u] / t.grams * scale;
         else return null;
-        own = !G[bu];
+        own = !G[bu] || u !== bu; // grams stay grams: "200 g chicken" is not shown as 7.05 oz
       }
       else if (u === bu || bu === 'slice' && /^(?:strip|rasher|piece)$/.test(u) && one === null) f = n / bq;
       else if (one !== null) { f = n * one; own = true; }
@@ -416,21 +422,26 @@
       return end(null); }
     // "A large pizza" is the whole pizza; its size is how many ordinary slices it holds.
     if (sz && alt.pizza && nouns.indexOf('pizza') >= 0 && /^(?:small|medium|regular|large)$/.test(sz)) return { qty: q, unit: sz + ' pizza', f: q * by('pizza') * { small: .5, medium: .75, regular: .75, large: 1 }[sz] };
-    var kind = '', pc = !sz && t && !(x.id && !x.words && !G[bu] && !ML[bu]) && pieceOf(t.name, nouns);
+    var kind = '', pc = !sz && t && !(x.id && !x.words && !G[bu] && !ML[bu]) && !(/^(?:wrap|sandwich|bowl|burrito|sub|plate|taco)$/.test(bu) && nouns.indexOf(bu) >= 0) && pieceOf(t.name, nouns);
+    // "A few fries", "a couple chips": some of the pieces, never that many orders or bags.
+    if (pc && pc[1] >= 3 && a.pair && q === 2) { a.many = true; return { qty: q, unit: 'pieces', f: q / pc[0] * scale * a.k }; }
+    if (a.few && !G[bu] && !ML[bu] && (pc && pc[1] >= 3 || /^(?:order|plate|bowl|basket|bag|box|share|meal)$/.test(bu) && nouns.indexOf(bu) < 0)) { a.many = true; f = pc ? q * 2 / pc[0] * scale * a.k : .25; return pc ? { qty: q * 2, unit: 'pieces', f: f } : end(null); }
     if (pc && !a.few && q >= pc[1]) { f = q / pc[0] * scale * a.k; return { qty: q, unit: q === 1 ? 'piece' : 'pieces', f: f }; }
     if (a.few && (G[bu] || ML[bu])) { f = .5; a.many = true; } // "a few chips" is half a bag, not three ounces
     else if (nouns.indexOf(stem(bu)) >= 0) f = q / bq * (/^half /.test(x.unit) ? 2 : 1);
     else {
-      Object.keys(alt).some(function (k) { if (nouns.indexOf(stem(k)) >= 0 && !SIZES[k]) { f = q * by(k); kind = k; return true; } return false; });
+      // "2 pie", "2 pizza": slices. A whole one is said as "a whole pie", "half a pie" or "2 pizzas".
+      var said = String(words === undefined ? a.rest : words).toLowerCase(); if (q >= 1 && bu === 'slice' && !/whole|entire/.test(said) && (alt.pie && nouns.indexOf('pie') >= 0 || alt.pizza && q > 1 && /pizza$/.test(said))) f = q / bq;
+      else Object.keys(alt).some(function (k) { if (nouns.indexOf(stem(k)) >= 0 && !SIZES[k]) { f = q * by(k); kind = k; return true; } return false; });
       // One of your own: "2 shakes" is two bottles, however many the usual is.
       // Scoops, slices and spoons are parts of a helping: "2 shakes" of 2 scoops each is 4, by the amount you set, not one Lumen moved to.
       if (f === null && x.id && !x.words && bu) f = PARTS.test(bu) || (G[bu] || ML[bu]) && !/^(?:bowl|glass|mug|can|bottle)$/.test(bu) ? q * setQty(x) / bq : q / bq;
-      if (f === null) f = !G[bu] && !ML[bu] && bq > 1 && q >= bq && /s$/.test(String(x.unit).replace(/ \(.*/, '')) ? q / bq : q;
+      if (f === null) f = !G[bu] && !ML[bu] && bq > 1 && (q >= bq || /^(?:piece|nugget|half|slice|stick|strip|ring|tot|bite|roll|wing|tender)$/.test(bu)) && /s$/.test(String(x.unit).replace(/ \(.*/, '')) ? q / bq : q;
       // Six or more of something kept by the ounce, cup, order or plate were counted one by one, and how big one is isn't known here.
       if (f === q && q > 5 && x.words && (G[bu] || ML[bu] || /^(?:order|plate|bowl|basket|bag|box|share|meal)$/.test(bu)) && !/^(?:glass|mug|can|bottle|cup of)$/.test(bu) && !WET.test(x.name)) return null;
     }
     return end(null);
-    function end(n) { var r = ends(n); if (r && r.qty === 1 && /^(?:slice|link|strip|spear|piece|wing|nugget|cookie|cracker|pancake|egg|date|olive|tot|bite|rib|sheet|stalk|ring|tender|meatball|dumpling|stick|marshmallow|donut hole|hole)s$/.test(r.unit)) r.unit = r.unit.slice(0, -1); return r; }
+    function end(n) { var r = ends(n); if (r && r.qty === 1 && /^(?:slice|link|strip|spear|piece|wing|nugget|cookie|cracker|pancake|egg|date|olive|tot|bite|rib|sheet|stalk|ring|tender|meatball|dumpling|stick|marshmallow|donut hole|hole|halve)s$/.test(r.unit)) r.unit = r.unit.slice(0, -1).replace('halve', 'half'); return r; }
     function ends(n) {
       var k = a.k;
       if (sz && by(sz) !== null) k = k / SIZES[sz] * by(sz) * (scale === 1 ? 1 : 1 / scale);
@@ -512,7 +523,9 @@
 
   // Every word the list goes by, for telling a slip of the thumb from a food.
   function allWords() { var out = Object.create(null); BASICS.forEach(function (x) { String(x.words || x.name).toLowerCase().split(/[^a-z]+/).forEach(function (w) { if (w.length > 2) out[w] = 1; }); }); return Object.keys(out); }
-  var api = { allWords: allWords, BASICS: BASICS, amount: amount, find: find, share: share, scaled: scaled, usual: usual, toks: toks, fraction: fraction, UNITRE: UNITRE, suggest: suggest, rankOnline: rankOnline, score: score, cafGuess: cafGuess };
+  // Foods whose own name holds "with" or "and" are one thing when said in full: "teriyaki chicken with rice" has its rice already.
+  var JOINED = BASICS.map(function (x) { return String(x.name).toLowerCase().replace(/[’']/g, '').replace(/&/g, 'and'); }).filter(function (n) { return / (?:with|and) /.test(n) && !/,/.test(n); });
+  var api = { allWords: allWords, JOINED: JOINED, BASICS: BASICS, amount: amount, find: find, share: share, scaled: scaled, usual: usual, toks: toks, fraction: fraction, UNITRE: UNITRE, suggest: suggest, rankOnline: rankOnline, score: score, cafGuess: cafGuess };
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.LumenFoods = api;
 })(this);
