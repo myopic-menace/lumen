@@ -331,7 +331,8 @@
     f = { name: x.name }; if (d) { f.dose = +d[1] * (n || 1); f.unit = { iu: 'IU', gram: 'g', grams: 'g' }[d[2]] || d[2]; } else if (n) { f.dose = n; f.unit = (m[2] || x.unit || 'capsule').replace(/ies$/, 'y').replace(/s$/, ''); }
     return { type: 'supplement', once: true, fields: f, label: f.name, detail: f.dose ? f.dose + ' ' + f.unit + (!d && f.dose > 1 && !/y$/.test(f.unit) ? 's' : '') : 'no amount' };
   }
-  function pill(p) { return pill1(p) || extra(p); }
+  // "Another advil", "ibuprofen again": one more of it.
+  function pill(p) { p = String(p || '').replace(/^(?:another|one more|more) (?=[a-z]+$)/, '').replace(/^([a-z]+) again$/, '$1'); return pill1(p) || extra(p); }
   function pill1(p) {
     var m = /^(?:(?:i |ive )?(?:just )?(?:took|take|taken|had|popped) )?(?:(\d{1,2}(?:\.\d)?|an?|one|two|three|four|half an?) )?(?:(\d{1,4}) ?mg (?:of )?)?(?:(?:pills?|tablets?|capsules?|doses?) (?:of )?)?([a-z]+)(?: (?:pills?|tablets?|capsules?|gummy|gummies|pm))?(?: (\d{1,4}(?:\.\d)?) ?(mg)?)?$/.exec(String(p || '').toLowerCase().trim()); if (!m || !PILLS.test(m[3])) return null;
     var f = { name: cap(m[3]) }, n = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, half: .5, 'half a': .5, 'half an': .5 }[m[1]] || +m[1] || 0, mg = +m[2] || (m[5] ? +m[4] : 0);
@@ -354,6 +355,10 @@
     var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
     var HOUR = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
     s = s.replace(/\b(?:ran|run|running|jog(?:ged)?|walk(?:ed|ing)?|did|went) on (?:the |a |my )?(treadmill|elliptical|stair ?master|rower|bike|peloton)\b/gi, '$1');
+    s = s.replace(/^check-in\b/i, 'check in').replace(/^(?:one|1) more (?=[a-z])/i, '').replace(/^(two|three|2|3) more (?=[a-z])/i, '$1 ').replace(/^(?:im |i am |i feel |feel |feeling )?fine$/i, 'feeling ok')
+      .replace(/^((?:my )?(?:[a-z]+ )?(?:head|throat|back|neck|knee|stomach|tummy|belly|jaw|shoulder|hip|foot|ankle|wrist|elbow|leg|arm|hand|finger|ear)s? (?:hurts?|aches?)|sneezing|coughing|nauseous|dizzy) (?:a little(?: bit)?|a bit|a lot|so much|really bad(?:ly)?)$/i, '$1');
+    // "Mood good energy low stress 3": each feeling on its own.
+    if ((s.match(/\b(?:mood|energy|stress)\b/gi) || []).length > 1) s = s.replace(/(\S) (?:and )?(?=(?:mood|energy|stress) (?:is |was )?(?:\d|very|really|pretty|so|good|great|ok|okay|fine|bad|low|high|awful|terrible|medium))/gi, function (x, a) { return /[,;]/.test(a) ? x : a + ', '; });
     s = s.replace(/\b(weigh(?:t|ed)?|energy|stress|mood|pulse|temp(?:erature)?)( is| was| at)? (?:about|around|roughly) (?=\d)/gi, '$1 ');
     // "Around 8ish", "half past nine", "quarter to 7": clock times.
     s = s.replace(/\b(?:at |around |about )?(\d{1,2}(?::\d\d)?) ?ish\b/gi, 'at $1').replace(/^(.*[a-z]) (?:around|about) (\d{1,2})$/i, function (x, a, h) { return +h <= 12 && !/\b(?:ran|run|walk(?:ed)?|biked?|swam|swim|drank|had|ate|for|of|is|was)$/i.test(a) ? a + ' at ' + h : x; }).replace(/\b(?:at )?(half|quarter) (past|to|after|till) (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|1[0-2]|[1-9])\b/gi, function (x, a, b, h) { h = HOUR[h.toLowerCase()] || +h; var back = /^t/i.test(b); return 'at ' + (back ? h === 1 ? 12 : h - 1 : h) + (/^h/i.test(a) ? ':30' : back ? ':45' : ':15'); });
@@ -390,11 +395,14 @@
     if (us && (m = /^water (\d{1,2})$/.exec(t)) && +m[1] >= 6) return m[1] + ' oz water';
     // "Lunch 700 at 1": a meal and a bare number is its calories.
     if ((m = /^(breakfast|brunch|lunch|dinner|supper|snack) (\d{3,4}) ((?:at|around) .+|yesterday|last night|this morning)$/.exec(t)) && +m[2] >= 100 && +m[2] <= 3000) return m[1] + ' ' + m[2] + ' calories ' + m[3];
-    // "Nap 1 to 1:30": how long, and when it began.
+    // "Nap 1 to 1:30", "nap from 2 to 245": how long, and when it began.
+    if (/\bnap(?:ped)?\b/.test(t)) t = t.replace(/\b(1[0-2]|[1-9])([0-5]\d)(?= ?(?:-|to|until|til|till)\b| ?[ap]m\b| ?-|$)/g, function (x, h, mi, i, all) { return (/\b(?:to|until|til|till|from|at) ?$|- ?$/.test(all.slice(0, i)) || /^ ?(?:-|to|until|til|till)/.test(all.slice(i + x.length))) && /(?:to|until|til|till|-) ?\d/.test(all) ? h + ':' + mi : x; });
     if ((m = new RegExp('^(?:(?:i )?(?:took |had )?(?:a )?)?nap(?:ped)?(?: from| at)? ' + T1 + ' ?([ap]m)? ?(?:-|to|until|til|till) ?' + T1 + ' ?([ap]m)?$').exec(t))) {
       var a = m[1] % 12 * 60 + +(m[2] || 0), b = m[4] % 12 * 60 + +(m[5] || 0), d = (b - a + 720) % 720, ap = m[3] || (m[6] ? (a < b ? m[6] : m[6] === 'pm' ? 'am' : 'pm') : '');
       if (d >= 5 && d <= 300) return 'nap ' + d + ' min at ' + m[1] + (m[2] ? ':' + m[2] : '') + ap;
     }
+    // "Sauna 15 and cold plunge 3": both are minutes.
+    if (/\bsauna\b/.test(t) && /\b(?:cold plunge|ice bath|cold shower)\b/.test(t)) s = t = t.replace(/\b(sauna|cold plunge|ice bath|cold shower) (\d{1,2})(?= (?:and|then)\b| ?[,+&]|$)/g, '$1 $2 min');
     // "15 min sauna at 180": how hot it was is no time of day and no amount.
     if (/\bsauna\b/.test(t)) s = t = t.replace(/ (?:at|@) 1[3-9]\d(?: ?(?:degrees?|f))?\b/, '').replace(/^(.*\bsauna) (\d{1,2})$/, function (x, a, n) { return +n >= 5 ? a + ' ' + n + ' min' : x; });
     // "Dinner at 7 900 cal": the time and the calories the other way round.
