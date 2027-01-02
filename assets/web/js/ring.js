@@ -239,21 +239,37 @@
     // are written while it sees sleep, so a long run of them still marks the night well enough to date its heart rate,
     // HRV and temperature. Only where there is no bedtime period, and always flagged as estimated.
     sleepRuns(ev, PART).forEach(function (r) { if (!clash(r)) part(r, true); });
-    var best = {};
-    joinParts(parts).forEach(function (n) {
+    var best = {}, few = [];
+    joinParts(parts, few).forEach(function (n) {
       wakeEnd(ev, n, toUnix);
       if (ringOff(ev, n)) n.cut = true;
       var day = localDay(n.e), b = best[day];
       if (!b || (b.est && !n.est) || (!b.est === !n.est && b.end - b.start < n.end - n.start)) best[day] = n;
     });
+    few.forEach(function (n) { var day = localDay(n.e); if (!best[day] && upOtherwise(ev, n, toUnix)) best[day] = n; });
     return best;
+  }
+  /* Under 3 hours asleep, an hour at least, and sure to be all of it: he was up for the rest of the night, 11 PM to 6 AM and the
+     hour after the sleep. Asleep, the ring leaves out about half of its minutes of activity and few of the rest reach 1.2; awake it
+     sends nearly all, and most do. Without that the sleep may have been missed, and the night stays empty rather than short. */
+  function upOtherwise(ev, n, toUnix) {
+    var t = PL.hour(n.e) * 3600 + PL.minute(n.e) % 60 * 60, mid = n.e - t, from = mid - 3600, to = Math.max(mid + 6 * 3600, n.e + 3600), up = 0, seen = 0, all = 0, got = {}, parts = n.parts || [n];
+    if (PL.hour(n.e) >= 12) return false;
+    var out = function (u) { return !parts.some(function (p) { return u > p.s && u <= p.e; }); };
+    ev.forEach(function (e) {
+      if (e.tag !== 0x50 || !e.met || e.ts < n.start - 10 * 36000 || e.ts > n.end + 10 * 36000) return;
+      var u = toUnix(e.ts); if (u === null) return;
+      e.met.forEach(function (v, k) { got[Math.floor((u - (e.met.length - 1 - k) * 60) / 60)] = v; });
+    });
+    for (var u = Math.ceil(from / 60); u * 60 < to; u++) if (out(u * 60)) { all++; if (got[u] !== undefined) { seen++; if (got[u] >= 1.2) up++; } }
+    return seen >= 0.75 * all && up >= 0.6 * seen;
   }
   /* Parts of sleep into nights. From the longest down, each takes in its neighbours while the spell awake between them
      is 3 hours at most, or 5 when sleep came back before 6 AM. A neighbour has to start between 9 PM and 9 AM (naps() has the rest of the day), and an earlier
      one has to last an hour, so dozing on the sofa before bed doesn't move the bedtime. A night has 3 hours of sleep in
      it at least, and 16 hours from end to end at most. */
   var NIGHT = 3 * 36000, PART = 18000;
-  function joinParts(parts) {
+  function joinParts(parts, few) {
     var left = parts.slice().sort(function (a, b) { return a.start - b.start; }), out = [];
     var len = function (p) { return p.end - p.start; };
     var near = function (a, b) { var h = PL.hour(b.s); return b.start - a.end <= (h >= 21 || h < 6 ? 5 * 36000 : NIGHT); };
@@ -269,11 +285,10 @@
         while (lo >= 0 && (dark(left[lo]) || early(left[lo], got[0])) && len(left[lo]) >= 36000 && near(left[lo], got[0]) && got[got.length - 1].end - left[lo].start <= 16 * 36000) got.unshift(left[lo--]);
       }
       left = left.filter(function (p) { return got.indexOf(p) < 0; });
-      if (got.reduce(function (s, p) { return s + len(p); }, 0) < NIGHT) continue;
-      var a = got[0], z = got[got.length - 1], n = { start: a.start, end: z.end, s: a.s, e: z.e };
+      var a = got[0], z = got[got.length - 1], n = { start: a.start, end: z.end, s: a.s, e: z.e }, sum = got.reduce(function (s, p) { return s + len(p); }, 0);
       if (got.every(function (p) { return p.est; })) n.est = true;
       if (got.length > 1) n.parts = got;
-      out.push(n);
+      if (sum >= NIGHT) out.push(n); else if (few && sum >= 36000 && dark(got[0])) { n.few = true; few.push(n); }
     }
     return out;
   }
@@ -401,6 +416,7 @@
 
     // Less than the night: known to be at least this long, so it is an estimate and has no score.
     if (n.cut) { r.nightCut = true; r.sleepEstimated = true; }
+    if (n.few) r.nightFew = true; // under 3 hours, and sure to be all of it
     r.wakes = wakeBouts(ev, n, ph.length >= 20 ? ph : null, r.latency);
     if (!r.wakes.length) delete r.wakes;
 
@@ -597,7 +613,7 @@
       var busy = 0; for (var y = Math.max(0, x - 2); y <= Math.min(mins - 1, x + 2); y++) busy += stir[y];
       if (cov[x] && !moved[x] && busy < 6) { asleep++; if (++run === 10 && onset < 0) onset = x - 9; } else run = 0;
     }
-    if (asleep < 180 || covered < mins / 3) return null;
+    if (asleep < (n.few ? 45 : 180) || covered < mins / 3) return null;
     return { total: asleep * 60, latency: onset < 0 ? null : onset * 60, from: 'heart' };
   }
   /* 0.67: when the heart blocks are too few to go on, the ring's activity bins alone (0x50, one per minute) still tell
@@ -934,7 +950,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','nightFew','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
@@ -994,7 +1010,7 @@
         NIGHT_KEYS.forEach(function (k) { delete r[k]; });
       }
       if (r.total !== undefined) {
-        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes'].forEach(k => delete rec[k]);
+        ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','nightFew','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes'].forEach(k => delete rec[k]);
       }
       if (r.spo2 !== undefined) { delete rec.spo2Est; if (rec.bdiSource === 'ring') ['bdi', 'bdiSource', 'bdiHow'].forEach(function (k) { delete rec[k]; }); }
       if (r.resp !== undefined) delete rec.respHow;

@@ -46,6 +46,16 @@ for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
   // A night of ten hours loses points for being long: an earlier bedtime is no help for that.
   const S1 = P.st(); S1.days[day(21)].total = 10 * 3600; P.state = S1; P.ringNear = false; await P.open(); await P.settle(); P.A.tab('today'); P.A.ring('sleep');
   check('a long night is not answered with an earlier bedtime', /Total sleep 10h 00m (?!Lights out|Phone away|Last coffee)/.test(P.A.text()), P.A.text().slice(0, 900));
+  { // Two hours after an all-nighter is a night, and still there when Lumen is opened again. With the ring silent for the rest of it, nobody knows.
+    for (const quiet of [false, true]) {
+      const D = '2026-11-02', L = addDay(D, 9), r = new Ring(at(addDay(D, -1), 720)), N = []; for (let i = 0; i < 10; i++) N.push({ s: at(addDay(D, i), i === 9 ? 360 : -75), e: at(addDay(D, i), i === 9 ? 480 : 400), hr: 54, rm: 48 });
+      N.forEach(x => r.sleep(x)); if (quiet) r.off.push([at(L, -60), at(L, 300)]); r.minutes(at(addDay(D, -1), 720), at(L, 1300), t => N.some(x => t >= x.s && t < x.e) ? .9 : 1.6); for (let t = at(D, -600); t < at(L, 1300); t += 216e5) r.clock(t);
+      const st = LS.migrate({ days: {}, imports: [], sample: false, goals: { steps: 8000, cal: 400 } }); st.profile = { setupAt: '2026-10-01T08:00', wake: '06:40', bed: '22:45' };
+      const c = { now: at(D, 440) }, Q = new Phone(st, c, r, () => null); await Q.settle(); for (let i = 0; i < 9; i += 4) await Q.at(at(addDay(D, i), 440), false);
+      await Q.at(at(L, 600), false); await Q.at(at(L, 900), true); await Q.at(at(L, 910), true); const got = Q.st().days[L] || {};
+      if (quiet) check('two hours seen and the rest of the night not: no night', got.total === undefined, got.total); else check('two hours after an all-nighter are saved as that night', got.total > 5400 && got.total < 7500 && /About 1h 4\dm asleep/.test(Q.A.text()), got.total + Q.A.text().slice(0, 300));
+    }
+  }
   check('no page error', !P.A.errors.length, P.A.errors.join('\n'));
   console.log(bad ? bad + ' of ' + n + ' failed' : 'trip.smoke.js: ' + n + ' checks passed'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
