@@ -68,7 +68,7 @@
   // Every saved one, oldest first: { at, id, from, to, drop }.
   function recoveries(S) {
     var on = counted(S);
-    return Object.keys(S.hrz || {}).filter(function (k) { var r = S.hrz[k]; return on[k] && r && r.ex === 1 && r.rec && r.rec.drop >= 0 && r.at; }).map(function (k) { return Object.assign({ id: k, at: S.hrz[k].at }, S.hrz[k].rec); }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
+    return Object.keys(S.hrz || {}).filter(function (k) { var r = S.hrz[k]; return on[k] && r && r.ex === 1 && r.rec && r.rec.drop >= 0 && r.at; }).map(function (k) { return Object.assign({ id: k, at: atOf(S, k, S.hrz[k]) }, S.hrz[k].rec); }).sort(function (a, b) { return a.at < b.at ? -1 : 1; });
   }
   // What is usual after a similar effort: the middle of the last 8 that ended within 15 beats. Null under 3 of them.
   function usualDrop(list, from) {
@@ -79,27 +79,32 @@
      another app's record of it, or from two apps: Lumen's own stands, else the one with the most heart rate. A session
      whose workout was deleted from the log counts no more, unless another entry covers the same time. */
   var LAST = null;
-  function counted(S) {
+  function counted(S) { return look(S).on; }
+  // When a session was: as its workout says now (store.js hrLink), or as it was recorded.
+  function atOf(S, k, r) { return look(S).at[k] || r.at; }
+  function look(S) {
     var H = S.hrz || {}, log = S.log || [], ks = Object.keys(H), rev = LS && LS.revision ? LS.revision() : 0;
-    if (LAST && LAST.H === H && LAST.log === log && LAST.n === log.length && LAST.k === ks.length && LAST.rev === rev) return LAST.on;
-    var ms = function (at) { return Date.parse(String(at).slice(0, 16) + ':00Z'); }, work = function (e) { return e && (e.type === 'cardio' || e.type === 'workout' || e.type === 'strength'); }, dead = {}, live = {}, on = {}, kept = {};
+    if (LAST && LAST.H === H && LAST.log === log && LAST.n === log.length && LAST.k === ks.length && LAST.rev === rev) return LAST;
+    var ms = function (at) { return Date.parse(String(at).slice(0, 16) + ':00Z'); }, work = function (e) { return e && (e.type === 'cardio' || e.type === 'workout' || e.type === 'strength'); }, dead = {}, live = {}, on = {}, kept = {}, moved = {};
     log.forEach(function (e) {
       if (!work(e)) return;
-      if (e.del) { dead[e.id] = 1; if (e.src !== 'hc') dead['lumen ' + String(e.at).slice(0, 16)] = 1; }
+      if (e.hr && !e.del) moved[e.hr] = e.at;
+      if (e.del) { dead[e.id] = 1; if (e.hr) dead[e.hr] = 1; if (e.src !== 'hc') dead['lumen ' + String(e.at).slice(0, 16)] = 1; }
       else { var d = String(e.at).slice(0, 10), t = ms(e.at); (live[d] = live[d] || []).push([t, t + (e.min > 0 ? e.min : 30) * 60000]); if (e.src !== 'hc' && !e.timed && e.min > 0) live[d].push([t - e.min * 60000, t]); } // a typed time can be the end
     });
     var over = function (a, b) { return Math.min(a[1], b[1]) - Math.max(a[0], b[0]); }, half = function (a, b) { return over(a, b) >= Math.min(a[1] - a[0], b[1] - b[0]) / 2; };
     var by = function (M, at, x, f) { var d = String(at).slice(0, 10); return [-1, 0, 1].some(function (n) { return (M[n ? SCD.addDays(d, n) : d] || []).some(function (y) { return f(x, y); }); }); };
     var secs = function (r) { var n = 0; Object.keys(r.bins || {}).forEach(function (b) { n += +r.bins[b] || 0; }); return n; };
-    ks.filter(function (k) { if (!counts(k, H[k])) return false; if (isFinite(ms(H[k].at))) return true; on[k] = 1; return false; }).map(function (k) { return { k: k, r: H[k], own: k.indexOf('lumen-') === 0 ? 1 : 0, s: secs(H[k]) }; })
+    var when = function (k) { return moved[k] || H[k].at; };
+    ks.filter(function (k) { if (!counts(k, H[k])) return false; if (isFinite(ms(when(k)))) return true; on[k] = 1; return false; }).map(function (k) { return { k: k, r: H[k], at: when(k), own: k.indexOf('lumen-') === 0 ? 1 : 0, s: secs(H[k]) }; })
       .sort(function (a, b) { return b.own - a.own || b.s - a.s || (a.k < b.k ? -1 : 1); }).forEach(function (o) {
-        var t = ms(o.r.at), x = [t, t + Math.max(1, +o.r.min || 0) * 60000], d = String(o.r.at).slice(0, 10);
-        if ((dead[o.k] || o.own && dead['lumen ' + String(o.r.at).slice(0, 16)]) && !by(live, o.r.at, x, half)) return;
-        if (by(kept, o.r.at, x, half)) return;
+        var t = ms(o.at), x = [t, t + Math.max(1, +o.r.min || 0) * 60000], d = String(o.at).slice(0, 10);
+        if (!moved[o.k] && (dead[o.k] || o.own && dead['lumen ' + String(o.at).slice(0, 16)]) && !by(live, o.at, x, half)) return;
+        if (by(kept, o.at, x, half)) return;
         (kept[d] = kept[d] || []).push(x); on[o.k] = 1;
       });
-    LAST = { H: H, log: log, n: log.length, k: ks.length, rev: rev, on: on };
-    return on;
+    LAST = { H: H, log: log, n: log.length, k: ks.length, rev: rev, on: on, at: moved };
+    return LAST;
   }
   function counts(id, rec) { return !!rec && (id.indexOf('lumen-') !== 0 || rec.ex === 1); }
   /* The day a session counts for: the day its workout is logged on. Lumen's day starts at 3 AM unless changed (store.js
@@ -131,7 +136,7 @@
     var out = null, on = counted(S), ds = startOf(S), next = ds > 0 ? SCD.addDays(d, 1) : '';
     Object.keys(S.hrz).forEach(function (k) {
       var r = S.hrz[k]; if (!on[k]) return;
-      var at = String(r.at), c = at.slice(0, 10); if (c === d ? early(at, ds) : c !== next || !early(at, ds)) return;
+      var at = String(atOf(S, k, r)), c = at.slice(0, 10); if (c === d ? early(at, ds) : c !== next || !early(at, ds)) return;
       var z = split(r.bins, max); out = out || [0, 0, 0, 0, 0, 0];
       for (var i = 0; i < 6; i++) out[i] += z[i] / 60;
     });
@@ -142,12 +147,13 @@
   // least, and the one that shares the most wins. A workout right after another never borrows its heart rate.
   function sessionFor(S, e, all) {
     if (!S.hrz || !e || !e.at) return null;
+    if (e.hr && S.hrz[e.hr]) return all || counts(e.hr, S.hrz[e.hr]) ? { id: e.hr, rec: S.hrz[e.hr] } : null;
     var t = Date.parse(e.at.slice(0, 16) + ':00Z'), em = (e.min > 0 ? e.min : 30) * 60000, best = null;
     if (!isFinite(t)) return null;
     // Only a session within a day of the workout can overlap it, and the dates say so without reading every time.
     var lo = new Date(t - 864e5).toISOString().slice(0, 10), hi = new Date(t + em).toISOString().slice(0, 10);
     Object.keys(S.hrz).forEach(function (k) {
-      var r = S.hrz[k]; if (!r || !all && !counts(k, r)) return;
+      var r = S.hrz[k]; if (!r || !all && !counts(k, r) || look(S).at[k]) return; // one another workout names is that one's
       var d = String(r.at).slice(0, 10); if (!(r.min > 1440) && (d < lo || d > hi)) return;
       var s = Date.parse(String(r.at).slice(0, 16) + ':00Z'), rm = r.min * 60000;
       var over = Math.min(t + em, s + rm) - Math.max(t, s);
@@ -170,7 +176,7 @@
     if (!max || !S.hrz) return out;
     var on = counted(S);
     Object.keys(S.hrz).forEach(function (k) {
-      var r = S.hrz[k], d = r ? dayOf(S, r.at) : ''; if (!on[k] || d < from || d > to) return;
+      var r = S.hrz[k], d = r ? dayOf(S, atOf(S, k, r)) : ''; if (!on[k] || d < from || d > to) return;
       var z = split(r.bins, max); out.sessions++;
       for (var i = 0; i < 6; i++) out.mins[i] += z[i] / 60;
     });

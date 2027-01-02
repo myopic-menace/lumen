@@ -179,7 +179,10 @@ java -cp $B/bsim:$JC com.ev.lumen.BackupSim 2>/dev/null
 echo "▸ Simulated chest strap (Java: the real Live against a pretend strap and ring)"
 mkdir -p $B/ssim
 javac -nowarn -cp $JC -d $B/ssim $(find test/ringsim test/strapsim -name '*.java') src/com/ev/lumen/{RingLink,RingProto,Strap,StrapProto,Live}.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
-java -cp $B/ssim:$JC com.ev.lumen.StrapSim 2>/dev/null
+pids=()
+for part in 1 2 3; do java -cp $B/ssim:$JC com.ev.lumen.StrapSim $part > $B/ssim/$part.log 2>/dev/null & pids+=($!); done
+for pid in "${pids[@]}"; do wait "$pid" || { cat $B/ssim/*.log; exit 1; }; done
+grep -h "tests passed" $B/ssim/*.log
 
 echo "▸ Resources"
 $AAPT2 compile --dir res -o $B/res/compiled.zip

@@ -70,6 +70,7 @@ t('the next set answers the last one', () => {
 t('easy days grow by 5 minutes after two good ones and stay between 15 and 45', () => {
   assert.strictEqual(G.easyMin([]), 20); assert.strictEqual(G.easyMin([{ min: 20 }]), 20); assert.strictEqual(G.easyMin([{ min: 20 }, { min: 20 }]), 25);
   assert.strictEqual(G.easyMin([{ min: 20, effort: 3 }]), 25); assert.strictEqual(G.easyMin([{ min: 30, effort: 9 }]), 25); assert.strictEqual(G.easyMin([{ min: 90 }, { min: 90 }]), 45); assert.strictEqual(G.easyMin([{ min: 40 }], true), 20);
+  assert.strictEqual(G.easyMin([{ min: 35 }, { min: 35 }, { min: 10 }]), 35); assert.strictEqual(G.easyMin([{ min: 35 }, { min: 10 }, { min: 10 }]), 15); assert.strictEqual(G.easyMin([{ min: 30 }, { min: 15, effort: 9 }]), 15);
 });
 t('a thousand made-up lifters: weights settle near what each can do, no jump over two steps, nothing below one step', () => {
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, bad = [];

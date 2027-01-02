@@ -54,6 +54,8 @@ function log(A) { return A.st().log.filter(function (e) { return !e.del; }); }
   check('the walk had gone on: same entry, 35 minutes', log(A).length === 1 && log(A)[0].min === 35, A);
   A.tab('today'); check('Today says a workout waits', /Workout noticed/.test(A.text()), A); A.tab('log');
   check('the run is still a question', (A.html().match(/data-act="mv-log"/g) || []).length === 1 && log(A).length === 1, A);
+  var R = A.st(), run1 = new Date(2026, 11, 10, 12, 59).getTime(); R.workout = { kind: 'cardio', activity: 'Run', t0: run1, endAt: run1 + 22 * 60000, hr: [] }; R = open(R); R.tab('today');
+  check('a run timed here and not saved yet is not asked about', !/Workout noticed/.test(R.text()) && /Save your workout/.test(R.text()), R);
   A.click('lldone');
   check('the walk is listed in Log', /Walk/.test(A.text()), A);
 

@@ -100,15 +100,15 @@ public final class Track extends Service implements LocationListener, SensorEven
 
     /* The timed mile: buzz once when the distance gets there, also with the screen off and the page asleep. */
     static void goal(double metres) { goal = metres; }
-    private void arrived() {
-        goal = 0;
+    private void arrived() { goal = 0; buzz(this); }
+    static void buzz(Context c) {
         try {
-            VibratorManager vm = getSystemService(VibratorManager.class);
+            VibratorManager vm = c.getSystemService(VibratorManager.class);
             Vibrator vb = vm == null ? null : vm.getDefaultVibrator();
             // As an alarm: Android drops an ordinary buzz from an app that is not on screen.
             if (vb != null && vb.hasVibrator()) vb.vibrate(VibrationEffect.createWaveform(new long[]{ 0, 350, 150, 350, 150, 600 }, -1),
                 new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
-        } catch (Exception e) { App.logError(this, "track buzz: " + e.getMessage()); }
+        } catch (Exception e) { App.logError(c, "track buzz: " + e.getMessage()); }
     }
 
     /* The state, the height above sea level, and the fixes from index `from` on, added to a live reply. */
@@ -196,7 +196,7 @@ public final class Track extends Service implements LocationListener, SensorEven
     }
     @Override public void onAccuracyChanged(Sensor s, int a) { }
 
-    // Lumen swiped away from recents: the heart rate stream ends with it, so this does too.
-    @Override public void onTaskRemoved(Intent i) { Live.stopStream(); stop(this); stopSelf(); }
+    // Lumen swiped away from recents: a breathing session ends with it. A workout goes on, with its notification.
+    @Override public void onTaskRemoved(Intent i) { if (Live.keepsOn()) return; Live.stopStream(); stop(this); stopSelf(); }
     @Override public void onDestroy() { up = false; quiet(); stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy(); }
 }

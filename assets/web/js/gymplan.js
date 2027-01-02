@@ -144,13 +144,14 @@
   function effort(sets) { return sets.some(function (s) { return FEEL[s.feel]; }) ? Math.round(sets.reduce(function (t, s) { return t + (FEEL[s.feel] || FEEL.ok); }, 0) / sets.length) : undefined; }
 
   /* ---------- the easy days ----------
-     past: earlier cardio on the plan's easy days, { min, effort }, oldest first. Two fine ones in a row add 5 minutes. */
+     past: earlier cardio on the plan's easy days, { min, effort }, oldest first. Two fine ones in a row add 5 minutes. One
+     short day, such as a busy week's ten minutes, does not take the minutes before it away; two in a row do. */
   function easyMin(past, calm) {
     var last = past[past.length - 1], prev = past[past.length - 2]; if (!last) return calm ? 15 : 20;
-    var m = Math.round(Math.max(15, Math.min(45, last.min)) / 5) * 5;
+    var had = prev && !(last.effort >= 7) && !(prev.effort >= 7) ? Math.max(last.min, prev.min) : last.min, m = Math.round(Math.max(15, Math.min(45, had)) / 5) * 5;
     if (calm) m = Math.min(m, 20);
     else if (last.effort >= 7) m -= 5;
-    else if (last.effort > 0 && last.effort <= 3 || prev && !(prev.effort >= 7) && prev.min >= m - 2) m += 5;
+    else if (last.effort > 0 && last.effort <= 3 || prev && !(prev.effort >= 7) && prev.min >= m - 2 && last.min >= m - 2) m += 5;
     return Math.max(15, Math.min(45, m));
   }
 

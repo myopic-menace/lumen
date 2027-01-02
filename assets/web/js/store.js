@@ -477,14 +477,24 @@
 
   function find(S, id) { for (var i = 0; i < S.log.length; i++) if (S.log[i].id === id) return S.log[i]; return null; }
 
+  /* A workout's own heart rate (S.hrz, zones.js) is found by its start. From the first change on, the workout names it, so a
+     corrected time or date takes its heart rate along and a deleted workout takes it out of the count. */
+  function hrLink(S, e) {
+    if (e.hr || !S.hrz || e.src === 'hc' || e.type !== 'cardio' && e.type !== 'strength' && e.type !== 'workout') return;
+    var at = String(e.at).slice(0, 16), k = Object.keys(S.hrz).filter(function (x) { return x.indexOf('lumen-') === 0 && S.hrz[x] && String(S.hrz[x].at).slice(0, 16) === at; })[0];
+    if (k) e.hr = k;
+  }
   function update(S, id, fields, opts) {
     opts = opts || {};
     var e = find(S, id);
     if (!e || e.del) throw new Error('That entry is gone');
     if (fields && fields.at !== undefined && !stampOk(fields.at)) throw new Error('Check the time');
+    hrLink(S, e);
     var was = e.meal, c = clean(TYPES[e.type].fields, fields || {}, true);
     if (c.errors.length) throw new Error(complaint(TYPES[e.type].fields, fields, c.errors, S.units));
     if (e.type === 'strength' && c.value.sets) c.value.sets = cleanSets(c.value.sets, 'mode' in c.value ? c.value.mode : e.mode);
+    // A workout cut short by hand ended that much earlier, so what came after it is not part of it (autowalk.js exact).
+    if (e.type === 'cardio' && e.timed > 0 && e.min > 0 && c.value.min > 0 && c.value.min < e.min) e.timed = Math.max(c.value.min, e.timed - (e.min - c.value.min));
     Object.keys(c.value).forEach(function (k) { if (c.value[k] === undefined) delete e[k]; else e[k] = c.value[k]; });
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     // A food moved to another time of day goes with it, unless another meal was chosen for it.
@@ -592,6 +602,7 @@
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
     if (e.type === 'food') unportion(S, e);
     var keep = { id: e.id, type: e.type, at: e.at, day: e.day, src: e.src, del: true, mod: (opts && opts.now) || Date.now() };
+    if (e.hr) keep.hr = e.hr;
     Object.keys(e).forEach(function (k) { delete e[k]; });
     Object.keys(keep).forEach(function (k) { e[k] = keep[k]; });
     touch();
