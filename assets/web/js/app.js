@@ -8502,7 +8502,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       // Words Lumen doesn't know can always be a tag. What is plainly no food is not asked how big it was.
       const tag = d === today() && /^[a-z][a-z '’-]{2,39}$/.test(q) && q.split(' ').length < 6 && !/^(?:same|no|nothing|skip\w*|how|what|why|when|where|who|is|are|can|does|did)\b/.test(q) ? llLi('llastag', term, cap(term), 'Add as a tag', 'plus', '<em class="ll-ki">' + ic('tag') + '</em>') : '';
       if (r.left.length && !r.unknown.length) none = r.taken ? '<p class="muted ll-cant">Nothing on your list is left to take.</p>' : r.other ? tag || '<p class="muted ll-cant">Lumen can’t log that from words. Clear the box to pick it from the list.</p>' : '<p class="muted ll-cant">Nothing to log: that reads as something you didn’t have.</p>';
-      else if (/[a-z]{3}/.test(q)) none = NO_FOOD.test(q) ? tag || none : (guessRow(query) || none) + tag;
+      else if (/[a-z]{3}/.test(q)) none = NO_FOOD.test(q) && !/\bhuel\b/.test(q) ? tag || none : (guessRow(query) || none) + tag;
     }
     return none;
   }

@@ -318,7 +318,7 @@
      a larger one the milligrams. Nothing here is advice, and nothing is added to the list. */
   var PILLS = /^(?:ibuprofen|advil|motrin|tylenol|acetaminophen|aspirin|aleve|naproxen|excedrin|benadryl|zyrtec|claritin|allegra|pepto|tums|sudafed|mucinex|dayquil|nyquil|melatonin|pepcid|imodium|dramamine)$/;
   // The same for a vitamin or supplement that isn't on the list. A number with no unit is left alone: 400 of what?
-  var EXTRA = [['multi ?-?vitamins?|daily vitamins?', 'Multivitamin'], ['vitamin d ?3?|d3', 'Vitamin D'], ['vitamin c', 'Vitamin C'], ['vitamin e', 'Vitamin E'], ['vitamin k ?2?', 'Vitamin K'], ['(?:vitamin )?b ?-?12', 'Vitamin B12'], ['(?:vitamin )?b ?-?complex', 'B complex'],
+  var EXTRA = [['(?:vitamin )?b ?-?12 (?:shot|injection)', 'B12 shot', 'shot'], ['bcaas?|branched[- ]chain aminos?', 'BCAA', 'scoop'], ['multi ?-?vitamins?|daily vitamins?', 'Multivitamin'], ['vitamin d ?3?|d3', 'Vitamin D'], ['vitamin c', 'Vitamin C'], ['vitamin e', 'Vitamin E'], ['vitamin k ?2?', 'Vitamin K'], ['(?:vitamin )?b ?-?12', 'Vitamin B12'], ['(?:vitamin )?b ?-?complex', 'B complex'],
     ['(?:magnesium|mag)(?: glycinate| citrate| threonate)?', 'Magnesium'], ['zinc', 'Zinc'], ['iron(?: pills?)?', 'Iron'], ['calcium', 'Calcium'], ['potassium', 'Potassium'], ['creatine(?: monohydrate)?', 'Creatine'], ['fish oil', 'Fish oil'], ['omega ?-?3s?', 'Omega-3'], ['probiotics?', 'Probiotic'],
     ['liquid ?iv|lmnt|nuun|drip ?drop', 'Electrolytes'], ['(?:allergy|allergies) (?:pills?|med|meds|medicine)|antihistamine', 'Allergy pill'], ['antacids?', 'Antacid'], ['antibiotics?', 'Antibiotic'], ['(?:cough|throat) (?:drops?|lozenges?)|lozenges?', 'Cough drop', 'piece'], ['cough syrup|(?:cold|cough|flu) (?:med|meds|medicine)', 'Cold medicine'], ['pain ?killers?|pain (?:med|meds|pills?|relievers?)', 'Pain reliever'],
     ['ashwagandha', 'Ashwagandha'], ['l-? ?theanine', 'L-theanine'], ['collagen(?: peptides)?', 'Collagen'], ['coq ?10', 'CoQ10'], ['biotin', 'Biotin'], ['folate|folic acid', 'Folate'], ['electrolytes', 'Electrolytes'], ['psyllium(?: husk)?|metamucil', 'Psyllium']
@@ -367,6 +367,12 @@
       .replace(/^(?:i am |im |i[’']m |feeling |so |really |very )+stressed out\b/i, 'stressed').replace(/^(?:my )?sleep was (?=[a-z]+$)/i, 'slept ')
       .replace(/^((?:i )?took (?:all )?(?:my )?(?:vitamins|supplements|meds|pills)),? (?:but )?(?:i )?(?:forgot|skipped|missed) (?:the |my )?(?=[a-z])/i, '$1 except ')
       .replace(/^(?:i )?(?:just )?(?:had |did |drank )?my (morning|afternoon|evening) (coffee|tea|huel|shake|smoothie|walk|run|water)$/i, '$2 this $1');
+    // Everyday names for what Lumen has under another.
+    s = s.replace(/\b(?:la ?croix|topo ?chico|bubly|perrier|(?:san )?pellegrino|spindrift|waterloo sparkling(?: water)?)\b/gi, 'sparkling water').replace(/\bbody ?armou?r\b(?! lite)/gi, 'gatorade')
+      .replace(/\beggs (?:over easy|over medium|over hard|sunny[- ]side[- ]up)\b/gi, 'fried eggs').replace(/\b(tuna|salmon|turkey|ham|chicken|eggs?) on (toast|sourdough|rye|a bagel)\b/gi, '$1 and $2')
+      .replace(/\b(banana|spinach|kale|mango|oats) (?=(?:banana|spinach|kale|mango|oats)\b)/gi, '$1, ').replace(/^taco tuesday,? (?=\S)/i, '')
+      .replace(/^(.*?)\b(\d|one|two|three) ([a-z][a-z ]*?) (at \d{1,2}(?::\d\d)?(?: ?[ap]m)?),? and (?:then )?(\d|one|two|three) more (?=at \d)/i, '$1$2 $3 $4, $5 $3 ')
+      .replace(/^(grip(?: strength)?(?: is| was)? 1\d\d)$/i, us ? '$1 lb' : '$1');
     // Dictated in one breath: "a huel at 7 a coffee at 8 and a salad", "protein bar around 3 and another at 5", "two eggs toast and a coffee".
     s = s.replace(/([a-z]{3,}) (?:around|about) ((?:1[0-2]|[1-9])(?::[0-5]\d)?)(?= ?(?:and|then|,)|(?<=:\d\d)$)/gi, function (x, a, h) { return /^(?:ran|run|walk(?:ed)?|biked?|swam|swim|drank|had|ate|for|was|slept|mile|miles|time|did|took|weigh\w*|energy|stress|mood|pain)$/i.test(a) ? x : a + ' at ' + h; })
       .replace(/( at (?:1[0-2]|[1-9])(?::[0-5]\d)?(?: ?[ap]m)?) (?=(?:a|an|another|one|two|some) [a-z]{3,})/gi, '$1, ')
