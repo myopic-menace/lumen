@@ -118,4 +118,7 @@ assert.ok(!hear('farmers carry 70s 4x40m').some(x => x[0] === 'strength')); asse
 [['chicken 6oz rice 1 cup', 2], ['4oz ground beef 1/2 cup black beans', 2], ['eggs 3 bacon 2 toast 1', 3], ['huel + banana', 2], ['huel/banana', 2], ['mac/cheese', 1], ['took vitamin d and energy 4', 2]].forEach(x => assert.strictEqual(hear(x[0]).length, x[1], x[0]));
 assert.strictEqual(V.parse('huel 1/2', shelf(), now2).items[0].fields.qty, .5);
 { const f = V.parse('lunch 600 cal 40g protein', shelf(), now2).items[0]; assert.strictEqual(f.fields.protein, 40); assert.strictEqual(f.fields.kcal, 600); assert.ok(/40 g protein/.test(f.detail)); }
+// Dictated with no commas.
+[['i had eggs for breakfast a salad for lunch and chicken for dinner', ['12-09T08:00', '12-09T12:30']], ['i had coffee at seven huel at nine and another huel at eleven', ['12-09T07:00', '12-09T09:00', '12-09T11:00']], ['headache started around two took two advil at two thirty', ['12-09T14:00', '12-09T14:30']]].forEach(x => assert.deepStrictEqual(hear(x[0]).map(i => i[3]).slice(0, x[1].length), x[1], x[0]));
+[['slept great feeling good energy is four', 1], ['energy is 4', 1], ['chicken sandwich chips', 2]].forEach(x => { const r = V.parse(x[0], shelf(), now2).items; assert.ok(r.length === x[1] && !/drink/i.test(r[0].fields.name || ''), x[0]); });
 console.log('saidmore: ok');

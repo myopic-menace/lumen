@@ -452,10 +452,10 @@
       // "Oatmeal 7": breakfast, or a food of your own, at that hour; "tacos 3" stays a count.
       var h1 = /^([a-z][a-z ]*?) ([5-9]|1[0-2])$/.exec(s); if (h1 && !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]*$').test(h1[1]) && (matchItem(foods, h1[1]) && !/[^s]s$/.test(h1[1]) || /^(?:oatmeal|cereal|yogurt|smoothie)$/.test(h1[1]))) return h1[1] + ' at ' + h1[2];
       var c0 = /^( ?)([a-z][a-z0-9 ]* (?:gummies|pills|capsules|caps|tablets|tabs|softgels)) (?:x ?)?([1-9])( ?)$/.exec(s); if (c0) return c0[1] + c0[3] + ' ' + c0[2] + c0[4];
-      var c1 = /^([a-z][a-z ]*[^s]s) (\d{1,2})$/.exec(s.trim() === s ? s : ''); if (c1 && known(c1[1])) return c1[2] + ' ' + c1[1];
+      var c1 = /^([a-z][a-z ]*[^s]s) (\d{1,2})$/.exec(s.trim() === s ? s : ''); if (c1 && !/ (?:is|was)$/.test(c1[1]) && known(c1[1])) return c1[2] + ' ' + c1[1];
       // "Crab rangoon 4", "garlic bread 2": a count after a name in the singular, for a food the list has by that very name and you don't.
-      var c2 = !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]* \\d+ ?$').test(s) && /^ ?([a-z][a-z ]*[a-rt-z]) ([1-9]|1[0-2]) ?$/.exec(s), own2 = c2 && matchItem(foods, c2[1]), b2 = c2 && !/\b(?:at|for|number|level|grade|type|pain|energy|mood|stress|lunch|dinner|breakfast|snack)$/.test(c2[1]) && (own2 ? { x: own2 } : FD.find(c2[1]));
-      if (c2 && +c2[2] < 5 && matchItem(sups, c2[1]) && !/ and |\b(?:energy|stress|mood|pain|level)$/.test(c2[1]) && !/\b[a-z]$|omega$/.test(c2[1])) return c2[2] + ' ' + c2[1];
+      var c2 = !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]* \\d+ ?$').test(s) && /^ ?([a-z][a-z ]*[a-rt-z]) ([1-9]|1[0-2]) ?$/.exec(s), own2 = c2 && matchItem(foods, c2[1]), b2 = c2 && !/\b(?:at|for|number|level|grade|type|pain|energy|mood|stress|lunch|dinner|breakfast|snack|is|was)$/.test(c2[1]) && (own2 ? { x: own2 } : FD.find(c2[1]));
+      if (c2 && +c2[2] < 5 && matchItem(sups, c2[1]) && !/ and |\b(?:energy|stress|mood|pain|level)(?: is| was)?$/.test(c2[1]) && !/\b[a-z]$|omega$/.test(c2[1])) return c2[2] + ' ' + c2[1];
       if (b2 && b2.near && +c2[2] > 4 && +c2[2] < 12 && b2.x.kcal > 250 && c2[1].indexOf(' ') < 0) return c2[1] + ' at ' + c2[2];
       if (b2 && !b2.near) {
         // Five or more of something big, and a cup of coffee, are an hour: nobody ate nine burritos.
@@ -499,7 +499,7 @@
       if (/^(?:coffee|tea|water|diet coke|coke)$/.test(t)) return 'drink';
       if (sups.some(function (x) { return toks(x.name).join(' ') === t; })) return 'drink';
       if (foods.some(function (x) { return toks(x.name).join(' ') === t || shortWords(x.name).join(' ') === t; })) return 'mine';
-      var b = FD.find(w); return b && !b.near && (toks(b.x.name.split(',')[0]).map(stem).join(' ') === toks(w).map(stem).join(' ') || /^(?:fries|burgers?|cheeseburgers?|wings|nuggets|chips|steak|chicken|rice|oj|milk|cookies?|salad|sausages?|hash browns?)$/.test(w.trim())) ? 'food' : '';
+      var b = FD.find(w); return b && !b.near && (toks(b.x.name.split(',')[0]).map(stem).join(' ') === toks(w).map(stem).join(' ') || /^(?:fries|burgers?|cheeseburgers?|wings|nuggets|chips|steak|chicken|rice|oj|milk|cookies?|salad|sausages?|hash browns?|(?:[a-z]{3,} ){1,2}(?:sandwich|wrap|burrito|salad|sub|pizza|soup|tacos?))$/.test(w.trim())) ? 'food' : '';
     }
     function apart(p) {
       var lead = /^ ?(?:(?:i |we )?(?:just )?(?:had|ate|have) )?/.exec(p)[0], ws = p.slice(lead.length).trim().split(' ');
@@ -513,7 +513,7 @@
         if (!k) return [p];
         if (q && i) counted++; out1.push(ws.slice(i, j).join(' ')); kinds.push(k); i = j;
       }
-      return out1.length > 1 && (out1.length > 2 || counted || kinds.indexOf('drink') >= 0) ? out1 : [p];
+      return out1.length > 1 && (out1.length > 2 || counted || kinds.indexOf('drink') >= 0 || /(?:sandwich|burger|wrap|sub)$/.test(out1[0])) ? out1 : [p];
     }
     var whole = pieces(raw, keep).reduce(function (l, p) { return l.concat(apart(p)); }, []);
     whole.forEach(function (p0, pi) {
@@ -854,7 +854,7 @@
         put(X);
     }
     // "A huel at 7, a coffee at 8 and a salad for lunch": the salad was at lunch, the huel was not.
-    var hours = seenAt.filter(function (t) { return t && !t.bare && !t.part; }).length;
+    var hours = seenAt.filter(function (t) { return t && !t.bare && !t.part; }).length || (Object.keys(mealAt).some(function (a, i, l) { return mealAt[a] !== mealAt[l[0]]; }) ? 1 : 0); // "eggs for breakfast, a salad for lunch" is two times too
     if (clock && hours) Object.keys(mealAt).forEach(function (pi) { if (seenAt[pi]) return; var u = LS.stampFor(S, clock.day, usual[mealAt[pi]]); if (u <= clock.now) seenAt[pi] = { at: u, about: true }; });
     // One time said for several things covers them all. With several times, a thing without one takes the next, else the last.
     // Said in order, they happened in order: "oatmeal at 8 and huel at 10" is 8 in the morning when 10 was.
