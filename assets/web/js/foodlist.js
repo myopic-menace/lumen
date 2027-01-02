@@ -98,7 +98,7 @@
   ["Oatmeal with fruit and brown sugar",1,"bowl",291,7.3,58.6,4.2,6,21.6,15,0,334,"cup=.8","porridge"],
   ["Granola",0.5,"cup",293,8.2,32.3,14.6,5.3,11.9,16,0,60,"bowl=2",""],
   ["Granola and yogurt parfait",1,"cup",365,14.7,50.2,12.1,4.6,35.2,130,0,270,"bowl=1.3","yogurt parfait"],
-  ["Cereal with milk",1,"bowl",223,8.3,38.4,4.3,0.1,12.6,269,0,215,"cup=.8","breakfast cereal corn flakes cheerios frosted flakes raisin bran cereal lucky charms special k cinnamon toast crunch froot loops rice krispies"],
+  ["Cereal with milk",1,"bowl",223,8.3,38.4,4.3,0.1,12.6,269,0,215,"cup=.8","breakfast cereal corn flakes cheerios frosted flakes lucky charms special k cinnamon toast crunch froot loops rice krispies"],
   ["Cereal, sweetened, with milk",1,"bowl",251,9.4,45.9,5.1,4,13.5,353,0,225,"cup=.8","sugary cereal"],
   ["Grits",1,"cup",172,4.1,35.7,1.1,1.9,0.3,5,0,242,"bowl=1.3",""],
   ["Acai bowl",1,"bowl",520,11.4,85.8,18,12.4,48.4,16,1,354,"","smoothie bowl"],
