@@ -120,7 +120,7 @@
     if (breath && breath.running) { endBreath(false); return true; }
     if (quiz && quiz.step) { keepQuiz(); quiz.step--; render(true); return true; }
     if (overlay()) { closeOverlays(); render(true); return true; }
-    if (tab === 'log' && ll.sheet) { llBack(); return true; }
+    if (tab === 'log' && ll.sheet) { llBack(); sheetFrom(); return true; }
     if (tab === 'log' && repeatTime) { repeatTime = null; render(); return true; }
     if (tab === 'log' && bundle) { bundle = null; render(); return true; }
     if (tab === 'log' && bulk) { bulk = null; render(); return true; }
@@ -132,7 +132,7 @@
     if (tab === 'log' && flow === 'tag' && tagDraft && tagDraft.list && !tagDraft.edit && (tagDraft.sel || []).length) return logAct('ltagunpick', '*');
     if (tab === 'log' && flow) { if (sPick && !sPick.log) sPick = null; else flowReset(); render(true); return true; }
     if (tab === 'log' && wHide && S.workout) { wHide = false; render(); return true; }
-    if (tab === 'data' && setSub) { setSub = setUp(); render(true); return true; }
+    if (tab === 'data' && setSub) { subBack(); return true; }
     if (tab === 'data') { leaveSettings(); return true; }
     if (sheet && (tab === 'today' || sheet === 'more')) { sheet = null; render(); return true; }
     if (tab === 'today' && met) { metBack(); return true; }
@@ -632,8 +632,9 @@
   let dayFrom = null;
   // A page opened from Health (a rating, the gym plan, checkups) goes back to the page of Health it was opened on.
   let healthAt = null;
+  function hereNow() { return { tab, tv, met, pick: tvPick, tTab, cur, places: places.slice(), top: $view.scrollTop || 0, now: placeNow }; }
   function dayOpen(d) {
-    const from = { tab, tv, met, pick: tvPick, tTab, cur, places: places.slice(), top: $view.scrollTop || 0, now: placeNow };
+    const from = hereNow();
     if (S.days[d]) { cur = d; go('today'); } else openLogDay(d);
     dayFrom = Object.assign(from, { at: tab });
   }
@@ -1275,7 +1276,7 @@
   function lastNightLine(d) {
     return cap(NIGHTLY.map(function (t) { var v = TM[t[0]].get(d); return v === null || v === undefined || !isFinite(v) ? '' : t[1] + ' ' + mval(t[0], v) + (MUNIT[t[0]] ? ' ' + MUNIT[t[0]] : ''); }).filter(Boolean).join(' · '));
   }
-  function metricHead(title) { return '<div class="fhdr"><button class="iconbtn" data-act="mback" aria-label="Back to ' + (met && met.back === 'trends' ? 'Health' : met && met.back && met.back.page ? 'Whole health' : met && met.from === 'roadmap' ? 'Roadmap' : 'Today') + '">' + ic('back') + '</button><h2>' + esc(title) + '</h2></div>'; }
+  function metricHead(title) { return '<div class="fhdr"><button class="iconbtn" data-act="mback" aria-label="Back to ' + (met && met.back === 'trends' ? 'Health' : met && met.back && met.back.page ? 'Whole health' : met && met.from === 'roadmap' ? 'Roadmap' : met && met.from === 'all' ? 'Last night’s numbers' : 'Today') + '">' + ic('back') + '</button><h2>' + esc(title) + '</h2></div>'; }
   function viewMetric() {
     if (met.page === 'all') return viewAllMetrics();
     if (met.page === 'tonight') return viewTonight();
@@ -2081,6 +2082,8 @@
       if ((id === 'roadmap' || id === 'gym' || tab === 'trends') && tab !== 'today') { haptic(); go('today', null, { page: id, back: tab }); return true; }
       if (met && met.page === 'tonight' && id === 'coach') from = 'tonight';
       if (met && met.page === 'coach' && id === 'cbti') from = 'coach';
+      // A number opened from the list of last night's numbers goes back to the list.
+      if (met && TM[id] && (met.page === 'all' || met.from === 'all')) { home = met.page === 'all' ? met.back : met.home; from = 'all'; }
       if (met && met.page === 'why') { met = { page: id, back: met }; haptic(); render(true); return true; }
       met = /^(all|tonight|supps|roadmap|gym|why|trials|coach|cbti|lastweek|strain|clock)$/.test(id) ? { page: id, from: from, home: home, more: from === 'roadmap' && met.more } : TM[id] ? { k: id, range: met && met.range || 30, from: from, home: home, more: from === 'roadmap' && met.more } : null;
       tvPick = null; sheet = null; haptic(); render(true); return true;
@@ -5806,11 +5809,13 @@
     if (a === 'vopen') {
       const ix = id.indexOf(':'), area = id.slice(0, ix), m = id.slice(ix + 1);
       sheet = null;
+      // A chart opened from Today goes back to Today, also after looking at its neighbors.
+      const off = tab === 'today' ? { fromToday: true, page: met } : tab === 'trends' && tv?.fromToday ? { fromToday: true, page: tv.page } : null;
       if (tab !== 'trends') go('trends');
       if (range === 'month') range = 7;
       xmeasures();
       // Back from the chart returns to where it was opened: a subject, the full list, a week or a pattern.
-      tv = { area, m, parent:tv?.week || tv?.usual || tv?.affects || tv?.topic ? tv : tv?.parent }; tvPick = null; tCmp = false; tPts = null;
+      tv = Object.assign({ area, m, parent:tv?.week || tv?.usual || tv?.affects || tv?.topic ? tv : tv?.parent }, off); tvPick = null; tCmp = false; tPts = null;
       // The chosen window stays, unless this number has no chart in it: then the shortest one that has.
       if (TM[m] && !TM[m].x) { var has = function (n) { return tstat(m, spanDays(runs(m) ? SC.addDays(today(), -1) : today(), n)).n >= MIN_T; }, wide = has(range) ? 0 : RANGES.map(function (x) { return x[0]; }).filter(function (n) { return n > range && has(n); })[0]; if (wide) range = wide; }
       haptic(); render(true); return true;
@@ -5884,10 +5889,12 @@
   // setMore: the More fold on the Settings list, kept open on the way back from a page inside it.
   var setSub = null, setFrom = null, setMore = false, goalMore = false;
   // Settings opens from the gear on Today, Roadmap or Trends (or a row that leads to one of its pages) and goes back there.
-  function toSettings(k) { goalMore = false; if (tab !== 'data') setMore = false; if (tab !== 'data') setFrom = { tab: tab, met: met, tv: tv }; go('data', null, null, true); if (k && SETPAGES[k]) { setSub = k; if (k === 'findring' && hasNative() && ringInfo && ringInfo.paired && !ringBusy) nearGo(true); render(true); } }
+  function toSettings(k) { goalMore = false; if (tab !== 'data') setMore = false; if (tab !== 'data') setFrom = { tab: tab, met: met, tv: tv, sub: k && SETPAGES[k] ? k : null }; go('data', null, null, true); if (k && SETPAGES[k]) { setSub = k; if (k === 'findring' && hasNative() && ringInfo && ringInfo.paired && !ringBusy) nearGo(true); render(true); } }
   function leaveSettings() { var f = setFrom || { tab: 'today' }; setFrom = null; go(f.tab, f.tab === 'trends' ? f.tv : null, f.tab === 'today' ? f.met : null, true); }
   // The page a settings page was opened from: these two sit under Ring.
   function setUp() { nearEnd(); return /^(strap|findring)$/.test(setSub) ? 'ring' : null; }
+  // One settings page opened from another tab goes straight back there; opened from the list, it goes back to the list.
+  function subBack() { if (setFrom && setFrom.sub === setSub) { nearEnd(); leaveSettings(); return; } setSub = setUp(); render(true); }
   function kick(t) { return '<div class="kicker setkick">' + esc(t) + '</div>'; }
   function setRow(k, title, icon, val) { return quietRow('xset', k, title, val ? esc(val) : '', { icon: icon }); }
   var SETPAGES = { you: 'Goals and units', mode: 'Day mode', floor: 'Daily floor', alerts: 'Reminders and nudges', wind: 'Wind-down nudge', away: 'Away', ring: 'Ring', strap: 'Chest strap', findring: 'Find my ring', hc: 'Health Connect', food: 'Food', export: 'Export and backup', aishare: 'Share with AI', hidden: 'Hidden suggestions', about: 'How scores work', scorecmp: 'Scores, before and now' };
@@ -7347,7 +7354,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       }
       // The recurring tags sheet lives on Log: all of them, or the one named.
       if (a==='ltagrules') {
-        const day=flow==='tag' && tagDraft ? tagDraft.day : today(); flowReset(); tagDraft=null; openLogDay(day); return logAct('llopen',id?'rtag|'+id:'rtags');
+        const day=flow==='tag' && tagDraft ? tagDraft.day : today(); flowReset(); tagDraft=null; const from=tab==='data' && hereNow(); openLogDay(day); if (from) dayFrom=Object.assign(from,{at:'log',sheet:1}); return logAct('llopen',id?'rtag|'+id:'rtags');
       }
       if (flow==='tag' && a==='ltagfocus') {
         tagDraft.sel=[id]; tagDraft.name=''; tagDraft.typed=false; tagDraft.list=true; tagDraft.many=false;
@@ -8608,6 +8615,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   function llFromSearch() { if (!panel) return; panel = ''; jumpQ = ''; logDay = today(); }
   function llShut() { ll.kinds = false; if (ll.sheet && ll.sheet.k === 'checkin') ci = null; ll.sheet = null; if (flow === 'events') flowReset(); }
   function llBack() { llLeave(); if (ll.sheet.k === 'checkin') ci = null; ll.sheet = ll.sheet.prev; render(); }
+  // A short sheet opened from a page of Health: closed with nothing saved, that page is back.
+  function sheetFrom() { if (!ll.sheet && dayFrom && dayFrom.sheet && dayFrom.at === 'log') dayBack(); }
   function llGo(g) {
     llShut(); var a = g[0], f = { q: qAct, b: briefAct, l: logAct, f: flowAct, x: xAct }[a.charAt(0)]; f(a, g[1]);
   }
@@ -8970,7 +8979,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     llSaved([e], llPlain(p[0]) + ' ' + llShown(e) + llFor(e));
   }
   var LLA = {
-    llshut: function () { llLeave(); llShut(); render(); }, llback: function () { llBack(); },
+    llshut: function () { llLeave(); llShut(); render(); sheetFrom(); }, llback: function () { llBack(); sheetFrom(); },
     llopen: function (id) { var p = id.split('|'); llOpen(p[0], p[1]); },
     llkind: function (id) { var k = llKinds().filter(function (x) { return x[0] === id; })[0]; if (k) k[4].go ? llGo(k[4].go) : llOpen(k[4].sheet); },
     llpage: function (id) { var i = id.indexOf('|'); llLeave(); if (id === 'night-tag') { var wake = llDay(); llShut(); flowReset(); flow = 'tag'; tagDraft = { day: SC.addDays(wake, -1), name: '' }; return render(true); } llGo(i < 0 ? [id] : [id.slice(0, i), id.slice(i + 1)]); },
@@ -14241,7 +14250,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       if (id === 'check') { metAct('mopen', 'checks'); return true; }
       if (id === 'blood') safetyAct('labs');
       // The same short sheets the plus on Log opens.
-      else if (MSHEET[id]) { openLogDay(today()); llOpen(MSHEET[id]); render(); }
+      else if (MSHEET[id]) { const from = hereNow(); openLogDay(today()); llOpen(MSHEET[id]); dayFrom = Object.assign(from, { at: 'log', sheet: 1 }); render(); }
       else if (id === 'teeth') L.runAction('careoral');
       else if (id === 'sleep') metAct('mopen', 'tonight');
       else { openLogDay(today()); wHide = false; flowAct('fopen', { str: 'move', food: 'food' }[id] || 'checkin'); render(); }
@@ -14659,7 +14668,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     else if (a === 'settings') toSettings();
     else if (a === 'totoday') { cur = null; haptic(); render(); }
     else if (a === 'mv-log' || a === 'mv-no') movesAct(a, b.getAttribute('data-id'));
-    else if (a === 'setback') { if (tab === 'data' && setSub) { setSub = setUp(); haptic(); render(true); } else leaveSettings(); }
+    else if (a === 'setback') { if (tab === 'data' && setSub) { haptic(); subBack(); } else leaveSettings(); }
     else if (a === 'howto') { openSet('ring'); setTimeout(function () { var el = document.getElementById('howto'); if (el) { var up = el.parentElement && el.parentElement.closest('details'); if (up) up.open = true; el.open = true; el.scrollIntoView({ behavior: 'smooth' }); } }, 60); }
     else if (a === 'backup') backup();
     else if (/^past/.test(a)) pastAct(a);
