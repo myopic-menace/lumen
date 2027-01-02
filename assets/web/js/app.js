@@ -6141,8 +6141,8 @@
     if (a === 'xalbundle') { B.bundle = [0, 5, 10, 15].indexOf(+id) >= 0 ? +id : 5; toast(B.bundle ? 'Reminders within ' + B.bundle + ' minutes come together' : 'Each reminder comes on its own'); }
     else if (a === 'xalmove') {
       B.move.on = !B.move.on;
-      if (B.move.on && hasNative()) callAsync('moveAsk', {}).then(function (o) { if (o && !o.activityPerm) toast('Move nudges need Physical activity permission'); syncPhone(); render(); });
-      toast(B.move.on ? 'Move nudges on' : 'Move nudges off');
+      if (B.move.on && hasNative()) callAsync('moveAsk', {}).then(function (o) { if (o && !o.activityPerm) toast('Nudges need Physical activity permission'); syncPhone(); render(); });
+      toast(B.move.on ? 'Nudges on' : 'Nudges off');
     }
     else if (a === 'xalmoveask') { callAsync('moveAsk', {}).then(function () { syncPhone(); render(); }); return true; }
     else if (a === 'xalcheck') { checkSet(function (C) { C.remind = C.remind === false; }); if (S.checks.remind) askNotify(); toast(S.checks.remind ? 'Lumen will tell you once' : 'Checkup reminders off'); }
@@ -10035,8 +10035,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     else { var fw = cyFertile(st); sub = fw && fw.from < st.next.day && st.phase !== 'fertile' ? 'Fertile window est. ' + nice(fw.from, true) : 'Next period est. ' + cyNext(st); }
     var title = st.periods && st.day <= 90 ? 'Day ' + st.day + ' · ' + cyPhase(st) : 'Cycle';
     var ring = st.periods && st.day <= 90 ? cyRing(st, 60, 'Cycle day ' + st.day).replace(/<text[^]*?<\/text>/, '') : '<span class="badge c-rose">' + ic('drop') + '</span>';
-    return '<button class="glass card cy-today" data-act="flow" data-id="cycle" aria-label="' + esc('Cycle, ' + title + ', ' + sub) + '">' + ring +
-      '<span class="cy-tx"><span class="kicker">Cycle</span><b class="sk-num">' + esc(title) + '</b><span class="sk-sub">' + esc(sub) + '</span></span>' + CHEV + '</button>';
+    return '<button class="glass card cy-today" data-act="flow" data-id="cycle" aria-label="' + esc((title === 'Cycle' ? '' : 'Cycle, ') + title + ', ' + sub) + '">' + ring +
+      '<span class="cy-tx">' + (title === 'Cycle' ? '' : '<span class="kicker">Cycle</span>') + '<b class="sk-num">' + esc(title) + '</b><span class="sk-sub">' + esc(sub) + '</span></span>' + CHEV + '</button>';
   }
   function cyLogBtns() {
     return '<div class="row2 cy-btns"><button class="btn" data-act="fypage" data-id="period">' + ic('drop') + 'Log Period</button><button class="btn ghost" data-act="fypage" data-id="sym">' + ic('face') + 'Symptoms</button></div>';
