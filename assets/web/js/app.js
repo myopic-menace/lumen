@@ -6664,7 +6664,7 @@
       if (f.hide || type === 'food' && f.k === 'meal' && !byMeal()) return;
       var fold = f.more || type === 'food' && /^(carbs|fat|fiber|sugar|sodium)$/.test(f.k), keep = h; if (fold) h = '';
       if (type === 'food' && /^(qty|kcal)$/.test(f.k)) h += '<div class="when">';
-      var v = e ? e[f.k] : pre[f.k] !== undefined ? pre[f.k] : type === 'food' && f.k === 'meal' ? (flow === 'food' ? mealNow() : LS.mealFor(new Date().getHours())) : undefined, id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) ? ' (' + esc(shown(f)) + ')' : '') + '';
+      var v = e ? e[f.k] : pre[f.k] !== undefined ? pre[f.k] : type === 'food' && f.k === 'meal' ? (flow === 'food' ? mealNow() : LS.mealFor(new Date().getHours())) : undefined, id = 'lf-' + f.k, lab = esc(f.label) + (shown(f) && shown(f) !== 'min' ? ' (' + esc(shown(f)) + ')' : '') + '';
       if (f.kind === 'n' && v !== undefined && f.unit) v = toShow(f, v);
       if (type==='mood' && CHECKIN[f.k]?.steps) {
         const c=CHECKIN[f.k];
@@ -9892,7 +9892,7 @@
     }));
     if (b.edit || bathSelected(b, 'stool') || bathSelected(b, 'urine')) h += bathSaveBtn(b);
     if (!b.edit) h += quietCard(quietRow('fbcam', '', b.guess ? 'Take another photo' : 'Read a photo', ''));
-    if (b.edit) h += '<button class="btn ghost" data-act="fbdel" style="margin-top:12px">Remove this entry</button>';
+    if (b.edit) h += '<div class="ll-acts"><button class="linkbtn ll-bad" data-act="fbdel">' + ic('trash') + 'Delete</button></div>';
     return h;
   }
   function viewBathCam() {
@@ -10433,7 +10433,7 @@
     }
     h += '<button class="btn" data-act="fxsave"' + (sexReady(x) ? '' : ' disabled') + '>' + (x.edit ? 'Save changes' : 'Save') + '</button>' +
       '<p class="small muted" style="text-align:center;margin:6px 0 0">Private: kept off Today. It shows on Log and in Health.</p>';
-    if (x.edit) h += '<button class="btn ghost" data-act="fxdel" style="margin-top:12px">Remove this entry</button>';
+    if (x.edit) h += '<div class="ll-acts"><button class="linkbtn ll-bad" data-act="fxdel">' + ic('trash') + 'Delete</button></div>';
     return h;
   }
   function sexAct(a, id) {
@@ -10476,10 +10476,10 @@
       var on = many ? has(cur, x[0]) : cur === x[0];
       return '<button class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="' + act + '" data-id="' + esc(x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>';
   }
-  function careNote(label, v) { return '<div class="glass card">' + fld(label + ' <i>optional</i>', '<input id="ck-note" autocomplete="off" maxlength="200" value="' + esc(v || '') + '">') + '</div>'; }
+  function careNote(label, v) { return '<div class="glass card">' + fld(label, '<input id="ck-note" autocomplete="off" maxlength="200" value="' + esc(v || '') + '">') + '</div>'; }
   function careEnd(x, saveText, ready) {
     return '<button class="btn" data-act="fksave"' + (ready ? '' : ' disabled') + '>' + (x.edit ? 'Save changes' : saveText) + '</button>' +
-      (x.edit ? '<button class="btn ghost" data-act="fkdel" style="margin-top:12px">Remove this entry</button>' : '');
+      (x.edit ? '<div class="ll-acts"><button class="linkbtn ll-bad" data-act="fkdel">' + ic('trash') + 'Delete</button></div>' : '');
   }
   // What is logged for the day the screen is on, each row opening that entry. Nothing is listed for what is not there.
   function careToday(types, pick) {
@@ -10623,12 +10623,12 @@
     if (x.name && !has(names, x.name)) names.push(x.name);
     var h = flowHead(x.edit ? 'Change entry' : 'Symptom', whenText());
     h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">What</div>' + careChips('fksym', names.map(function (n) { return [n, n]; }), x.typed ? null : x.name) +
-      (x.area === 'eye' ? '' : '<div style="margin-top:12px">' + fld('Something else', '<input id="ck-name" autocomplete="off" maxlength="60" placeholder="Type it" value="' + esc(x.typed || '') + '">') + '</div>') + '</div>';
-    if (x.area === 'eye') h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">Which eye</div>' + careChips('fkside', CR.SIDES, x.side || 'both') + '</div>';
-    h += '<div class="glass card"><div class="kicker" style="margin:0 0 10px">How strong <i>optional</i></div>' + careChips('fksev', CR.SEVERITY.map(function (w, i) { return [String(i + 1), w]; }), x.severity ? String(x.severity) : null) + '</div>';
-    h += careNote('Note', x.note) + careEnd(x, 'Save', true); // a typed name does not redraw the screen, so Save stays live and says what is missing
+      (x.area === 'eye' ? '' : '<div style="margin-top:12px">' + fld('Something else', '<input id="ck-name" autocomplete="off" maxlength="60" placeholder="Type it" value="' + esc(x.typed || '') + '">') + '</div>');
+    if (x.area === 'eye') h += '<div class="kicker" style="margin:18px 0 10px">Which eye</div>' + careChips('fkside', CR.SIDES, x.side || 'both');
+    h += '<div class="kicker" style="margin:18px 0 10px">How strong</div>' + careChips('fksev', CR.SEVERITY.map(function (w, i) { return [String(i + 1), w]; }), x.severity ? String(x.severity) : null);
+    h += '<div style="margin-top:18px">' + fld('Note', '<input id="ck-note" autocomplete="off" maxlength="200" value="' + esc(x.note || '') + '">') + '</div></div>' + careEnd(x, 'Save', true); // a typed name does not redraw the screen, so Save stays live and says what is missing
     return h + (x.edit ? '' : careToday(['symptom'], function (e) { return e.area !== 'eye'; })) +
-      '<p class="small muted carefoot">For your own record and for talking with a clinician. Lumen does not diagnose. ' + UNKNOWN + '</p>';
+      '<p class="small muted carefoot">Lumen does not diagnose.</p>';
   }
 
   /* Key markers: the common tests on file, and the ones not logged yet or gone a while. Tap one to add a result

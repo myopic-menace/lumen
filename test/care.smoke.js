@@ -143,7 +143,7 @@ var dry = of(A, 'symptom')[0];
 check('an eye symptom is one tap', !!dry && dry.name === 'Dryness' && dry.area === 'eye' && dry.side === 'left' && dry.severity === undefined, A);
 check('the three eye symptoms are offered', ['Dryness', 'Eye strain', 'Blurry vision'].every(function (w) { return A.html().indexOf('data-act="fkeyesym" data-id="' + w + '"') >= 0; }), A);
 A.click('ledit', dry.id);
-check('opening it offers how strong it was, optional', /How strong optional/.test(A.text()) && /Which eye/.test(A.text()) && /Change entry/.test(A.text()), A);
+check('opening it offers how strong it was, optional', /How strong/.test(A.text()) && /Which eye/.test(A.text()) && /Change entry/.test(A.text()), A);
 A.click('fksev', 2); A.field('ck-note', 'After screen work'); A.click('fksave');
 dry = of(A, 'symptom')[0];
 check('strength and a note are added to the same entry', of(A, 'symptom').length === 1 && dry.severity === 2 && dry.note === 'After screen work' && dry.at === DAY + 'T10:42', A);
@@ -187,7 +187,7 @@ check('and a left-out step can be put back', skin.steps.join() === 'Cleanser,Sun
 A.click('fkgo', 'symptom');
 var hadSym = of(A, 'symptom').length;
 A.click('fksave');
-check('a symptom needs only what it is, and Save says so when it is missing', of(A, 'symptom').length === hadSym && /Pick or type what it is/.test(A.els.toast.textContent) && /How strong optional/.test(A.text()) && /Lumen does not diagnose/.test(A.text()), A);
+check('a symptom needs only what it is, and Save says so when it is missing', of(A, 'symptom').length === hadSym && /Pick or type what it is/.test(A.els.toast.textContent) && /How strong/.test(A.text()) && /Lumen does not diagnose/.test(A.text()), A);
 A.click('fksym', 'Headache'); A.click('fksave');
 check('saved with no strength when none is given', of(A, 'symptom').some(function (e) { return e.name === 'Headache' && e.severity === undefined && !e.area; }), A);
 A.click('fkgo', 'symptom');
@@ -269,7 +269,7 @@ A.click('lldone'); check('today\'s Log lists the care entries, each under its ow
 A.tab('log');
 var one = of(A, 'oral').filter(function (e) { return e.day === DAY; })[0];
 A.click('ledit', one.id);
-check('a care entry opens from the Log list', /Change session/.test(A.text()) && /Remove this entry/.test(A.text()), A);
+check('a care entry opens from the Log list', /Change session/.test(A.text()) && /Delete/.test(A.text()), A);
 A.click('fkostep', 'waterfloss'); A.click('fksave');
 check('and saving returns to the Log, with the entry changed in place', of(A, 'oral').filter(function (e) { return e.id === one.id; })[0].steps.join() === 'brush,floss,waterfloss' && /<h1>Log<\/h1>/.test(A.html()), A);
 A.click('ledit', one.id); A.click('fkdel');
