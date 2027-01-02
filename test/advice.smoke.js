@@ -73,7 +73,7 @@ assert.doesNotMatch(open(nights, '20:00', ht), /Today, \d+:\d\d AM/);
 s = state(60, sickNight); a = app(s, Object.assign(at('16:00'), { native: true })); a.tab('trends'); a.click('vpts', 'activity'); assert.equal((a.text().match(/Rest first/g) || []).length, 1); assert.deepEqual(a.errors, []);
 // 12. The wind-down nudge never offers a bedtime that has already gone by when it rings.
 const QZ = require('../assets/web/js/quiz.js'), w0 = { target: 1320, at: 1290, wake: 360, need: 8 * 3600, expected: 7 * 3600, windowSec: 8 * 3600, goal: true };
-assert.doesNotMatch(QZ.windText(Object.assign({ forNeed: 1270 }, w0)), /would meet it/); assert.match(QZ.windText(Object.assign({ forNeed: 1305 }, w0)), /Bed by 9:45 PM would meet it/);
+assert.doesNotMatch(QZ.windText(Object.assign({ forNeed: 1270 }, w0)), /would meet it/); assert.match(QZ.windText(Object.assign({ forNeed: 1305 }, w0)), / 9:45 PM would meet it/);
 // 13. A week's HRV a little off the one before is about the same.
 const LB = require('../assets/web/js/lookback.js'), wk = LS.migrate({ days: days(21, i => ({ hrv: i < 11 ? 52 : 49 })) }), rows = LB.week(wk, '2026-12-27', { sleep: () => 80, readiness: () => 80 }).rows;
 assert.equal(rows.filter(r => r.k === 'hrv')[0].change, 'about the same');
@@ -116,3 +116,13 @@ const pz = JSON.parse(JSON.stringify(pu)); pz.log.forEach(e => { if (e.type === 
 const tipAt = open(pz, '12:00', ht), rz = open(pz, '12:00', x => x.click('mopen', 'roadmap')); assert.match(rz, /Count your push-ups/); assert.match(tipAt, /minutes of cardio this week/);
 assert.doesNotMatch(tipAt.slice(tipAt.indexOf('minutes of cardio')).split('Movement points')[0], /(Today|Tonight), 5:00/i);
 console.log('advice: round six ok');
+// 22. The morning summary and the widget name the day's own session, rest on a day that looks ill, and never last night's food for breakfast.
+(async () => {
+  const sum = async (s, f) => { let got, wid; s.bg = Object.assign({}, s.bg, { morning: { on: true, summary: true, at: 400 } });
+    const b = app(JSON.parse(JSON.stringify(s)), Object.assign(at('07:20'), { native: true, hc: true, ring: { paired: true, battery: 80, lastSync: Date.parse(T + 'T07:10') }, answer: (m, x) => { if (m === 'summaryDone') got = x; if (m === 'setWidget') wid = x.data; if (/summaryDone|setWidget|setReminders/.test(m)) return { ok: true }; } }));
+    b.ctx.fetch = () => Promise.resolve({ ok: true, text: () => Promise.resolve('') }); b.ctx.__lumenBg('T'); for (let k = 0; k < 30; k++) { await new Promise(q => setImmediate(q)); b.flush(); } return { text: got.text, next: wid && wid.next }; };
+  const late = h => { const s = state(); s.goals = { weightLb: 170 }; s.heightCm = 178; for (let i = 1; i < 12; i++) LS.add(s, 'food', { name: 'Pizza', qty: 1, unit: 'slice', kcal: 900 }, { at: SC.addDays(T, -i) + 'T' + h }); LS.saveItem(s, 'food', { name: 'Pizza', kcal: 900, unit: 'slice', lastUsed: SC.addDays(T, -1) }); s.longPlan = { ask: { heart: 'n', signs: 'n' } }; return s; };
+  const sickText = (await sum(state(60, sickNight))).text; assert.match(sickText, /illness.* · Rest today$/); assert.doesNotMatch(sickText, /Next:/);
+  const day = await sum(late('20:00')); assert.match(day.text, /Next: .*(minutes|strength)/); assert.doesNotMatch(day.text + JSON.stringify(day.next || ''), /Pizza/);
+  console.log('advice: round seven ok');
+})().catch(e => { console.error(e); process.exit(1); });

@@ -89,3 +89,5 @@ Every page that says what to do asks the same few functions, so none of them con
 - **One thing for today**: when the roadmap has today for something else, the cardio and strength tips offer no reminder for today.
 - **Blood pressure and blood work** are named for what they are. Home blood pressure alone is never called blood work.
 - **New in your log** (Last week) means the first time ever, and a name that also came up most is said once.
+- **The morning summary and the Next widget** name the session Today names (`roadStepNow()`), and the summary says "Rest today" on
+  a day that looks ill. A food is only offered for breakfast when it is mostly had in the morning (`morningFood()`).
