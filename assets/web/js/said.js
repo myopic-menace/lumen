@@ -353,6 +353,7 @@
   function plain(text, us) {
     var s = String(text || ''), t = s.toLowerCase().replace(/[’']/g, '').replace(/[.!]+$/, '').replace(/\s+/g, ' ').trim(), m;
     var HOUR = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+    s = s.replace(/^(?:change|set|make) (?:my )?weight to (?=\d)/i, 'weight ');
     s = s.replace(/\b(?:ran|run|running|jog(?:ged)?|walk(?:ed|ing)?|did|went) on (?:the |a |my )?(treadmill|elliptical|stair ?master|rower|bike|peloton)\b/gi, '$1');
     s = s.replace(/\b(weigh(?:t|ed)?|energy|stress|mood|pulse|temp(?:erature)?)( is| was| at)? (?:about|around|roughly) (?=\d)/gi, '$1 ');
     // "Around 8ish", "half past nine", "quarter to 7": clock times.

@@ -8432,13 +8432,14 @@
   function moveRows(q, d) {
     const newest = w => llEntries(d).filter(e => !SX.isSexual(e) && (!w || saysName(e, w))).sort((a, b) => (b.mod || 0) - (a.mod || 0) || (a.at < b.at ? 1 : -1))[0];
     const amount = (e, n) => llLi('llqto', e.id + '|' + n, 'Make ' + foodShort(e) + ' ' + foodAmount({ qty: n, unit: e.unit }), clock(e.at.slice(11)), 'pen');
-    let m = /^make (?:that|it) (?:an? )?(\d{1,2}(?:\.5)?|half|two|three|four)(?: (?!at\b)[a-z ]+)?$/.exec(q), e = m && newest('');
+    let m = /^make (?:that|it) (?:an? )?(\d{1,2}(?:\.5)?|half|two|three|four)(?: (?!at\b)([a-z ]{3,}?)s?)?$/.exec(q), e = m && newest(m[2] && !/^(?:bottle|cup|serving|glass|can|scoop|slice|piece|of)/.test(m[2]) ? m[2] : '');
     if (m) {
       const n = { half: .5, two: 2, three: 3, four: 4 }[m[1]] || +m[1], k = e && { caffeine: 'mg', water: 'ml', alcohol: 'drinks' }[e.type];
       return e && e.type === 'food' && +e.qty > 0 ? amount(e, n) : k && e[k] > 0 && n > 0 ? llLi('llqto', e.id + '|' + n + '|' + k, 'Make ' + entryShown(e).name + ' ×' + n, clock(e.at.slice(11)), 'pen') : '<p class="muted ll-cant">Nothing to change yet.</p>';
     }
     m = /^(?:(move|change|set|make) )?(?:(?:my|the|last) )*(.+?) (to|was (?:really |actually )?at|at) (\d{1,2})(?::([0-5]\d))? ?([ap]m)?(?: not .+)?$/.exec(q); if (!m || !m[1] && !/^was/.test(m[3]) || +m[4] > 23) return '';
-    e = newest(m[2].replace(/\b(?:it|that)\b/, '').trim()); if (!e) return m[1] === 'move' ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '';
+    const w = m[2].replace(/\b(?:it|that)\b/, '').trim(); if (w && w.length < 3) return '';
+    e = newest(w); if (!e) return m[1] === 'move' ? '<p class="muted ll-cant">Nothing by that name ' + (d === today() ? 'today' : 'that day') + '.</p>' : '';
     if (e.type === 'food' && m[3] === 'to' && !m[5] && !m[6] && +m[4] && +m[4] < 5 && m[1] !== 'move' && +e.qty > 0) return amount(e, +m[4]);
     const h = +m[4], now = LS.localStamp(new Date()), gap = a => Math.abs(new Date(a) - new Date(e.at)), at = (m[6] ? [h % 12 + (m[6] === 'pm' ? 12 : 0)] : h > 12 ? [h] : [h % 12, h % 12 + 12]).map(x => LS.stampFor(S, d, pad(x) + ':' + (m[5] || '00'))).filter(a => a <= now).sort((a, b) => gap(a) - gap(b))[0];
     return at ? llLi('llmoveto', e.id + '|' + at, 'Move ' + (LumenBP.side(e) ? 'blood pressure' : entryShown(e).name), clock(e.at.slice(11)) + ' to ' + clock(at.slice(11)), 'clock') : '';
