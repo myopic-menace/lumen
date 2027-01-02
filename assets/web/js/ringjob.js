@@ -4,7 +4,7 @@
    Where a worker can't run, or doesn't answer, the page does the job itself as it always did, with the same result.
 
    job: { text, kg, since (only days from here on, 0 for all), stages (also every day's night, for estimates never made),
-          paces (also each whole day's steps by the ring), zones (place.js) }. Gives { out, all, paced }, see ring.js. */
+          paces (also each whole day's steps by the ring), zones (place.js), here (no worker: the background read has no screen to keep free, and 90 seconds) }. Gives { out, all, paced }, see ring.js. */
 (function (root) {
   'use strict';
   var READERS = ['parse.js', 'score.js', 'place.js', 'daytime.js', 'stagesnet.js', 'stages.js', 'ring.js'];
@@ -17,7 +17,7 @@
     return r;
   }
   function start(job) {
-    if (typeof root.Worker !== 'function') return Promise.resolve().then(function () { return run(job); });
+    if (job.here || typeof root.Worker !== 'function') return Promise.resolve().then(function () { return run(job); });
     return new Promise(function (ok, no) {
       var w = null, t = null, over = false;
       function end() { if (over) return false; over = true; clearTimeout(t); try { if (w) w.terminate(); } catch (e) { } return true; }

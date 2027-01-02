@@ -44,8 +44,14 @@
     if (window.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(go, 0); });
     setTimeout(go, 400);
   }
+  // The one file is the whole state and more: its text goes over as it is (callText in MainActivity), not inside the JSON.
+  function bigCall(method, args) {
+    var N = window.LumenNative, f = args.files; if (!N.callText || !f || f.length !== 1) return call(method, args);
+    var r = N.callText(nativeTok, method, JSON.stringify(Object.assign({}, args, { files: [Object.assign({}, f[0], { text: '' })] })), f[0].text);
+    return r ? JSON.parse(r) : null;
+  }
   function callAsync(method, args) {
-    return new Promise(function (res) { var id = ++cbN; cbs[id] = res; args = args || {}; args.cb = id; var reply=call(method,args); if (reply && reply.ok===false && !reply.pending) { delete cbs[id]; res(reply); } });
+    return new Promise(function (res) { var id = ++cbN; cbs[id] = res; args = args || {}; args.cb = id; var reply=bigCall(method,args); if (reply && reply.ok===false && !reply.pending) { delete cbs[id]; res(reply); } });
   }
   window.__lumenCb = function (id, o) { var f = cbs[id]; delete cbs[id]; if (f) f(o); };
   window.__lumenBoot = function (tok) { nativeTok = tok; boot(); };
@@ -11965,7 +11971,7 @@
         zoneTick(rinfo);
         if (b > 0) since = PL.dayBefore(b);
         var redo = since > 0 && how !== RING_READ, kg = calWeight().kg;
-        return RJ.start({ text: t, kg: kg, since: redo ? 0 : since, zones: S.sample ? [] : S.zones, paces: !S.paceRead && /^E 7e /m.test(t), stages: !!SG && S.stagesRead !== SG.HOW }).then(function (got) {
+        return RJ.start({ here: bgOnly, text: t, kg: kg, since: redo ? 0 : since, zones: S.sample ? [] : S.zones, paces: !S.paceRead && /^E 7e /m.test(t), stages: !!SG && S.stagesRead !== SG.HOW }).then(function (got) {
           // A backup restored or a weight typed while it was reading: the answer was for other records, so read again.
           if (!blocked && ((+S.ringBuiltTo || 0) !== b || S.ringRead !== how || calWeight().kg !== kg)) return build(t);
           if (blocked) throw new Error('Lumen is paused. Tap Sync now to retry.');
@@ -12265,7 +12271,7 @@
     return { head: COLS.map(function (c) { return c[0]; }).concat(LS.DAY_COLS),
       rows: Object.keys(seen).sort().map(dayRow) };
   }
-  function dayRow(d) { var box = cache, k = 'row:' + d; return box[k] || (box[k] = COLS.map(function (c) { return c[1](d); }).concat(LS.dayCols(S, d))); }
+  function dayRow(d) { var box = cache, k = 'copyrow:' + d; return box[k] || (box[k] = COLS.map(function (c) { return c[1](d); }).concat(LS.dayCols(S, d))); }
   /* The one file (0.150): everything Lumen holds, in the backup format, so Restore reads it and so does every older Lumen.
      `daily` is the day table, for reading outside Lumen; Restore works those numbers out again and doesn't need it.
      The folder, GitHub and Save backup all write this. The text only changes when the data or the day does, so the

@@ -653,6 +653,21 @@ public class MainActivity extends Activity {
             }
         }
 
+        /* A call that carries the one file (lumen-data.json), with its text beside the arguments and not inside them, for the
+           same reason as saveState: it is the whole state and more, and the page waits while it is taken apart. */
+        @JavascriptInterface
+        public String callText(String tok, String method, String argsJson, String text) {
+            if (tok == null || token.isEmpty() || !MessageDigest.isEqual(tok.getBytes(), token.getBytes())) return null;
+            try {
+                JSONObject a = new JSONObject(argsJson);
+                a.getJSONArray("files").getJSONObject(0).put("text", text);
+                return dispatch(method, a);
+            } catch (Exception e) {
+                App.logError(MainActivity.this, "bridge " + method + ": " + e);
+                return err(e);
+            }
+        }
+
         /* The state on its own, not wrapped in a JSON argument: it is the app's largest and most frequent call, and
            wrapping it meant escaping and re-parsing a couple of megabytes on every save. */
         @JavascriptInterface
