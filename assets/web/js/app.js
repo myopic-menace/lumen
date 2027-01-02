@@ -2424,10 +2424,12 @@
     var list = GP.list(o.s, gymRow()).slice(0, small ? 3 : F.k === 'back' ? 4 : 5), plans = list.map(planFor), sets = plans.reduce(function (t, x) { return t + x.target.length; }, 0);
     return Object.assign({ small: small, list: list, plans: plans, min: 5 * Math.round((sets * 3 + 5) / 5) }, o);
   }
+  // A busy week's lifting day: ten minutes anywhere, on Today and on the Gym page alike.
+  function gymShort() { return road().life.k === 'busy' && !road().life.skip && gymWeek().some(function (x) { return x.today && x.kind === 'lift' && !x.done; }); }
   // The roadmap's day with the plan on: the same session the Gym page shows. Rest, illness and an earned hard session stay.
   function gymDay(o) {
     if (!gymOn() || o && o.kind === 'rest') return o;
-    var G = gymToday(); if (!G && road().life.k === 'away') return o; if (!G && road().life.k === 'busy' && !road().life.skip && gymWeek().some(function (x) { return x.today && x.kind === 'lift'; })) return { k: 'strength', min: 10, kind: 'small', why: 'busy', full: 35 };
+    var G = gymToday(); if (!G && road().life.k === 'away') return o; if (!G && gymShort()) return { k: 'strength', min: 10, kind: 'small', why: 'busy', full: 35 };
     if (!G) return road().life.skip ? { kind: 'free', why: 'moved' } : o && o.k && LD.FIELD[o.k] ? { kind: 'free', why: 'gym' } : o;
     if (G.done || G.spare) return o && o.k === 'steps' ? o : { kind: 'done' }; if (G.kind === 'easy' && o && o.k === 'hard') return o;
     return { k: G.kind === 'lift' ? 'strength' : 'easy', min: G.min, kind: G.small ? 'small' : 'normal', why: G.care || (G.small ? dayCtx().low || (road().life.small ? road().life.k : road().life.short ? 'short' : 'mvd') : undefined) };
@@ -2475,6 +2477,7 @@
     h = h.replace(/<\/div>$/, '<span class="fend">' + dotMenu([['mgymoff', '', 'Turn the plan off']]) + '</span></div>');
     h += '<div class="glass card liftnow gym"><span class="kicker">Today</span>';
     if (!G && road().life.k === 'away') h += '<h2>Away</h2><p>The gym waits until you’re home. Nothing is lost.</p>';
+    else if (!G && gymShort()) h += '<h2>10 minutes of strength</h2><p class="gym-when">Anywhere. This week is smaller.</p><button class="btn" data-act="mroadgo" data-id="strength">' + (S.workout ? 'Continue' : 'Start') + '</button><button class="btn ghost" data-act="mroadalt" data-id="full">Full session</button>';
     else if (!G) { var nx = week.filter(function (x) { return x.d > nd && x.kind !== 'free'; })[0]; h += '<h2>Free today</h2><p>Next is ' + lcFirst(gymName(nx ? nx.kind : 'lift')) + ' on ' + (nx ? WDL(nx.d) : 'Monday') + '.</p>'; }
     else if (G.done) h += '<h2>' + gymDid(G.kind) + '</h2><p class="gym-when">Done for today</p>';
     else if (gymRest()) h += '<h2>Rest</h2><p>' + (gymIll() && !bodyOff(nd) && !S.restDays?.[nd] ? 'Last night’s readings look like the start of an illness. ' : '') + 'The plan waits for you. Nothing is lost.</p>';
@@ -2485,7 +2488,7 @@
       h += '<button class="btn" data-act="mgymgo">' + (S.workout ? 'Continue' : 'Start') + '</button>';
     }
     warm = gymAfter();
-    var due = week.filter(function (o) { return o.kind !== 'free'; });
+    var due = week.filter(function (o) { return o.kind !== 'free' && !o.moved; }); // one that moved is counted on its new day
     return h + '</div>' + quietCard([list, quietFold('gymweek', 'This week', due.filter(function (o) { return o.done; }).length + ' of ' + due.length + ' done', '<div class="gym-days">' + week.map(function (o) {
       var es = o.done ? LS.forDay(S, o.d) : [], lifts = es.filter(function (e) { return e.type === 'strength'; }).length, tr = o.done && trainOf(o.d) || {};
       var sub = o.done ? 'Done · ' + (o.kind === 'lift' && lifts ? lifts + (lifts === 1 ? ' exercise' : ' exercises') : Math.round(o.kind === 'lift' ? tr.str : tr.mod + tr.vig) + ' minutes') : o.moved ? 'Nothing to catch up on' : o.past && o.kind !== 'free' ? 'Not done' : '';
@@ -11066,7 +11069,7 @@
     }
     if (w.rest) return restView(w, now, el);
     var x = w.ex[w.i], c = x.cur, n = x.done.length, full = n >= x.target.length, t = x.target[n], same = sameAsLast(x, n, c), nx = nextOpen(w);
-    var h = '<div class="whead">' + badge('lift', 'violet') + '<span class="k"><b>Strength</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span>' + dotMenu([['fsaddopen', '', w.addOpen ? 'Close adding' : 'Add exercise'], nx >= 0 && !full && ['fsnext', '', 'Skip this one'], x.mode !== 'bodyweight' && ['fsmode', '', x.mode === 'perHand' ? 'Counting per hand' : 'Counting total weight'], ['fwhide', '', 'Log something else']]) + '<button class="chip bad" data-act="fwend">End</button></div>' +
+    var h = '<div class="whead">' + badge('lift', 'violet') + '<span class="k"><b>Strength</b><i><span id="wtime">' + mmss(el) + '</span> · exercise ' + (w.i + 1) + ' of ' + w.ex.length + '</i></span>' + dotMenu([['fsaddopen', '', w.addOpen ? 'Close adding' : 'Add exercise'], nx >= 0 && nx !== w.i && !full && ['fsnext', '', 'Skip this one'], x.mode !== 'bodyweight' && ['fsmode', '', x.mode === 'perHand' ? 'Counting per hand' : 'Counting total weight'], ['fwhide', '', 'Log something else']]) + '<button class="chip bad" data-act="fwend">End</button></div>' +
       (liveWanted(w) ? '<p class="livehr" id="whr" aria-live="polite">' + liveText(w) + '</p>' : '');
     h += '<div class="glass card"><div class="between"><h2 class="df-name" style="margin:0">' + esc(exName(x)) + '</h2></div>' +
       '<p class="small muted" style="margin:4px 0 8px">' + esc(x.say || (x.fresh ? GYM_WHY[x.why] || 'First time logging this. Set the numbers once and Lumen remembers them.' : lastLine(x))) + '</p>';
@@ -11080,7 +11083,7 @@
       '<button class="btn' + (full && n ? ' ghost' : '') + '" data-act="fsdone">' + ic('check') + 'Set done</button>' + offBtns('fsdone') + '</div></div>';
     if (w.addOpen) h += '<div class="logsearch" style="margin:0 0 14px"><input id="sx-name" aria-label="Exercise name" autocomplete="off" placeholder="Exercise name"><button class="iconbtn sm" data-act="fsaddlive" aria-label="Add exercise">' + ic('plus') + '</button></div>';
     // What comes next is one line; it opens the whole list, where any of them can be picked.
-    if (w.ex.length > 1) h += quietCard(quietFold('w:next', nx >= 0 ? 'Next: ' + exName(w.ex[nx]) : 'Your other exercises', nx < 0 ? w.ex.length - 1 : w.ex.length > 2 ? '+' + (w.ex.length - 2) : '', '<div class="lines">' + w.ex.map(function (o, j) {
+    if (w.ex.length > 1) h += quietCard(quietFold('w:next', nx >= 0 && nx !== w.i ? 'Next: ' + exName(w.ex[nx]) : 'Your other exercises', nx < 0 || nx === w.i ? w.ex.length - 1 : w.ex.length > 2 ? '+' + (w.ex.length - 2) : '', '<div class="lines">' + w.ex.map(function (o, j) {
       return j === w.i ? '' : '<button class="line" data-act="fsjump" data-id="' + j + '"><span class="k"><b>' + esc(exName(o)) + '</b><i>' + (o.done.length ? o.done.length + ' of ' + Math.max(o.target.length, o.done.length) + ' sets done' : o.fresh ? 'New' : esc(setsText({ sets: o.target, mode: o.mode }))) + '</i></span>' + (o.done.length >= o.target.length ? '<span class="tick done">' + ic('check') + '</span>' : CHEV) + '</button>';
     }).join('') + '</div>'));
     return h;
