@@ -94,3 +94,12 @@ console.log('advice: round three ok');
 const pu = train(state(), '08:00', 50); pu.heightCm = 178; pu.goals = { weightLb: 170 }; pu.smoking = [{ day: '2026-06-01', v: 'n' }]; for (const i of [13, 14, 15]) { LS.add(pu, 'metric', { name: 'Systolic blood pressure', value: 112, unit: 'mmHg' }, { at: SC.addDays(T, -i) + 'T08:00' }); LS.add(pu, 'metric', { name: 'Diastolic blood pressure', value: 70, unit: 'mmHg' }, { at: SC.addDays(T, -i) + 'T08:00' }); }
 LS.add(pu, 'strength', { exercise: 'Push-up', sets: [{ reps: 12 }, { reps: 20 }] }, { at: '2026-12-16T12:00' });
 const px = open(pu, '12:00', x => x.click('mopen', 'roadmap')); assert.match(px, /Count your push-ups in one set You did 20 in a set on Dec 16/);
+// 18. The night that still looks ill after a day logged as ill isn't called a start, and the day's own reason stands on Today.
+const ill2 = state(60, sickNight); LS.add(ill2, 'symptom', { name: 'Sick', severity: 2 }, { at: '2026-12-30T10:00' }); LS.add(ill2, 'mood', { src: 'morning', energy: 3, sleepFeel: 3 }, { at: T + 'T07:00' }); ill2.quizDone = { morning: T };
+const still = open(ill2, '12:00'); assert.match(still, /Last night’s readings still look like an illness\./); assert.doesNotMatch(still, /the start of an illness|undefined/);
+// 19. A week's ordinary ups and downs are not a change; a real one is. Hard minutes that count twice say so.
+const wob = n => LB2.week(state(40, i => ({ steps: 7000 + (i % 2 ? 1500 : -1500) + (i > 3 && i < 11 ? n : 0) })), '2026-12-27', { sleep: () => null, readiness: () => null }), LB2 = require('../assets/web/js/lookback.js'), stepsRow = n => wob(n).rows.find(r => r.k === 'steps');
+assert.equal(stepsRow(700).change, 'a usual swing'); assert.match(stepsRow(5000).change, /^up \d+%$/); assert.ok(!wob(700).lines.some(l => /Steps/.test(l)));
+const hardWk = state(); for (const d of ['2026-12-22', '2026-12-24']) LS.add(hardWk, 'cardio', { activity: 'Football', min: 60, effort: 9 }, { at: d + 'T18:00' });
+assert.match(open(hardWk, '12:00', x => x.click('mopen', 'lastweek')), /Hard minutes count twice/);
+console.log('advice: round four ok');

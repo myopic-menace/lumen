@@ -1810,7 +1810,7 @@
     var mins = []; for (var j = 6; j >= 0; j--) mins.push(aeroMin(SC.addDays(W.end, -j))); // counted the way Targets counts it
     var bb = MV.budget(mins, OP.plan(S, W.end).aerobic || 150);
     // That week's own target is only known when the plan still holds it. Without one, it is set against the adult guide, and says so.
-    var own = OP.plan(S, W.end).aerobic; ch.push(['Cardio', own ? bb.done + ' of ' + bb.goal + ' min' + (bb.status === 'met' ? ', target met' : '') : bb.done + ' min' + (bb.done >= 150 ? ', past' : ' of') + ' the 150 advised for adults']);
+    var own = OP.plan(S, W.end).aerobic; ch.push(['Cardio', (own ? bb.done + ' of ' + bb.goal + ' min' + (bb.status === 'met' ? ', target met' : '') : bb.done + ' min' + (bb.done >= 150 ? ', past' : ' of') + ' the 150 advised for adults') + (mins.some(function (v, i) { return (trainOf(SC.addDays(W.end, i - 6)) || {}).vig >= 1; }) ? '. Hard minutes count twice' : '')]);
     h += '<div class="glass card lines">' + ch.map(function (x) { return '<div class="line observation"><span class="k"><b>' + esc(x[0]) + '</b><i>' + esc(x[1]) + '</i></span></div>'; }).join('') + '</div>';
     if (W.rows.length) {
       h += '<div class="glass card">' + W.rows.map(function (r) {
@@ -2346,6 +2346,7 @@
   function unwell(d) { return !S.sample && (bodyOff(d) || ringIll(d) && !saidFine(d)); }
   // The night's own signs of illness. "I feel fine" that day wins over them: the day is then a small one, not a day of rest.
   function ringIll(d) { return !S.sample && !!S.days[d] && !!SC.illness(S.days, d, { drank: drankBefore(d), side: cycleSide() }).flag; }
+  function illSigns() { return 'Last night’s readings ' + (unwell(SC.addDays(today(), -1)) ? 'still look like an illness.' : 'look like the start of an illness.'); }
   function saidFine(d) { var i = ''; LS.forDay(S, d).forEach(function (e) { if (e.type === 'mood' && e.issue != null) i = e.issue; }); return i === 'resolved'; }
   // Hard minutes are never suggested outside the roadmap's own gate: four weeks of easy minutes, both safety questions, no hold, not unwell.
   function hardOpen() { if (S.sample) return true; if (unwell(today()) || bodyNow().k === 'care') return false; return !!roadStep('hard') || LP.hardGate(road().P).ok; }
@@ -2511,7 +2512,7 @@
     else if (!G && gymShort()) h += '<h2>10 minutes of strength</h2><p class="gym-when">Anywhere. This week is smaller.</p><button class="btn" data-act="mroadgo" data-id="strength">' + (S.workout ? 'Continue' : 'Start') + '</button><button class="btn ghost" data-act="mroadalt" data-id="full">Full session</button>';
     else if (!G) { var nx = week.filter(function (x) { return x.d > nd && x.kind !== 'free'; })[0]; h += '<h2>Free today</h2><p>Next is ' + lcFirst(gymName(nx ? nx.kind : 'lift')) + ' on ' + (nx ? WDL(nx.d) : 'Monday') + '.</p>'; }
     else if (G.done) h += '<h2>' + gymDid(G.kind) + '</h2><p class="gym-when">Done for today</p>';
-    else if (gymRest()) h += '<h2>Rest</h2><p>' + (gymIll() && !bodyOff(nd) && !S.restDays?.[nd] ? 'Last night’s readings look like the start of an illness. ' : '') + 'The plan waits for you. Nothing is lost.</p>';
+    else if (gymRest()) h += '<h2>Rest</h2><p>' + (gymIll() && !bodyOff(nd) && !S.restDays?.[nd] ? illSigns() + ' ' : '') + 'The plan waits for you. Nothing is lost.</p>';
     else {
       var hd = G.kind === 'easy' && roadToday(), hard = hd && hd.k === 'hard', st = hard && roadStep('hard'); LV.use({ esc: esc, ic: ic });
       h += '<h2>' + (hard ? 'Hard minutes' : gymName(G.kind)) + '</h2><p class="gym-when">' + (hard && st ? esc(LV.hardSay(st.ask)) : G.kind === 'lift' ? 'About ' + G.min + ' minutes' : G.min + ' minutes, at a pace you can talk at') + '</p>' + (G.care ? '<p>' + esc(G.care) + '</p>' : '') + (G.spare ? '<p>Your strength holds and this week has enough muscle work. Lift only if you want to.</p>' : '');
@@ -2781,7 +2782,7 @@
     if (o && o.min && LP.TRACKS[o.k] && !G) {
       k = o.k === 'strength' ? 'strength' : 'cardio'; if (!RM.fitsNow(k, min, night)) return null;
       var hs = roadStep('hard'), t = o.k === 'hard' && hs ? LV.hardSay(hs.ask) : LV.session(o.k, o.min);
-      return { text: t, sub: (o.kind === 'push' ? 'Push day' + (o.extra ? ' · ' + o.extra + ' more than usual' : o.add ? ' · then ' + o.add.min + ' easy minutes' : ' · one more, only if it feels good') : o.add ? 'Then ' + o.add.min + ' easy minutes · From your roadmap' : o.kind === 'small' ? (o.why === 'short' ? 'The short version, and it counts' : o.say && o.why !== 'mvd' && !dayCtx().low && bodyNow().k !== 'care' ? o.say : o.why === 'mvd' ? 'The small version, and it counts' : o.why + ' The small version counts') : (o.k === 'easy' ? outHint() : '') + (WN.week(whyWeek(o.k)) || 'From your roadmap') + ' · ' + LV.SMALL[o.k].replace(/\.$/, '') + ' counts too'), act: 'mroadgo', id: o.k, btn: 'Start', why: true, small: o.kind === 'normal' ? LV.SMALL[o.k].replace(/\.$/, '') + ' counts too.' : '', cue: whyCue(k, min, night) };
+      return { text: t, sub: (o.kind === 'push' ? 'Push day' + (o.extra ? ' · ' + o.extra + ' more than usual' : o.add ? ' · then ' + o.add.min + ' easy minutes' : ' · one more, only if it feels good') : o.add ? 'Then ' + o.add.min + ' easy minutes · From your roadmap' : o.kind === 'small' ? (o.why === 'short' ? 'The short version, and it counts' : o.say && o.why !== 'mvd' && !dayCtx().low && bodyNow().k !== 'care' ? o.say : o.why === 'mvd' ? 'The small version, and it counts' : o.why + ' The small version counts') : (o.k === 'easy' ? outHint() : '') + (R.life.say || WN.week(whyWeek(o.k)) || 'From your roadmap') + (o.min > 10 && !R.life.say ? ' · ' + LV.SMALL[o.k].replace(/\.$/, '') + ' counts too' : '')), act: 'mroadgo', id: o.k, btn: 'Start', why: true, small: o.kind === 'normal' ? LV.SMALL[o.k].replace(/\.$/, '') + ' counts too.' : '', cue: whyCue(k, min, night) };
     }
     if (st && min >= 660) {
       var left = LD.walkLeft(OP.plan(S, today()).steps, (S.days[today()] || {}).steps);
@@ -3195,7 +3196,7 @@
     const body = S.sample ? { k: '' } : bodyNow();
     if (body.k === 'ill' || body.k === 'rest') return issue ? stepPanel(cap(issue) + ' logged: progression is paused', '', '<button class="btn" data-act="tolog">Review check-in</button>') : stepPanel('Rest today', body.why + (body.hold ? ' Training waits until then.' : ' Training waits until you feel well.'), body.hold ? '' : '<button class="btn ghost" data-act="sf-well">I feel fine</button>');
     // The ring's signs rest the roadmap and the gym, so Today says the same. In the evening, tonight's step takes over.
-    if (!S.sample && dayCtx().illness) { nextShown = { key: 'rest', text: 'Rest today' }; return stepPanel('Rest today', 'Last night’s readings look like the start of an illness. Training waits until you feel well.', '<button class="btn ghost" data-act="sf-well">I feel fine</button>'); }
+    if (!S.sample && dayCtx().illness) { nextShown = { key: 'rest', text: 'Rest today' }; return stepPanel('Rest today', illSigns() + ' Training waits until you feel well.', '<button class="btn ghost" data-act="sf-well">I feel fine</button>'); }
     // After the evening review the day is finished: say so, and offer nothing more to do.
     if (S.quizDone?.evening === day) return '<div class="dl-row dl-done" role="status"><em>' + ic('check') + '</em><b>Done for today</b></div>';
     const quiet = S.restDays?.[day];
@@ -3321,7 +3322,7 @@
     const rows=IN.compare(S,{sleep:d=>S.days[d]?.total>0&&srcOf('total',d)===ss?S.days[d].total/60:null,hrv:d=>TM.hrv.get(d)!=null&&srcOf('hrv',d)===hs?TM.hrv.get(d):null},end,discoveryDays)
       .filter(q=>q.id.startsWith(sleep?'tagSleep:':'tagHrv:')).sort((a,b)=>Number(!!a.suppressed)-Number(!!b.suppressed)||b.used-a.used);
     const fmt=v=>sleep?SC.hm(v*60):Math.round(v)+' ms', gapOf=q=>Math.round(q.groups[0].mean)-Math.round(q.groups[1].mean); // between the two numbers shown
-    const even=q=>Math.abs(q.diff)<=OP.bar(q.df+1)*q.se; // the same bar as everything else that is looked for
+    const looked=Math.max(12,2*rows.filter(q=>!q.suppressed).length), even=q=>OP.chance(q.diff/q.se,q.df+1)>.05/looked; // the more tags, the higher the bar
     return headWhy(panelHead('Discoveries'),'Each tag is compared with the night that followed. Small differences can be chance. A clear one is still a hint, not proof. A tag needs '+IN.MIN_N+' measured nights with it and '+IN.MIN_N+' without.')+'<div class="seg">'+['sleep','hrv'].map(k=>'<button class="'+(discoveryMetric===k?'on':'')+'" data-act="au-metric" data-id="'+k+'">'+(k==='sleep'?'Time asleep':'Overnight HRV')+'</button>').join('')+'</div>'+
       '<div class="chips">'+[30,60,90].map(n=>'<button class="chip '+(discoveryDays===n?'on':'')+'" data-act="au-period" data-id="'+n+'">'+n+' days</button>').join('')+'</div>'+
       (rows.length?quietCard(rows.map(q=>{
@@ -4256,9 +4257,10 @@
     // Recovery: say the reading that moved in full, and the other one briefly.
     const said = (x,name) => name+' '+x.now+(moved(x) ? ', '+x.amount+' '+x.word+' than usual' : '');
     const recovery = !ok(hrv) && !ok(pulse) ? 'Waiting for readings' :
-      ok(hrv) && ok(pulse) && same(hrv) && same(pulse) ? 'HRV '+hrv.now+', resting heart rate '+pulse.now :
+      ok(hrv) && ok(pulse) && same(hrv) && same(pulse) ? 'HRV. Resting heart rate '+pulse.now :
+      ok(hrv) && !ok(pulse) && same(hrv) ? 'HRV' :
       [ok(hrv) ? said(hrv,'HRV') : '', ok(pulse) ? (moved(pulse) || !ok(hrv) ? said(pulse,'Resting heart rate') : same(pulse) ? 'resting heart rate steady' : '') : ''].filter(Boolean).join(' · ');
-    const movement = !ok(move) ? 'Waiting for readings' : move.now.replace(' kcal',' active calories')+' a day'+
+    const movement = !ok(move) ? 'Waiting for readings' : 'Active calories a day'+ // the number is beside it
       (move.dir === 'none' ? '' : same(move) ? '' : ', '+move.amount+' '+move.word+' than usual');
     /* 0.73: a reading that moved the wrong way against its usual (HRV or movement lower, resting heart rate higher)
        leads the list under "Worth a look". Steady, better or still-building readings keep their place. */
@@ -5541,7 +5543,7 @@
     var pk0 = 'pe:' + O.k + ':' + today(), R = cache[pk0] || (cache[pk0] = PE.ranges(rows, O.k));
     var found = R.filter(function (r) { return r.status === 'range' || r.status === 'plateau'; }), rest = R.filter(function (r) { return found.indexOf(r) < 0; });
     h += found.length ? found.map(function (r) {
-      if (r.status === 'plateau') return line(r.exposure.name + ': ' + PE.plateauText(r) + ' or more', 'Below that, ' + O.say + ' averaged ' + outFmt(O, r.rest) + '; above it ' + outFmt(O, r.top) + ', and going further higher added nothing clear · ' + r.n + ' mornings · ' + span(r.from, r.to));
+      if (r.status === 'plateau') return line(r.exposure.name + ': ' + PE.plateauText(r) + ' or more', 'Below that, ' + O.say + ' averaged ' + outFmt(O, r.rest) + '; above it ' + outFmt(O, r.top) + ', and going higher added nothing clear · ' + r.n + ' mornings · ' + span(r.from, r.to));
       return line(r.exposure.name + ': ' + PE.rangeText(r), O.name + ' averaged ' + outFmt(O, r.bins[r.best].mean) + ' vs ' + outFmt(O, r.rest) + ' otherwise · ' + r.bins[r.best].n + ' of ' + r.n + ' mornings · ' + span(r.from, r.to));
     }).join('') : '<p class="small">No range stands out for ' + esc(O.say) + ' yet.</p>';
     // 35.3 / 35.5 One thing that looks like it is holding this outcome back, with how it was chosen. Never a list.
@@ -5665,10 +5667,10 @@
     const timed=!['Eating window','Movement minutes'].includes(item.name);
     const cut=timed?clockMin(Math.floor(item.cut)):OP.round(item.cut)+' min';
     const label=timed?'After '+cut:'Over '+cut;
-    const value=v=>r.metric==='Sleep'?SC.hm(v*60):v+(r.unit==='/5'?'/5':' '+r.unit);
+    const value=v=>patNum(v,r.unit);
     const change=r.metric==='Sleep'?(r.diff>0?'longer':'shorter'):(r.diff>0?'higher':'lower');
     const metric=r.metric==='energy'?'Latest energy rating':r.metric;
-    const amount=Math.abs(r.diff)+(r.unit==='/5' || r.unit==='points'?(Math.abs(r.diff)===1?' point':' points'):' '+r.unit);
+    const amount=patAmount(r.diff,r.unit);
     const when=['Sleep','HRV','Overnight heart rate'].includes(r.metric)?'overnight':'the next day';
     const what=lcFirst(item.name);
     return '<div class="glass card brief"><div class="kicker">One pattern that keeps showing up</div>'+
@@ -14106,7 +14108,7 @@
     var n = WH.next(P, { now: now, rest: unwell(today()), step: st && st.k, front: front, lead: !!lead && !!lead.btn }), k = n.k, a = k ? P[k] : null, go = function (id, btn) { return { act: 'mwhgo', id: id, btn: btn }; };
     if (n.why === 'watch') return { k: k, title: now.title, text: now.text, act: now.id === '911' ? 'sf-call' : 'sf-note', id: now.id, btn: now.id === '911' ? 'Call 911' : 'Add to my appointment notes' };
     if (n.why === 'late') { var q = WA.due(S.log, today(), CR.title).filter(function (v) { return v.late; })[0]; return Object.assign({ k: k, title: 'Book your ' + lcFirst(q.name), text: 'It was due ' + nice(q.day, true) + '.' }, go('check', 'Open checkups')); }
-    if (n.why === 'rest') return { k: '', title: 'Rest today', text: bodyNow().why || 'Last night’s readings look like the start of an illness.' };
+    if (n.why === 'rest') return { k: '', title: 'Rest today', text: bodyNow().why || illSigns() };
     if (n.why === 'keep') return { k: '', title: 'Keep going', text: 'Nothing needs work right now. Keep your week as it is.' };
     if (n.why === 'road') { var rn = roadLead(); return { k: k, title: rn.step, text: rn.why, act: 'mopen', id: 'roadmap', btn: 'See the roadmap' }; }
     var w = whDo(k, a); return { k: k, title: w.title, text: w.text, act: w.act, id: w.id, btn: w.btn };

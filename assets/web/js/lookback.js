@@ -81,7 +81,8 @@
     }
     var vals = [];
     days.forEach(function (d) { var v = m.get(d); if (v !== null && v !== undefined && isFinite(v) && (!m.src || m.src(d) === from)) vals.push(+v); });
-    return { v: vals.length >= MIN_DAYS ? (m.roll || mean)(vals) : null, n: vals.length };
+    var u = mean(vals), se2 = vals.length > 1 ? vals.reduce(function (t, v) { return t + (v - u) * (v - u); }, 0) / (vals.length - 1) / vals.length : 0; // how far days alone move the average
+    return { v: vals.length >= MIN_DAYS ? (m.roll || mean)(vals) : null, n: vals.length, se2: m.roll ? se2 * 1.57 : se2 };
   }
 
   // Any reading at all in these days, whatever its source: tells "nothing recorded" from "measured differently".
@@ -111,7 +112,10 @@
         // The change is between the two numbers on the page, so 47 after 67 is down 20 and never 21.
         var av = shown(m, a.v), bv = shown(m, b.v), x = av - bv, rel = bv ? Math.abs(x / bv) : 0;
         var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : b.v === 0 ? x === 0 : rel < (m.k === 'hrv' ? 0.1 : 0.03); // a week's HRV swings this much by itself
-        if (!small) {
+        // Days go up and down by themselves, and so do their averages. Within one and a half standard errors nothing is said to have moved.
+        var swing = !small && !m.week && Math.abs(a.v - b.v) < 1.5 * Math.sqrt(a.se2 + b.se2);
+        if (swing) r.change = 'a usual swing';
+        else if (!small) {
           r.change = m.diff ? (m.k === 'bed' ? m.diff(x) : (x > 0 ? 'up ' : 'down ') + m.diff(x))
             : m.abs ? (x > 0 ? 'up ' : 'down ') + m.fmt(Math.abs(x)) + (m.unit === ' points' && Math.abs(x) === 1 ? ' point' : m.unit || '')
             : b.v === 0 ? (x > 0 ? 'up ' : 'down ') + m.fmt(Math.abs(x))
