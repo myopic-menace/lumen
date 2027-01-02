@@ -73,7 +73,7 @@ assert.doesNotMatch(open(nights, '20:00', ht), /Today, \d+:\d\d AM/);
 s = state(60, sickNight); a = app(s, Object.assign(at('16:00'), { native: true })); a.tab('trends'); a.click('vpts', 'activity'); assert.equal((a.text().match(/Rest first/g) || []).length, 1); assert.deepEqual(a.errors, []);
 // 12. The wind-down nudge never offers a bedtime that has already gone by when it rings.
 const QZ = require('../assets/web/js/quiz.js'), w0 = { target: 1320, at: 1290, wake: 360, need: 8 * 3600, expected: 7 * 3600, windowSec: 8 * 3600, goal: true };
-assert.doesNotMatch(QZ.windText(Object.assign({ forNeed: 1270 }, w0)), /would meet it/); assert.match(QZ.windText(Object.assign({ forNeed: 1305 }, w0)), /Bed by 9:45 PM would meet it/);
+assert.doesNotMatch(QZ.windText(Object.assign({ forNeed: 1270 }, w0)), /would meet it/); assert.match(QZ.windText(Object.assign({ forNeed: 1305 }, w0)), / 9:45 PM would meet it/);
 // 13. A week's HRV a little off the one before is about the same.
 const LB = require('../assets/web/js/lookback.js'), wk = LS.migrate({ days: days(21, i => ({ hrv: i < 11 ? 52 : 49 })) }), rows = LB.week(wk, '2026-12-27', { sleep: () => 80, readiness: () => 80 }).rows;
 assert.equal(rows.filter(r => r.k === 'hrv')[0].change, 'about the same');

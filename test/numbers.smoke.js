@@ -98,7 +98,8 @@ const avg = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
   check('averages over 7 and 30 days are the averages of the saved days', !wrong.length, wrong.join('\n'));
 
   /* Words about tomorrow. */
-  const promise = [], hm2 = t => { const m = /before (\d+):(\d\d) AM/.exec(t); return m ? +m[1] * 60 + +m[2] : null; };
+  const promise = [], eff = 0.94, // the reminder names the sleep, so the morning it counts to is the bedtime plus that sleep
+    hm2 = t => { const m = /by (\d+):(\d\d) (AM|PM) for about (\d+)h (\d\d)m/.exec(t); return m ? ((m[1] % 12 * 60 + +m[2] + (m[3] === 'PM' ? 720 : 1440) + (+m[4] * 60 + +m[5]) / eff) % 1440) : null; };
   Object.keys(nights).forEach(i => { if (+i < 14) return; nights[i].slice(0, 7).forEach(r => { const e = iso(r.at), w = hm2(r.text), t = off(addDay(e, 1)) ? 480 : 400; if (t === 480 && +i < 20) return; if (w === null || Math.abs(w - t) > 45) promise.push('on ' + day(+i) + ' for the evening of ' + e + ': ' + r.text); }); });
   check('the wind-down reminder counts to the morning that follows it, sick week and drill weekend included', !promise.length, promise.slice(0, 8).join('\n'));
   check('being sick never raises the step target', [15, 16, 17].every(i => asked[i] <= asked[14]), [13, 14, 15, 16, 17, 18].map(i => day(i) + ' ' + asked[i]).join('\n'));
@@ -111,7 +112,7 @@ const avg = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
   check('a Sunday evening leads to a workday, a Friday evening to a weekend', QZ.windDown(PS, '2026-11-08').wake === 400 && QZ.windDown(PS, '2026-11-06').wake === 510, QZ.windDown(PS, '2026-11-08').wake + ' ' + QZ.windDown(PS, '2026-11-06').wake);
   PS.bedPlan = { day: '2026-11-08', target: 1410 };
   const wt = QZ.windText(QZ.windDown(PS, '2026-11-08'));
-  check('a bedtime too late for the sleep goal says how far under and what would meet it', /^Bed by 11:30 PM .* Estimated sleep 6h 44m, 28 min under your sleep need of 7h 12m\. Bed by 11:00 PM would meet it\.$/.test(wt), wt);
+  check('a bedtime too late for the sleep goal says how far under and what would meet it', /^Bed by 11:30 PM for about 6h 44m of sleep, 28 min short of your need\. 11:00 PM would meet it\.$/.test(wt), wt);
   check('steps: a sick day is never asked to make up for the others', LD.stepsToday(6000, 8000, 2, 2, true) === 6000 && LD.stepsToday(6000, 8000, 2, 2) === 6800);
   const wk = k => { const o = {}; for (let i = 0; i < k; i++) o[addDay('2026-11-10', -i)] = { steps: 8000, activeCal: 300 }; return o; }, G = days => ({ train: d => days[d] ? { mod: 30, vig: 0, str: 0 } : null }), full = wk(8), four = wk(5);
   const a = SC.activityLive(full, '2026-11-10', G(full), .5), b = SC.activityLive(four, '2026-11-10', G(four), .5);
