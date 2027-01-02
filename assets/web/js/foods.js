@@ -149,7 +149,7 @@
   });
   BASICS.forEach(function (x) { if (!x.alt && /^Pizza/.test(x.name)) x.alt = { pizza: 8, pie: 8, whole: 8 }; });
   // Standard drinks in one helping: a beer logged as food counts as alcohol too.
-  BASICS.forEach(function (x) { if (/^(?:Beer|Light beer|IPA or strong beer|Long Island iced tea|Irish coffee|Hard seltzer|Hard cider|Wine, |Cocktail$|Liquor|Drink, any alcohol)/.test(x.name)) { x.drinks = /^Long Island/.test(x.name) ? 2.5 : 1; if (/^Irish/.test(x.name)) x.caffeine = 95; if (!x.alt) x.alt = /^Wine/.test(x.name) ? { bottle: 5, cup: 1.6 } : { pint: 1.33, bottle: 1, glass: 1.33 }; } });
+  BASICS.forEach(function (x) { if (/^(?:Beer|Light beer|IPA or strong beer|Long Island iced tea|Irish coffee|Hard seltzer|Hard cider|Wine, |Cocktail$|Liquor|Cream liqueur|Soju|Drink, any alcohol)/.test(x.name)) { x.drinks = /^Long Island/.test(x.name) ? 2.5 : /^(?:Cream|Soju)/.test(x.name) ? .5 : 1; if (/^Irish/.test(x.name)) x.caffeine = 95; if (!x.alt) x.alt = /^Wine/.test(x.name) ? { bottle: 5, cup: 1.6 } : { pint: 1.33, bottle: 1, glass: 1.33 }; } });
 
   // Typical caffeine by drink name, for a food or label that doesn't give it. Sizes in fl oz where the name says.
   var CAF = [
