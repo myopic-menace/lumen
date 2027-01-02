@@ -121,4 +121,7 @@ assert.strictEqual(V.parse('huel 1/2', shelf(), now2).items[0].fields.qty, .5);
 // Dictated with no commas.
 [['i had eggs for breakfast a salad for lunch and chicken for dinner', ['12-09T08:00', '12-09T12:30']], ['i had coffee at seven huel at nine and another huel at eleven', ['12-09T07:00', '12-09T09:00', '12-09T11:00']], ['headache started around two took two advil at two thirty', ['12-09T14:00', '12-09T14:30']]].forEach(x => assert.deepStrictEqual(hear(x[0]).map(i => i[3]).slice(0, x[1].length), x[1], x[0]));
 [['slept great feeling good energy is four', 1], ['energy is 4', 1], ['chicken sandwich chips', 2]].forEach(x => { const r = V.parse(x[0], shelf(), now2).items; assert.ok(r.length === x[1] && !/drink/i.test(r[0].fields.name || ''), x[0]); });
+// "A" or a count begins the next thing, and a change of mind keeps the last one.
+[['i had a huel a bowl of oatmeal and a banana', 3], ['a protein shake an apple and a cookie', 3], ['a huel a few almonds', 2], ['a bite of a cookie', 1], ['had a beer a few hours ago', 1], ['coffee no wait tea', 1], ['had two coffees this morning and one this afternoon', 2]].forEach(x => assert.strictEqual(hear(x[0]).length, x[1], x[0]));
+assert.strictEqual(V.parse('i had three tacos no wait four', shelf(), now2).items[0].fields.qty, 4);
 console.log('saidmore: ok');
