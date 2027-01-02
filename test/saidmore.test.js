@@ -124,4 +124,6 @@ assert.strictEqual(V.parse('huel 1/2', shelf(), now2).items[0].fields.qty, .5);
 // "A" or a count begins the next thing, and a change of mind keeps the last one.
 [['i had a huel a bowl of oatmeal and a banana', 3], ['a protein shake an apple and a cookie', 3], ['a huel a few almonds', 2], ['a bite of a cookie', 1], ['had a beer a few hours ago', 1], ['coffee no wait tea', 1], ['had two coffees this morning and one this afternoon', 2]].forEach(x => assert.strictEqual(hear(x[0]).length, x[1], x[0]));
 assert.strictEqual(V.parse('i had three tacos no wait four', shelf(), now2).items[0].fields.qty, 4);
+// Plain words in a row: nothing said is dropped without a word.
+[['turkey sandwich coffee burrito', 3], ['burger red wine latte', 3], ['salmon advil greek yogurt', 3], ['bacon cheese burger', 1], ['huel\ncoffee\nbanana', 3]].forEach(x => assert.strictEqual(hear(x[0]).length, x[1], x[0]));
 console.log('saidmore: ok');

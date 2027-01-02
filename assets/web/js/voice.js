@@ -402,7 +402,7 @@
       mg9[0].replace(new RegExp(MA, 'gi'), function (x, n, a, b) { macro[{ p: 'protein', c: 'carbs', f: 'fat' }[(b || a).charAt(0).toLowerCase()] && !/^fib/i.test(a || '') ? { p: 'protein', c: 'carbs', f: 'fat' }[(b || a).charAt(0).toLowerCase()] : 'fiber'] = +n; return x; });
       text = mt.slice(0, mg9.index) + mt.slice(mg9.index + mg9[0].length);
     }
-    text = String(text || '').replace(/\b(\d{1,3}) ?g(?:rams?)?(?: of)? (?=protein (?:shake|bar|drink|smoothie|cookie)\b)/i, function (m, n) { grams = +n; return ''; });
+    text = String(text || '').replace(/\s*\n\s*/g, ', ').replace(/\b(\d{1,3}) ?g(?:rams?)?(?: of)? (?=protein (?:shake|bar|drink|smoothie|cookie)\b)/i, function (m, n) { grams = +n; return ''; });
     // "Magnesium and melatonin before bed": tonight's when it is evening, else last night's.
     text = text.replace(/^(?:i )?(?:just )?(?:took |had |take )?(.+?) (?:right |just )?(?:before|at) bed(?:time)?( last night| tonight)?$/i, function (x, w, n) {
       if (!opts.now || !w.split(/\s*,\s*|\s+and\s+/).every(function (p) { p = p.replace(/^(?:my|some|the) /i, ''); return p && (SD.pill(p.toLowerCase()) || matchItem((S && S.items && S.items.supplement || []).filter(function (s) { return !s.del; }), p)); })) return x;
@@ -496,7 +496,7 @@
        part is a food, drink or supplement by its whole name, and the words together are not one. */
     function exact(w) {
       var t = toks(w).join(' '); if (!t) return '';
-      if (/^(?:coffee|tea|water|diet coke|coke)$/.test(t)) return 'drink';
+      if (/^(?:coffee|tea|water|diet coke|coke|headache|migraine|(?:red |white )?wine|beer|latte)s?$/.test(w.trim()) || SD.pill(w.trim()) && !FD.find(w)) return 'drink';
       if (sups.some(function (x) { return toks(x.name).join(' ') === t; })) return 'drink';
       if (foods.some(function (x) { return toks(x.name).join(' ') === t || shortWords(x.name).join(' ') === t; })) return 'mine';
       var b = FD.find(w); return b && !b.near && (toks(b.x.name.split(',')[0]).map(stem).join(' ') === toks(w).map(stem).join(' ') || /^(?:fries|burgers?|cheeseburgers?|wings|nuggets|chips|steak|chicken|rice|oj|milk|cookies?|salad|sausages?|hash browns?|(?:[a-z]{3,} ){1,2}(?:sandwich|wrap|burrito|salad|sub|pizza|soup|tacos?))$/.test(w.trim())) ? 'food' : '';
@@ -505,7 +505,9 @@
       var lead = /^ ?(?:(?:i |we )?(?:just )?(?:had|ate|have) )?/.exec(p)[0], ws = p.slice(lead.length).trim().split(' ');
       if (ws.length < 2 || ws.length > 10 || !/^[a-z0-9 ]+$/.test(p) || /\b(?:with|of|from|at|for|in|on|to|or|no|not|without|x|last|this|yesterday|today|tonight|sans|min|mins|minutes?|hours?|miles?|cal|calories|kcal|g|oz|mg|ml|took|drank|sharedby|sharedend)\b|\bsans|\d{2}|\bmilk (?:tea|coffee)|\b(?:tea|coffee) milk/.test(p)) return [p];
       var N = /^(?:an?|one|two|three|four|five|six|half|\d)$/, whole = ws.slice(N.test(ws[0]) ? 1 : 0).join(' ');
-      if (exact(whole) || foods.some(function (x) { var n = toks(x.name); return toks(whole).every(function (w) { return n.indexOf(w) >= 0; }); }) || /\b(?:sandwich|wrap|salad|bowl|soup|burrito|tacos?|omelet(?:te)?|sub|burger|pasta|quesadilla|melt|casserole|stir ?fry|smoothie|shake|cake|cookies?|ice cream|yogurt|creamer|pizza|plate|bagel|biscuit|muffin|bar|sauce|roll)$/.test(whole) && !N.test(ws[0])) return [p];
+      if (exact(whole) || foods.some(function (x) { var n = toks(x.name); return toks(whole).every(function (w) { return n.indexOf(w) >= 0; }); })) return [p];
+      // "Bacon cheese burger" is one dish; "turkey sandwich coffee burrito" is three.
+      var DISH = /\b(?:sandwich|wrap|salad|bowl|soup|burrito|tacos?|omelet(?:te)?|sub|burger|pasta|quesadilla|melt|casserole|stir ?fry|smoothie|shake|cake|cookies?|ice cream|yogurt|creamer|pizza|plate|bagel|biscuit|muffin|bar|sauce|roll)$/, dish = DISH.test(whole) && !N.test(ws[0]);
       var out1 = [], kinds = [], counted = 0, i = 0;
       while (i < ws.length) {
         var q = N.test(ws[i]) ? 1 : 0, j, k = ''; if (q && ws[i] === 'half' && ws[i + 1] === 'a') q = 2;
@@ -513,6 +515,7 @@
         if (!k) return [p];
         if (q && i) counted++; out1.push(ws.slice(i, j).join(' ')); kinds.push(k); i = j;
       }
+      if (dish && !(out1.length > 2 && (kinds.slice(0, -1).some(function (x) { return x !== 'food'; }) || out1.slice(0, -1).some(function (x) { return / /.test(x) && DISH.test(x); })))) return [p];
       return out1.length > 1 && (out1.length > 2 || counted || kinds.indexOf('drink') >= 0 || /(?:sandwich|burger|wrap|sub)$/.test(out1[0])) ? out1 : [p];
     }
     var whole = pieces(raw, keep).reduce(function (l, p) { return l.concat(apart(p)); }, []);
