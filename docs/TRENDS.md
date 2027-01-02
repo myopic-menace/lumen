@@ -44,6 +44,14 @@ Since Jan 2027, on every screen outside Log and the roadmap:
 - A switch (`toggle`) is its name and the switch. Pressing the name shows what it does. Where the explanation has to be read
   first, use `toggleSaid` (the sleep coach's safety questions).
 - What is rarely needed on a page waits under three dots in its header (`dotMenu`).
+- A page that needs one explanation has its "i" in the header (`headWhy`), never loose between cards.
+- One thing has one name everywhere: the menu line, the page it opens, its sheet and its toast. A number page is titled with
+  its subject's short name (Heart, Labs, Weight). Something for the day is "Day mode", a pinned number is "pinned".
+- Age, sex, altitude and smoking are under Settings, Goals and units, About you. The weight for ring calories is on that page
+  too, and how long a usual stays is under Settings, Food.
+- A number taken now and then opens on the shortest range with a chart, or else the one that holds its only reading.
+- Search: two or three letters match only the start of a word, and a settings page typed by its name comes first.
+- At large text a word is never cut in two; look-check.mjs reports it as CUT WORD.
 - Nothing that warns is folded: a missing permission, a ring that isn't paired, words that send someone to a doctor.
 - "Usual" and "about the same" are said by leaving the change out.
 - A score's sheet shows one thing to try, for the part that costs the most. The others are under What 100 takes.

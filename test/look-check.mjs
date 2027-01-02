@@ -67,6 +67,9 @@ const TOOLS = () => {
     const nm = e => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/).slice(0, 3).join('.') : '') + ' “' + clean(e.textContent || e.getAttribute('aria-label')).slice(0, 44) + '”';
     const text = root.innerText || '', odd = text.match(/.{0,30}(undefined|NaN|\[object|Infinity|\bnull\b).{0,20}/); if (odd) out.push('ODD WORDS ' + odd[0]);
     if (document.documentElement.scrollWidth > W + 1 || view.scrollWidth > view.clientWidth + 1) out.push('SIDEWAYS page ' + Math.max(document.documentElement.scrollWidth, view.scrollWidth) + ' on ' + W);
+    // A word of the app's own cut in two over two lines. Names people type may be as long as they like.
+    { const w = document.createTreeWalker(root, 4); let n; while ((n = w.nextNode())) { const e = n.parentElement; if (!e || n.data.trim().length < 4 || e.closest('svg, .vh, [aria-hidden=true]') || !T.vis(e) || e.getBoundingClientRect().width < 3) continue;
+      for (const m of n.data.matchAll(/[A-Za-z]{4,16}/g)) { const g = document.createRange(); g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length); const q = [...g.getClientRects()].filter(r => r.width > 1); if (q.length > 1 && q[q.length - 1].top - q[0].top > 6) out.push('CUT WORD ' + m[0] + ' in ' + nm(e)); } } }
     // 0.138.2: right after a turn or a fold, a switch's underline is still where the wider screen had it. That must not widen the page.
     const lines = [...document.querySelectorAll('#view .sk-ind')], were = lines.map(e => e.style.transform);
     lines.forEach(e => { e.style.transform = 'translate(' + (W + 40) + 'px, 41px)'; }); if (view.scrollWidth > view.clientWidth + 1) out.push('SIDEWAYS underline ' + view.scrollWidth + ' on ' + W); lines.forEach((e, i) => { e.style.transform = were[i]; });

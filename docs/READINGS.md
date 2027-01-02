@@ -45,7 +45,7 @@ How the ring's raw events become the numbers on screen, and how sure Lumen is of
 
 **Workouts nobody ended.** Over 3 hours (10 for a hike), or an hour past its goal, Lumen asks when it ended before it can be saved. Heart rate, distance and pauses after that time are left out.
 
-**The readings themselves.** Settings, Ring, More options, Ring readings saves two weeks of what the ring sent as one zip (`events.txt` and the raw archive, `RingLink.readings`). It holds no key and leaves the phone only by that tap. A night that reads wrong can be worked out again from it.
+**The readings themselves.** Settings, Ring, More, Ring readings saves two weeks of what the ring sent as one zip (`events.txt` and the raw archive, `RingLink.readings`). It holds no key and leaves the phone only by that tap. A night that reads wrong can be worked out again from it.
 
 **Breathing at night, 30 days.** `SC.breathing`: the middle night's dips an hour over 30 nights from one source, 10 nights at least. Few is under 5, some under 15, many from there. Never a diagnosis.
 

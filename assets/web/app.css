@@ -1052,6 +1052,8 @@ details.more > summary::after { flex: none; white-space: nowrap; }
 .hint.first { margin-top: 0; } .hint.center { text-align: center; }
 .card > .hint.first + .btn { margin-top: 12px; }
 .subsec { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); } .subsec h2 { font-size: 17px; margin-bottom: 6px; }
+/* First in its card, there is nothing above it to keep apart from. */
+.subsec:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .inrow { display: flex; align-items: flex-end; gap: 10px; } .inrow .field { flex: 1; min-width: 0; margin-top: 10px; } .inrow .btn { width: auto; flex: none; min-width: 84px; min-height: 48px; margin: 0; }
 .card > .line.observation:first-child { border-top: 0; padding-top: 0; }
 @media (max-width: 340px) { .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid3 .field:nth-child(3) { margin-top: 12px; } }
@@ -3095,3 +3097,28 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .sc-wake #sc-anchor::-webkit-calendar-picker-indicator { width: 20px; height: 20px; margin-left: 8px; opacity: .7; } .view .chips + .glass.card.au-disc { margin-top: 16px !important; } .au-disc .bar { margin: 6px 0 12px; } .rwrap:has(> .rpaired:last-child) { margin-bottom: var(--sk-gap); }
 .view .hl-i .cfoot { margin: 6px 0; }
 .view .qb .lr-note { padding: 0; border: 0; margin: 0 0 12px; } .qb .lr-bar { margin: 4px 0 8px; } .view .qb .lr-pr { margin: 0 0 8px; } .view .qb .lr-p { margin: 0 0 12px; } .qb .au-map { margin-bottom: 12px; }
+
+/* Large text. A button's words get room above and below when they take two lines, and a word is never cut in two while a
+   smaller gap between its letters would keep it whole. */
+.btn { padding-top: 8px; padding-bottom: 8px; }
+.view .sk-tile .kicker { letter-spacing: calc(var(--sk-ls) * max(0, 1 - (var(--tz, 1) - 1) * 1.7)) !important; }
+.view :is(.trend-head, .dh-day) h1, .view .sub.ck { letter-spacing: calc(var(--sk-ls) * max(.2, 1 - (var(--tz, 1) - 1) * 1.3)) !important; }
+@media (max-width: 350px) { .sethdr:has(.hl-i) h1 { font-size: 15px !important; letter-spacing: .01em !important; } .view .dh-day h1 { font-size: 16px !important; letter-spacing: .06em !important; } }
+@media (min-width: 351px) { .view :is(.trend-head, .dh-day) h1 { font-size: calc(min(22px, 5.6vw) * min(1, 1.1 / var(--tz, 1))) !important; } .view .ll-top h1 { font-size: calc(min(22px, 5.6vw) * min(1, 1.2 / var(--tz, 1))) !important; } }
+.view :is(.ll-top h1, .fhdr h2:not(.ttlin)) { letter-spacing: calc(var(--sk-ls) * max(.1, 1 - (var(--tz, 1) - 1) * 2)) !important; }
+/* A sheet page's name keeps its longest word whole; what is beside it goes under it when both do not fit. */
+.view .fhdr { flex-wrap: wrap; } .view .fhdr h2:not(.ttlin) { min-width: min-content; overflow-wrap: break-word; font-size: calc(min(18px, 4.6vw) * min(1, 1.1 / var(--tz, 1))) !important; } .fhdr > :last-child:not(h2) { margin-left: auto; }
+@media (max-width: 350px) { .view .fhdr h2:not(.ttlin) { letter-spacing: .03em !important; } }
+.qr i, .qf > summary i, .tq i { padding: 6px 0; flex-shrink: 99999; min-width: min-content; overflow-wrap: break-word; }
+.qr b, .qf > summary b, .tq b { flex-shrink: 1; overflow-wrap: break-word; }
+.hdr .sub.ck, .today-home .sub.ck { font-size: calc(11.5px * min(1, 1.15 / var(--tz, 1))) !important; }
+.hl-next button { font-size: calc(15px / var(--tz, 1)); }
+#view .trow .tn { overflow-wrap: break-word; }
+.gaps-tight .gap.one { grid-template-columns: minmax(min-content, 1fr) minmax(0, auto); } .gaps-tight .gap.one > b { overflow-wrap: break-word; }
+.pin-list .pn > span { min-width: min-content; } .pin-list .pn > svg { width: calc(64px * max(0, 1 - (var(--tz, 1) - 1) * 2)); }
+.chip.still i { margin-left: 7px; }
+@media (max-width: 375px) { .sc-row { gap: 0 3px; grid-template-columns: auto repeat(4, minmax(0, 1fr)); font-size: calc(12.5px / var(--tz, 1)); } .sc-h { font-size: calc(11px / var(--tz, 1)); letter-spacing: -.01em; } }
+.line:has(> input[id^=rc-q]) { flex-wrap: wrap; justify-content: flex-end; } .line:has(> input[id^=rc-q]) .k { flex: 1 1 0; min-width: min-content; } .line:has(> input[id^=rc-q]) .k b { overflow-wrap: break-word; }
+/* First or last of its kind: no line above nothing, no frame inside a frame, room before the next card. */
+.card > .lg-set:first-child { margin-top: 0; padding-top: 0; border-top: 0; } .view .week-view .sk-sleep .glass.card.wkb { box-shadow: none !important; }
+.view .rule-row { align-items: center; } .rule-row > span:first-child { display: flex; align-items: center; } .view .rule-row + .glass { margin-top: 16px !important; }
