@@ -538,8 +538,8 @@
   function scores(d) {
     if (!cache[d]) {
       var s = SC.day(S.days, d, Object.assign(scorePlan(d), { drank: drankBefore(d), us: S.units === 'us' })), none = function () { return { score: null, parts: [], notes: [] }; };
-      // Someone who logged being ill already knows: the night shows it goes on, and there is nothing early to watch for.
-      if (!S.sample && s.readiness && (bodyOf(d).k === 'ill' || bodyOf(SC.addDays(d, -1)).k === 'ill')) s.readiness.notes = s.readiness.notes.map(function (n) { return n.replace(/^Possible early signs of illness: /, 'Still looks like an illness: ').replace(' Take it easy, and watch for symptoms.', ' Take it easy.'); });
+      // After a day logged as ill, or one the ring already called ill, the night shows it goes on: nothing early to watch for.
+      if (!S.sample && s.readiness && (bodyOf(d).k === 'ill' || unwell(SC.addDays(d, -1)))) s.readiness.notes = s.readiness.notes.map(function (n) { return n.replace(/^Possible early signs of illness: /, 'Still looks like an illness: ').replace(' Take it easy, and watch for symptoms.', ' Take it easy.'); });
       cache[d] = { sleep: s.sleep || none(), readiness: s.readiness || none(), activity: s.activity || none() };
     }
     return cache[d];
@@ -1124,7 +1124,7 @@
     if (db && db.min >= DEBT_SAY) bits.push(SC.hm(db.min * 60) + ' sleep debt');
     var n = null, rest = false; try { rest = !!ill || unwell(d) || !!restWord(d); } catch (e) { }
     // The day's own step says more than "Morning check-in", which waits on Today anyway.
-    try { n = rest ? null : nextAction(); if (n && n.act === 'qstart' && n.id === 'morning') n = roadStepNow() || n; } catch (e) { n = null; }
+    try { n = rest ? null : nextAction(); if (n && n.act === 'qstart' && n.id === 'morning') { var st = roadStepNow(), ro = st && S.longPlan?.now ? roadDay() : null; n = st ? { text: ro && /small version/.test(ro.step) ? ro.step : st.text } : n; } } catch (e) { n = null; }
     if (rest) bits.push('Rest today'); else if (n && n.text) bits.push('Next: ' + n.text);
     return { title: title, text: bits.join(' · ') };
   }
