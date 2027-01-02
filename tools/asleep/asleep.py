@@ -100,8 +100,10 @@ check('the glass is in the records once, and on the widget', len([e for e in st.
 def ticks(p): 
     s = sh(f'cat /proc/{p}/stat').rsplit(')', 1)[-1].split(); return int(s[11]) + int(s[12]) if len(s) > 13 else 0
 def page(): return [l.split()[1] for l in sh('ps -A -o USER,PID,NAME').splitlines() if 'webview' in l and 'sandboxed' in l]
-def day_read(name):
-    awake(); end(); ring(0)
+def day_read(name, close=True):
+    awake()
+    if close: end()
+    ring(0)
     put('bg.json', json.dumps({'move': {'on': False}, 'morning': {'on': False}, 'busyUntil': 0, 'hr': {'on': True, 'from': 0, 'to': 1439, 'bpm': 0, 'alert': False}}))
     told(); time.sleep(3); sh('input keyevent 223'); made = js('widget.json').get('made', 0)
     note(name + ': ' + sh(f'cmd jobscheduler run -f {PKG} 43').strip()); return made
@@ -116,6 +118,16 @@ def ring_saved(): return cat('ring/savedSync').strip() == cat('ring/lastSync').s
 got = until(filled, 100, 0.5)
 check('without Lumen being opened', got, f'{time.time() - t:.0f} s, work: ' + ', '.join(f'{v / 100:.1f} s' for v in top.values()))
 time.sleep(4); check('the next read is set', 'com.ev.lumen' in sh(f'dumpsys jobscheduler | grep "/43: "'), '')
+
+print('▸ The same with Lumen still open behind another app, and a glass tapped there')
+def glasses(): return len([e for e in js('state.json').get('log', []) if e.get('type') == 'water'])
+def front(): sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(10)
+had = glasses(); end(); front(); sh('input keyevent 3'); time.sleep(2); p = pid()
+sh(f'am broadcast -a com.ev.lumen.WATER -n {PKG}/.Phone'); time.sleep(1)
+made = day_read('run', False); until(filled, 60, 0.5)
+check('the glass is saved in the background', glasses() == had + 1 and not js('actions.json').get('items'), f'{had} before, {glasses()} now')
+front(); sh('input keyevent 3'); time.sleep(3)
+check('and still there after Lumen was opened and left again', glasses() == had + 1 and pid() == p, f'{glasses()} glasses' + ('' if pid() == p else ', but Lumen had been ended meanwhile'))
 
 print('▸ Android takes the page\'s memory back halfway')
 made = day_read('run'); killed = until(lambda: page() and sh('kill -9 ' + ' '.join(page())) is not None, 60, 0.05)
