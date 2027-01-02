@@ -6340,7 +6340,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   /* Fields with a short list of likely answers get a dropdown instead of a blank box. The list also holds what
      the person used before, and "Other…" turns it back into a text box for anything else. */
   var PICKS = {
-    dose: ['mg', 'mcg', 'g', 'IU', 'mL', 'capsule', 'tablet', 'softgel', 'gummy', 'scoop', 'drop', 'spray', 'puff', 'patch'],
+    dose: ['mg', 'mcg', 'g', 'IU', 'mL', 'capsule', 'tablet', 'softgel', 'gummy', 'scoop', 'drop', 'spray', 'puff', 'patch', 'unit'],
     serving: ['serving', 'g', 'oz', 'ml', 'cup', 'tbsp', 'tsp', 'piece', 'slice', 'bowl', 'can', 'bottle', 'bar', 'scoop'],
     caffeine: ['Coffee', 'Espresso', 'Cold brew', 'Black tea', 'Green tea', 'Matcha', 'Energy drink', 'Soda', 'Pre-workout', 'Caffeine pill'],
     alcohol: ['Beer', 'Wine', 'Spirits', 'Cocktail', 'Cider', 'Hard seltzer'],
@@ -9134,13 +9134,14 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     },
     fix: function (s) {
       var es = llFixed(s), e = es[0], h = ''; if (!e) return null;
-      var p = llPair(e), f = entryShown(e, true), q = LLQ[e.type];
+      var p = llPair(e), f = entryShown(e, true), q = llQOf(e);
       if (e.type === 'food' && es.length === 1 && e.name !== f.name) h = '<p class="small muted ll-full">' + esc(e.name) + '</p>';
       if (es.length > 1) h = es.map(function (x) { return '<div class="ll-pair"><button class="ll-li" data-act="llfix" data-id="' + esc(x.id) + '"><span><b>' + esc(x.type === 'supplement' ? suppShort(x.name) : x.name) + '</b></span><i>' + esc(x.skipped ? 'Skipped' : LS.doseWords(x.dose, x.unit)) + '</i>' + ic('chev') + '</button><button class="iconbtn sm" data-act="lldel" data-id="' + esc(x.id) + '" aria-label="Delete ' + esc(x.name) + '">' + ic('trash') + '</button></div>'; }).join('');
       else if (p) h = llBpBoxes(p.s.value, p.d.value);
       else if (e.type === 'food') h += '<div class="chips ll-three" role="group" aria-label="How much">' + [[.5, '½', 'Half'], [1, '1×', 'As logged'], [1.5, '1½', 'One and a half'], [2, '2×', 'Double']].map(function (x) { return '<button class="chip' + ((s.x || 1) === x[0] ? ' on' : '') + '" data-act="llx" data-id="' + x[0] + '" aria-label="' + x[2] + '" aria-pressed="' + ((s.x || 1) === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="ll-mid ll-kcal">' + esc(f.detail) + '</p>';
       else if (q) h = llBig('ll-q', q[1] ? toShow({ unit: q[1] }, e[q[0]]) : e[q[0]], q[2] || (S.units === 'us' ? q[4] : q[3]), q[1] ? LS.shownUnit(q[1], S.units) : e.type === 'metric' ? e.unit || '' : q[5], f.name);
       else if (e.type === 'stool') h = '<div class="chips ll-seven" role="group" aria-label="Type">' + BR.BRISTOL.map(function (x) { return '<button class="chip' + (e.bristol === x.n ? ' on' : '') + '" data-act="llbris" data-id="' + x.n + '" aria-label="Type ' + x.n + ', ' + esc(x.word) + '" aria-pressed="' + (e.bristol === x.n) + '">' + x.n + '</button>'; }).join('') + '</div><p class="ll-mid">' + esc(f.detail) + '</p>';
+      else if (e.type === 'symptom') h = '<div class="chips ll-three" role="group" aria-label="How strong">' + ['Mild', 'Moderate', 'Strong'].map(function (w, i) { return '<button class="chip' + (e.severity === i + 1 ? ' on' : '') + '" data-act="llsev" data-id="' + (i + 1) + '" aria-pressed="' + (e.severity === i + 1) + '">' + w + '</button>'; }).join('') + '</div>' + (e.note ? '<p class="small muted ll-mid">' + esc(e.note) + '</p>' : '');
       else if (f.detail) h = '<p class="muted">' + esc(f.detail) + '</p>';
       // back: counts the Undos, so the boxes are drawn again and lose what was typed.
       h += '<div class="grid2 ll-at" data-back="' + (s.back || 0) + '"><label class="field"><span>Day</span><input id="ll-day" type="date" max="' + today() + '" value="' + e.at.slice(0, 10) + '"></label><label class="field"><span>Time</span><input id="ll-at" type="time" value="' + e.at.slice(11, 16) + '"></label></div>';
@@ -9155,6 +9156,10 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   }
   // The one number a quick fix changes: field, stored unit, step (metric, US) and the word beside it.
   var LLQ = { cardio: ['min', '', 5, 0, 0, 'min'], workout: ['min', '', 5, 0, 0, 'min'], weight: ['kg', 'kg', 0, .1, .2], measure: ['cm', 'cm', 0, .5, .25], water: ['ml', 'ml', 0, 50, 1], caffeine: ['mg', '', 5, 0, 0, 'mg'], alcohol: ['drinks', '', .5, 0, 0, 'drinks'], metric: ['value', '', 1] };
+  // A dose counts by ones, a strength in steps that fit it.
+  function llQOf(e) { return e.type === 'supplement' ? !e.skipped && +e.dose > 0 ? ['dose', '', /^(?:mg|mcg|g|iu|ml)$/i.test(e.unit || '') ? +e.dose >= 1000 ? 500 : +e.dose >= 100 ? 50 : +e.dose >= 10 ? 5 : 1 : +e.dose % 1 ? .5 : 1, 0, 0, LS.doseUnit(e.dose, e.unit)] : e.skipped ? null : ['dose', '', 1, 0, 0, LS.doseUnit(2, llUnitOf(e))] : LLQ[e.type]; }
+  // One said without an amount still takes one: tablets, or what such a thing is counted in.
+  function llUnitOf(e) { return e.unit || (/inhaler|albuterol|ventolin|symbicort|advair|breo/i.test(e.name) ? 'puff' : /spray|flonase|nasacort|afrin/i.test(e.name) ? 'spray' : /drops\b/i.test(e.name) ? 'drop' : /^vitamin|^magnesium|^zinc|fish oil|omega|probiotic|multivitamin/i.test(e.name) ? 'capsule' : /shot$/i.test(e.name) ? 'shot' : 'tablet'); }
   // Entries that change here. The rest open their own page, which holds more than a number and a time.
   function llQuick(e) { return !e.backfilled && !e.food && !/^(hc|review)$/.test(e.src || '') && (/^(food|supplement|stool|urine|symptom)$/.test(e.type) || LLQ[e.type] && Number.isFinite(+e[LLQ[e.type][0]]) && e[LLQ[e.type][0]] !== '' && e[LLQ[e.type][0]] !== undefined && !(e.type === 'metric' && (CR.isResult(e) || !!BP.side(e) && !llPair(e)))); }
   function llPair(e) { var p = e.type === 'metric' && BP.side(e) ? BP.of(S, e) : null; return p && p.s && p.d ? p : null; }
@@ -9347,6 +9352,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       // A check-in opens as it was filled in, sliders and all.
       if (e.type === 'mood' && !e.backfilled && !/^(hc|review)$/.test(e.src || '') && !(e.src === 'morning' && e.day === today()) && (e.energy || e.stress || e.score)) { llOpen('checkin'); var k = { energy: e.energy, stress: e.stress, mood: e.score, tags: (e.tags || []).slice() }; Object.assign(ll.sheet, { fix: true, last: JSON.stringify(k), ci: Object.assign(k, { id: e.id }), pick: true, day: e.at.slice(0, 10), t0: e.at.slice(11, 16) }); return render(); } if (l.length < 2 && !llQuick(e) && !llPair(e)) return llGo(['ledit', id]); llOpen('fix', id); ll.sheet.was = JSON.parse(JSON.stringify(BP.whole(S, l).map(function (i) { return LS.find(S, i); }))); },
     llx: function (id) { var x0 = ll.sheet.x; ll.sheet.x = +id; llFixSave(null, 'x', x0); },
+    llsev: function (id) { ll.sheet.sev = +id; haptic(); llFixSave(null, 'sev'); },
     llbris: function (id) { ll.sheet.bris = +id; llFixSave(null, 'bris'); },
     lldel: function (id) { deleteWithUndo(id); var s = ll.sheet; if (s && s.k === 'fix') { s.arg = s.arg.split(' ').filter(function (x) { return x !== id; }).join(' '); if (!s.arg) ll.sheet = s.prev; render(); } },
     llskin: function () { llGo(['fopen', 'care']); careAct('fkgo', 'skin'); },
@@ -9395,7 +9401,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
      row are one change. */
   function llFixSave(typed, key, x0) {
     var s = ll.sheet, es = llFixed(s), e = es[0]; if (!e || !s.was) return;
-    var at = keepEvening(e.at, llVal('ll-day'), llVal('ll-at')), p = llPair(e), q = LLQ[e.type], put = function (x, f) { LS.update(S, x.id, f); }, was = s.was, mine = s.arg,
+    var at = keepEvening(e.at, llVal('ll-day'), llVal('ll-at')), p = llPair(e), q = llQOf(e), put = function (x, f) { LS.update(S, x.id, f); }, was = s.was, mine = s.arg,
         snap = JSON.parse(JSON.stringify(BP.whole(S, s.arg.split(' ')).map(function (i) { return LS.find(S, i); }).filter(Boolean))), past = s.past = s.past || [];
     key = typed ? typed.id : key;
     if (at.length < 16) return; if (at === e.at.slice(0, 16)) at = e.at; llNeed(at.slice(0, 16) <= LS.localStamp(new Date()).slice(0, 16), 'That time hasn’t come yet');
@@ -9405,7 +9411,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       var o = { at: at };
       if (e.type === 'food' && s.x) { var b = was[0]; o.qty = Math.round((+b.qty || 1) * s.x * 100) / 100; NUTR.forEach(function (n) { if (Number.isFinite(b[n])) o[n] = Math.round(b[n] * s.x * 10) / 10; }); }
       if (e.type === 'stool' && s.bris) { o.bristol = s.bris; s.bris = 0; }
-      if (q) { var v = llNum('ll-q'), shown = q[1] ? toShow({ unit: q[1] }, e[q[0]]) : +e[q[0]]; llNeed(Number.isFinite(v), 'Type a number'); if (v !== shown) { o[q[0]] = q[1] && S.units === 'us' ? LS.fromUS(v, q[1]) : v; if (e.type === 'metric') o.entered = ''; } }
+      if (e.type === 'symptom' && s.sev) { o.severity = s.sev; s.sev = 0; }
+      if (q && !(e.type === 'supplement' && !(+e.dose > 0) && !String(llVal('ll-q') || '').trim())) { var v = llNum('ll-q'), shown = q[1] ? toShow({ unit: q[1] }, e[q[0]]) : +e[q[0]]; llNeed(Number.isFinite(v) && (v > 0 || e.type !== 'supplement'), 'Type a number'); if (v !== shown) { o[q[0]] = q[1] && S.units === 'us' ? LS.fromUS(v, q[1]) : v; if (e.type === 'supplement' && !e.unit) o.unit = llUnitOf(e); if (e.type === 'metric') o.entered = ''; } }
       put(e, o);
     }
     // After typing, the page stays as it is: drawing it again here would swallow the tap that left the box.

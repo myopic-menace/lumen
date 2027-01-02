@@ -206,4 +206,9 @@ A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'note'); A.field
   [['bp', 'Blood pressure Health page'], ['cholesterol', 'Blood work Health page'], ['recipe', 'Saved foods and recipes'], ['doctor', 'Appointment summary'], ['sleep goal', 'Goals and units'], ['privacy', 'Export and backup']].forEach(x => { const t = J(F, x[0]); check('searching "' + x[0] + '" finds ' + x[1] + ' :: ' + t, t.includes(x[1])); });
   ['recipe', 'health connect', 'dark mode', 'why is my readiness low'].forEach(q => check('"' + q + '" is no food', !/kcal/.test(J(F, q)))); ['steps', 'calories'].forEach(q => check('"' + q + '" has no message in the way', !/can’t log/.test(J(F, q))));
   check('a food is still found', /Banana.*kcal/.test(J(F, 'banana')) && /kcal/.test(J(F, 'chicken soup'))); }
+// A dose and how strong a symptom was change on the sheet itself.
+{ const M = base(), id = (t, f) => LS.add(M, t, f, { at: DAY + 'T12:00' }).id, a = id('supplement', { name: 'Advil' }), b = id('supplement', { name: 'Zinc', dose: 50, unit: 'mg' }), c = id('symptom', { name: 'Headache', area: 'general' }), A = open(M, 17), g = i => live(A).find(e => e.id === i), fill = e => { A.field('ll-day', DAY); A.field('ll-at', '12:00'); A.field('ll-q', e); };
+  A.click('llfix', a); fill(''); A.click('llstep', 'll-q|1'); check('a dose with no amount takes one', g(a).dose === 1 && g(a).unit === 'tablet' && !A.errors.length, A); A.click('llshut');
+  A.click('llfix', b); fill('50'); A.click('llstep', 'll-q|5'); check('a strength moves in steps', g(b).dose === 55 && g(b).unit === 'mg', A); A.undo(); check('and back', g(b).dose === 50, A); A.click('llshut');
+  A.click('llfix', c); A.field('ll-day', DAY); A.field('ll-at', '12:00'); A.click('llsev', '3'); check('a symptom says how strong', g(c).severity === 3 && !A.errors.length, A); }
 console.log(n + ' everyday logging checks passed');
