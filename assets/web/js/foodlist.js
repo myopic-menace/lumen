@@ -408,6 +408,7 @@
   ["Lemon bar",1,"bar",200,2,30,8,0.3,20,90,1,55,"square=1 piece=1",""],
   ["Ginger shot",1,"shot (2 fl oz)",35,0,8,0,0,7,5,1,60,"bottle=1",""],
   ["Wheatgrass shot",1,"shot (1 fl oz)",7,0.5,1,0,0,0.5,5,1,30,"",""],
+  ["Prebiotic soda",1,"can (12 fl oz)",35,0,11,0,5,5,30,1,355,"glass=1","poppi olipop"],
   ["Tonic water",1,"can (12 fl oz)",124,0,32.2,0,0,32.2,44,1,366,"glass=.67 bottle=1.4 cup=.67",""],
   ["Juice pouch",1,"pouch (6 fl oz)",50,0,13,0,0,13,15,1,177,"","capri sun kool aid jammers"],
   ["Bone broth",1,"cup",40,9,0.6,0.3,0,0.5,430,1,240,"mug=1.3 bowl=1.5",""],

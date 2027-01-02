@@ -80,15 +80,15 @@
   var FIRST = /\b(oatmeal|cereal|pancakes?|waffles?|french toast|breakfast|bagel|omelet(?:te)?|eggs?)\b/;
   var LATE = /\b(pizza|burgers?|cheeseburgers?|sushi|steak|pasta|spaghetti|lasagna|tacos?|burrito(?! bowl breakfast)|enchiladas?|fajitas?|nachos|wings|curry|ramen|pho|noodles|chinese|thai|mexican|indian|bbq|ribs|brisket|salad|soup|chili|subs?|fries|fried|beers?|wine|cocktails?|margaritas?|whiskey|ipas?|drinks?|ice cream|roast|meatloaf|casserole|stir fry|pad thai|salmon|shrimp|lobster|quesadillas?|hot dogs?)\b/, EARLY = /\b(breakfast|eggs?|bagel|cereal|oatmeal|coffee|toast)\b/;
   // Name, mg in one ordinary drink, and how many fl oz that drink is, so "16 oz coffee" is one bigger coffee and not sixteen.
-  var CAFF = [[/\bespresso|\bshots? of espresso/, 'Espresso', 63, 1], [/\bcold brew/, 'Cold brew', 200, 16], [/\blatte|\bcappuccino|\bflat white|\bmocha|\bamericano|\bmacchiato|\bcortado/, 'Espresso drink', 126, 12],
-    [/\bcoffees?\b/, 'Coffee', 95, 8], [/\bgreen tea/, 'Green tea', 28, 8], [/\bmatcha/, 'Matcha', 70, 8], [/\b(black )?teas?\b/, 'Tea', 47, 8],
+  var CAFF = [[/\bhalf[- ]?caf(?:e|eine)?\b/, 'Half-caf coffee', 48, 8], [/\bmushroom coffee|\bryze\b/, 'Mushroom coffee', 50, 8], [/\bwhite tea/, 'White tea', 28, 8], [/\boolong/, 'Oolong tea', 38, 8], [/\b(?:tea latte|london fog)/, 'Tea', 47, 12], [/\bespresso|\bshots? of espresso/, 'Espresso', 63, 1], [/\bcold brew/, 'Cold brew', 200, 16], [/\blatte|\bcappuccino|\bflat white|\bmocha|\bamericano|\bmacchiato|\bcortado/, 'Espresso drink', 126, 12],
+    [/\bcoffees?\b/, 'Coffee', 95, 8], [/\bgreen tea/, 'Green tea', 28, 8], [/\bmatcha/, 'Matcha', 70, 8], [/\b(black )?teas?\b|\bearl gr[ea]y\b|\benglish breakfast$|\bdarjeeling\b/, 'Tea', 47, 8], [/\bpour[- ]?overs?\b|\bfrench press\b|\bnescafe\b/, 'Coffee', 95, 8], [/\brockstar\b|\bzoa\b|\byerbae\b/, 'Energy drink', 160, 16], [/\bguayaki\b/, 'Yerba mate', 150, 16],
     [/\bbang(?: energy)?$|\breign\b/, 'Energy drink', 300, 16], [/\b(?:ghost|prime|alani(?: nu)?|c4|rockstar zero|bubblr) energy\b|\balani(?: nu)?\b|\bc4\b/, 'Energy drink', 200, 16], [/\b(?:5|five)[- ]hour energy/, '5-hour Energy', 200, 2], [/\b(?:yerba )mate\b/, 'Yerba mate', 80, 8],
     [/\bred bull/, 'Red Bull', 80, 8.4], [/\bcelsius/, 'Celsius', 200, 12], [/\bmonster|\benergy drinks?/, 'Energy drink', 160, 16], [/\bpre.?workout/, 'Pre-workout', 200, 0],
     [/\bdiet (coke|cola)|\bcoke zero/, 'Diet cola', 46, 12], [/\b(coke|cola|pepsi|dr\.? pepper|mountain dew)\b/, 'Cola', 34, 12]];
   // "Large coffee" is a 16 oz one: how many ordinary 8 oz cups a size holds.
   var CUPS = { small: 1.25, medium: 1.5, tall: 1.5, large: 2, big: 2, grande: 2, venti: 2.5, xl: 2.5 };
   // The drinks above that hold calories, by the food they are in the list.
-  var SWEET = [[/\bfrapp/, 'Frappuccino'], [/\bchai latte|\bchai tea latte/, 'Chai latte'], [/\bmocha/, 'Mocha'], [/\bcappuccino|\bflat white|\bcortado/, 'Cappuccino, 2% milk'], [/\bcaramel macchiato/, 'Caramel macchiato'], [/\blatte|\bmacchiato/, 'Latte, 2% milk'], [/\b(?:boba|bubble|milk) tea/, 'Boba tea'], [/\bsweet(?:ened)? (?:iced )?tea|\barnold palmer/, 'Sweet tea'],
+  var SWEET = [[/\bfrapp/, 'Frappuccino'], [/\bchai latte|\bchai tea latte/, 'Chai latte'], [/\bmocha/, 'Mocha'], [/\bcappuccino|\bflat white|\bcortado/, 'Cappuccino, 2% milk'], [/\bcaramel macchiato/, 'Caramel macchiato'], [/\blatte|\bmacchiato|\blondon fog/, 'Latte, 2% milk'], [/\b(?:boba|bubble|milk) tea/, 'Boba tea'], [/\bsweet(?:ened)? (?:iced )?tea|\barnold palmer/, 'Sweet tea'],
     [/\bcoffee with cream and sugar/, 'Coffee with cream and sugar'], [/\bred bull/, 'Energy drink, small can'], [/\bmonster|\benergy drinks?/, 'Energy drink'], [/\b(?:coke|cola|pepsi|dr\.? pepper|mountain dew)\b/, 'Cola']];
   var DRINK = [[/\b(?:hard|alcoholic|spiked) (?:lemonades?|(?:iced )?teas?|ginger (?:beers?|ales?)|sodas?)|\btwisted teas?|\bsmirnoff ices?/, 'Hard cider'], [/\b(?:hard|spiked) kombuchas?/, 'Hard seltzer'], [/\bspiked (?!seltzer|cider)|\bspritz|\brussians?\b|\bpaloma|\bmichelada|\branch water|\bcosmo|\bdaiquiri|\bcolada|\bmai tai|\bcaipirinha|\btom collins|\bboulevardier|\bsazerac|\bgimlet|\bhighball|\bsex on/, 'Cocktail'], [/\bstella|\bblue moon|\bsam adams|\bstout|\bpilsner|\bales?\b|\bheineken|\bbudweiser|\bdos equis|\bpacifico|\byuengling|\bhefeweizen|\bkolsch|\bfat tire|\bsierra nevada|\blagunitas|\bvoodoo|\bpbr|\bpabst|\bhigh life/, 'Beer'], [/\bsoju/, 'Soju'], [/\bbaileys|\bkahlua/, 'Cream liqueur'], [/\blimoncello|\bjager|\bfireball|\bvermouth|\bgrappa|\bouzo|\babsinthe|\bschnapps|\bsmirnoff/, 'Liquor'], [/\bpinots? gri|\bsauv|\bbubbly/, 'Wine, white'], [/\bpinot|\bmalbec|\bcab\b|\bzinfandel|\bsyrah|\bshiraz|\bchianti|\brioja|\btempranillo|\bsangiovese|\bmontepulciano|\bsherry/, 'Wine, red'], [/\blong islands?\b/, 'Long Island iced tea'], [/\birish coffee/, 'Irish coffee'], [/\btodd/, 'Cocktail'], [/\b(?:bud|coors|miller|michelob|light) ?(?:ultra|lights?|lite)?\b.*|\blite\b/, 'Light beer'], [/\bipas?\b|\bstrong beer|\bcraft beer/, 'IPA or strong beer'], [/\bciders?\b/, 'Hard cider'], [/\bseltzers?|white claw|truly/, 'Hard seltzer'],
     [/\b(?:white wine|chardonnay|pinot grigio|sauvignon|riesling|moscato|champagne|prosecco|rose wine)/, 'Wine, white'], [/\b(?:wines?|merlot|cabernet|pinot|sake|sangrias?)\b/, 'Wine, red'], [/\b(?:tonic|and coke|and soda|and ginger|7 and 7|sour|cocktails?|margaritas?|mimosas?|martinis?|mojitos?|manhattans?|negronis?|bloody|mules?|old fashioneds?|daiquiri|paloma)/, 'Cocktail'],
@@ -749,7 +749,7 @@
       if (!cm && /\bcaffeine\b/.test(p)) cm = p.match(/^(\d{2,3}) caffeine\b|^caffeine (\d{2,3})$/);
       for (var i = 0; i < CAFF.length; i++) if (CAFF[i][0].test(rest) && (cm || !NOCAF.test(rest) && !eaten) || cm && /caffeine/.test(p)) {
         var nm = cm && /caffeine/.test(p) && !CAFF[i][0].test(rest) ? 'Caffeine' : CAFF[i][1], cz = sized(p), cq = (cz ? leadQty(cz.rest).q : q) || 1,
-          mg = cm ? +(cm[1] || cm[2]) : Math.round(cq * CAFF[i][2] * (cz && CAFF[i][3] ? cz.ml / 29.57 / CAFF[i][3] : /^(?:Coffee|Tea|Green tea)$/.test(CAFF[i][1]) && CUPS[(/\b(small|medium|tall|large|big|grande|venti|xl)\b/.exec(p) || [])[1]] || (/^cold brew$/i.test(CAFF[i][1]) ? /\b(?:small|tall)\b/.test(p) ? .75 : /\b(?:large|big|venti|xl)\b/.test(p) ? 1.5 : 1 : 1)));
+          mg = cm ? +(cm[1] || cm[2]) : Math.round(cq * CAFF[i][2] * (cz && CAFF[i][3] ? cz.ml / 29.57 / CAFF[i][3] : /^(?:Coffee|Tea|Green tea|White tea|Oolong tea|Half-caf coffee|Mushroom coffee)$/.test(CAFF[i][1]) && CUPS[(/\b(small|medium|tall|large|big|grande|venti|xl)\b/.exec(p) || [])[1]] || (/^cold brew$/i.test(CAFF[i][1]) ? /\b(?:small|tall)\b/.test(p) ? .75 : /\b(?:large|big|venti|xl)\b/.test(p) ? 1.5 : 1 : 1)));
         var sf = matchItem(foods, rest);
         if (sf && toks(sf.name).join(' ') === toks(rest).join(' ')) break; // a coffee you saved as a food logs as that food
         if (!(mg >= 1 && mg <= 2000)) { left.push(p); return; }
@@ -761,6 +761,7 @@
           if (ch && ch.f > 0 && ch.f <= 60) {
             if (div > 1) { ch.f /= div; ch.qty = Math.round(ch.qty / div * 100) / 100; }
             var cg = cx.x.caffeine || (FD.cafGuess(cx.x.name) || {}).mg || (/^Sweet tea/.test(cx.x.name) ? CAFF[i][2] : 0);
+            if (/\bdecaf/.test(p)) cg = 10; else if (/\bcaffeine[- ]free\b/.test(p)) cg = 0; else if (/\bchai\b/.test(p)) cg = /\bdirty\b/.test(p) ? 158 : 95; else if (/\btea latte|\blondon fog/.test(p) && !/\b(?:green|matcha)\b/.test(p)) cg = 47;
             if (/\bmountain dew\b/.test(p) && cg) cg = 54; // the same can as a cola, and more in it
             if (/\bmatcha\b|\bgreen tea\b/.test(p) && cg) cg = 70 * (ca.q && ca.unit !== 'floz' ? ca.q : 1) / ch.f; // green tea, whatever the size of the cup, not two shots of espresso
             drink(Object.assign({}, cx.x, { caffeine: cg || undefined }), ch, cap1((cz ? leadQty(cz.rest).rest : ca.rest).replace(/^(?:a|an|some|of|oz) /, '')), pi, cg ? ' · ' + Math.round(cg * ch.f) + ' mg caffeine' : ''); return;
@@ -870,6 +871,10 @@
         var fd = { name: title, meal: mm ? meal : seenAt[pi] ? LS.mealFor(+seenAt[pi].at.slice(11, 13)) : meal, qty: sh.qty, unit: sh.unit || 'serving' };
         var nums = FD.scaled(Object.assign({}, src, { est: vague }), sh.f);
         Object.keys(nums).forEach(function (k) { fd[k] = nums[k]; }); if (DRY.test(p) || EATEN.test(p) || !BOOZE.test(p)) delete fd.drinks; // ginger beer is no beer
+        // Decaf is not a coffee, and a frappuccino or a chai has caffeine whichever way it was said.
+        var cn = p + ' ' + title.toLowerCase(), cgs = it ? null : FD.cafGuess(title) || FD.cafGuess(src.name);
+        if (!it && /\bdecaf/.test(cn)) { if (fd.caffeine > 5) fd.caffeine = Math.round(10 * sh.f); } else if (!it && /\bcaffeine[- ]?free\b/.test(cn)) delete fd.caffeine;
+        else if (cgs && cgs.mg > 0 && !(fd.caffeine > 0) && /^(?:Frappuccino|Chai latte|Latte)/.test(src.name) && !/\b(?:cakes?|cookies?|bread|gelato|ice cream|brownies?|bars?|yogurt|muffins?|donuts?)\b/.test(cn)) fd.caffeine = Math.round(cgs.mg * sh.f);
         if (src.barcode) fd.barcode = src.barcode; if (src.db) fd.db = src.db;
         if (vague) fd.db = 'Lumen estimate';
         var X = { type: 'food', fields: fd, label: title, detail: foodLine(fd, vague) };

@@ -153,7 +153,7 @@
 
   // Typical caffeine by drink name, for a food or label that doesn't give it. Sizes in fl oz where the name says.
   var CAF = [
-    [/\bdecaf|\bcaffeine[- ]free\b/, 0], [/\bcoffee ?(cake|mate)\b|\bghost (pepper|chili)|^(?!.*\b(with|and)\b).*\bcreamer\b/, 0], [/\b(herbal|chamomile|peppermint|rooibos)\b/, 0],
+    [/\bdecaf|\bcaffeine[- ]free\b/, 0], [/\bcoffee ?(cake|mate)\b|\bghost (pepper|chili)|^(?!.*\b(with|and)\b).*\bcreamer\b/, 0], [/\b(herbal|chamomile|peppermint|rooibos|sleepytime)\b/, 0], [/\b(vanilla bean|strawberry|creme)\b.*\bfrapp/, 0], [/\bdirty chai\b/, 158], [/\bchai latte\b/, 95], [/\bfrapp(uccino|e)?s?\b/, 95], [/\bmatcha\b/, 70], [/\bgreen tea\b/, 28], [/\btea latte|\blondon fog\b/, 47],
     [/\b(bang|reign)\b/, 300], [/\b(celsius|ghost|c4|alani|prime energy|5.hour)\b/, 200],
     [/\bred ?bull\b/, 80], [/\b(monster|rockstar|nos|full throttle)\b/, 160],
     [/\benergy (drink|shot)\b/, 160], [/\bpre.?workout\b/, 200],
