@@ -17,7 +17,7 @@ check('the group names what is in it', /3 supplements/.test(A.text()), A);
 check('gratitude is part of the check-in, not a line of its own', count(A, /Sun/g) === 0 && count(A, /Check-in/g) === 1, A);
 A.click('llfix', ids.join(' ')); const opened = ids.map(i => new RegExp('data-act="llfix" data-id="' + i + '"')); check('a tap opens it to each entry', /Alpha/.test(A.text()) && opened.every(r => r.test(html(A))), A);
 A.click('lldel', ids[0]); check('one can be deleted alone, and the rest stay open', live(A).length === 9 && /2 supplements/.test(A.text()) && !opened[0].test(html(A)) && opened[1].test(html(A)) && opened[2].test(html(A)), A);
-A.click('llfix', ids[1]); check('one opens to its own time', /id="ll-at"[^>]*value="08:00"/.test(html(A)), A); A.field('ll-day', DAY); A.field('ll-at', '08:30'); A.els.view.handlers.change({ target: { id: 'll-at' } }); A.flush(); check('and moves alone', live(A).filter(e => e.at === DAY + 'T08:30').map(e => e.name).join() === 'Beta', A); A.back();
+A.click('llfix', ids[1]); check('one opens to its own time', /id="ll-at"[^>]*value="08:00"/.test(html(A)), A); A.field('ll-day', DAY); A.field('ll-at', '08:30'); A.field('ll-q', '1'); A.els.view.handlers.change({ target: { id: 'll-at' } }); A.flush(); check('and moves alone', live(A).filter(e => e.at === DAY + 'T08:30').map(e => e.name).join() === 'Beta', A); A.back();
 A.click('ledit', ids[1]); check('one can be edited alone', /id="logform"/.test(html(A)) && /Beta/.test(html(A)), A);
 A = open(); A.click('lldone'); A.click('llfix', ids.join(' ')); A.back(); check('Back closes it', !/sheetwrap/.test(html(A)) && count(A, /class="ll-row/g) === 2, A);
 A.click('lbulk'); check('moving entries still lists every one', count(A, /data-act="lbulkpick"/g) === 5, A);
