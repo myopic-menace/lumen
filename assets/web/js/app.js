@@ -6957,7 +6957,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   // What a heard entry is called, and the rest: "Coffee", "about 95 mg caffeine", not "Caffeine", "95 mg, coffee (typical)".
   function heardAs(i) {
     var f = i.fields, cut = function (n) { return i.detail === n ? '' : i.detail.indexOf(n + ', ') === 0 ? i.detail.slice(n.length + 2) : i.detail; };
-    if (i.type === 'food') return [i.itemId ? foodWhole(f) : i.label, i.detail];
+    if (i.type === 'food') return [i.itemId || savedFood(f.name) ? foodWhole(f) : i.label, i.detail];
     if (i.type === 'supplement') return [suppShort(f.name), cut(f.name)];
     if (i.type === 'caffeine' && f.name && f.mg >= 0) return [cap(f.name), (i.guess ? 'about ' : '') + num(f.mg) + ' mg caffeine'];
     return i.type === 'cardio' && f.activity ? [f.activity, cut(f.activity) || (i.needs ? 'how long?' : '')] : [i.label, i.detail];
@@ -8648,7 +8648,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   // "Run was 4 miles", "coffee was decaf", "change huel calories to 500": the entry itself, open to put right.
   function wasRow(q, d) {
     const m = /^(?:(?:my|the|that|last) )*([a-z][a-z ]{2,}?) was (?!good|great|nice|bad|fine|ok)(.+)$/.exec(q) || /^(?:change|set|make|fix) (?:(?:my|the|last) )*([a-z][a-z ]{2,}?)(?: (?:calories|protein|name|time|dose|amount|minutes|distance))? to (.+)$/.exec(q); if (!m) return '';
-    const w = m[1].trim(), meal = /^(?:breakfast|brunch|lunch|dinner|supper|snack)$/.test(w); if (meal && !/^(?:at|around|about|\d)/.test(m[2])) return '';
+    const w = m[1].trim(), meal = /^(?:breakfast|brunch|lunch|dinner|supper|snack)$/.test(w); if (meal && (!/^(?:at|around|about|\d)/.test(m[2]) || /^(?:about |around )?\d{3,4}(?: ?k?cal(?:ories)?)?$/.test(m[2]))) return '';
     const e = llEntries(d).filter(e => !SX.isSexual(e) && (meal ? e.type === 'food' && e.meal === w : saysName(e, w))).sort((a, b) => (b.mod || 0) - (a.mod || 0) || (a.at < b.at ? 1 : -1))[0];
     return e ? llLi('llfix', e.id, 'Change ' + (LumenBP.side(e) ? 'blood pressure' : entryShown(e).name), clock(e.at.slice(11)), 'pen') : meal && /^(?:at|around|about) /.test(m[2]) ? '<p class="muted ll-cant">No ' + w + ' logged ' + (d === today() ? 'today.' : 'that day.') + '</p>' : '';
   }

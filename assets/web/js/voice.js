@@ -655,7 +655,8 @@
         ate.forEach(function (e) {
           var f = { name: e.name, meal: meal, qty: e.qty, unit: e.unit }; ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'caffeine', 'drinks', 'db'].forEach(function (k) { if (e[k] !== undefined) f[k] = e[k]; });
           if (part < 1) { if (f.qty > 0) f.qty = Math.round(f.qty * part * 100) / 100; ['kcal', 'protein', 'carbs', 'fat', 'fiber', 'sugar', 'sodium'].forEach(function (k) { if (f[k] !== undefined) f[k] = Math.round(f[k] * part); }); }
-          put({ type: 'food', fields: f, label: e.name, detail: f.unit && f.qty ? foodLine(f, e.db === 'Lumen estimate') : f.kcal !== undefined ? f.kcal + ' kcal' : 'name only', est: e.db === 'Lumen estimate' || undefined });
+          var own = clock.day + String(e.at).slice(10, 16); // two Huels at 7 and 9 keep their own times
+          put({ type: 'food', own: ate.length > 1 && /^same/.test(ag[1]) && own <= opts.now ? own : '', fields: f, label: e.name, detail: f.unit && f.qty ? foodLine(f, e.db === 'Lumen estimate') : f.kcal !== undefined ? f.kcal + ' kcal' : 'name only', est: e.db === 'Lumen estimate' || undefined });
         });
         if (!ate.length) unknown.push({ phrase: /^same/.test(ag[1]) ? p : 'leftovers', qty: null, pi: pi });
         return;
@@ -892,6 +893,7 @@
     if (grams) out.some(function (x) { if (x.type !== 'food' || !/protein/i.test(x.label)) return false; x.fields.protein = grams; return true; });
     var plate = out.filter(function (x) { return x.type === 'food' && !x.drink; })[0];
     out.forEach(function (x) { if (x.drink && plate && x.at === plate.at) x.fields.meal = plate.fields.meal; delete x.piece; delete x.src; delete x.am; delete x.drink; delete x.typed; delete x.more; });
+    out.forEach(function (x) { if (x.own) { x.at = x.own; delete x.about; } delete x.own; });
     unknown.forEach(function (u) { var t = seenAt[u.pi] || said[0]; delete u.pi; if (t) { u.at = t.at; if (t.about) u.about = true; } else if (out[0] && out[0].at) { u.at = out[0].at; u.about = out[0].about; } else delete u.at; });
     return { items: out, unknown: unknown, left: left, other: other, taken: taken, either: either && either[0], meal: meal, named: mm ? meal : '' };
   }
