@@ -8487,7 +8487,8 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
     const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
     const day = d || today(), med = plain ? '' : medRows(q), gone = plain ? '' : mendRows(q, day); if (med || gone) return (/^<p/.test(gone) && med ? '' : gone) + med;
-    const mend = plain ? '' : moveRows(q, day) || askRows(q, day) || wasRow(q, day); if (mend) return mend;
+    const mend = plain ? '' : moveRows(q, day) || countRow(q, day) || askRows(q, day) || wasRow(q, day); if (mend) return mend;
+    if (!plain && ASKS.test(q)) return rows || '<p class="muted ll-cant">Lumen can’t answer that here.</p>'; // a question never logs anything
     if (said || rows) return said + rows;
     let none = '<p class="muted">No matching events</p>';
     if (!plain && cycleOn() && /\bperiod\b/.test(q)) return llLi('llkind', 'cycle', 'Cycle', '', 'chev', '<em class="ll-ki">' + ic('cycle') + '</em>');
@@ -8516,7 +8517,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   function saysName(e, w) { return [entryShown(e).name, e.name || '', e.type === 'caffeine' ? 'coffee caffeine' : e.type === 'food' ? 'food' : LumenBP.side(e) ? 'bp blood pressure' : ''].join(' ').toLowerCase().includes(w); }
   // "Did I take my magnesium?", "when did I last have coffee?", "how much water today?": the answer, and nothing is logged.
   function askRows(q0, d) {
-    const q = q0.replace(/[?.!]+$/, '').trim(), live = d === today();
+    const q = q0.replace(/[?.!]+$/, '').replace(/^(what was .+) last time$/, '$1').trim(), live = d === today();
     // "What did I eat today", "what have I logged": the day's own list, never a guess at a meal.
     const what = /^what (?:all )?(?:did i|have i|i)(?: had)? ?(?:already )?(eat|eaten|ate|had|have|log|logged|take|taken|drink|drunk|drank)(?: (?:today|yesterday|so far|already))*$/.exec(q);
     if (what) {
@@ -8553,7 +8554,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
         : /^(?:alc|dri)/.test(k) ? llLi('llkind', 'drink', 'Alcohol', (t.alcohol || 0) + (t.alcohol === 1 ? ' drink' : ' drinks')) : llLi('lpane', 'food', k === 'protein' ? 'Protein' : 'Calories', k === 'protein' ? num(t.protein || 0) + ' g' : num(t.kcal || 0) + ' kcal');
     }
     const did = /^(?:did|have) i (?:already |ever )?(?:take|taken|have|had|eat|eaten|drink|drunk|drank|log|logged|do|done) (?:(?:any|my|the|a|an) )*(.+?)((?: (?:today|yet|already|this morning|tonight|yesterday|last night))*)$/.exec(q),
-      m = did || /^when (?:did i|was|have i) (?:(?:last|my|the|take|have|had|eat|drink|log|do) )*(.+?)(?: last)?$/.exec(q) || /^last (?:time (?:i )?)?(?:(?:took|had|ate|drank|did) )?(?!night|week|month|year|time)(.+)$/.exec(q); if (!m) return '';
+      m = did || /^(?:when (?:did i|was|have i)|what (?:was|is)|whats) (?:(?:last|latest|my|the|take|have|had|eat|drink|log|do) )*(.+?)(?: last)?$/.exec(q) || /^last (?:time (?:i )?)?(?:(?:took|had|ate|drank|did) )?(?!night|week|month|year|time)(.+)$/.exec(q); if (!m) return '';
     const w = m[1].trim(), st = live ? suppState(d) : {};
     if (did && /^(?:meds?|medicines?|medications?|pills?|vitamins|supplements?|everything|doses?)$/.test(w)) {
       let all = 0, got = 0; suppActive().forEach(x => suppSlots(x).forEach(k => { all++; if (st[x.id + '|' + k]) got++; }));
@@ -8561,7 +8562,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     }
     const moved = /^(?:work(?:ed)?[ -]?out|exercised?|train(?:ed)?|workout|go to the gym|went to the gym|gym)$/.test(w), e = S.log.filter(x => !x.del && x.at && x.day <= d && !x.skipped && !SX.isSexual(x) && !CR.isHistory(x) && (moved ? /^(?:cardio|workout|strength)$/.test(x.type) : saysName(x, w))).sort((a, b) => a.at < b.at ? 1 : -1)[0], x = live && suppActive().find(i => i.name.toLowerCase().includes(w)), sl = x && suppSlots(x).filter(k => !st[x.id + '|' + k])[0];
     if (!e && !sl) return /^last/.test(q) ? '' : '<p class="muted ll-cant">Nothing logged by that name.</p>';
-    return (e ? llLi('llfix', e.id, LumenBP.side(e) ? 'Blood pressure' : entryShown(e).name, (did && live && e.day !== d && !/yesterday|last night/.test(did[2]) ? 'Not today. Last ' + (e.day === SC.addDays(d, -1) ? 'yesterday' : nice(e.day, true)) : nice(e.day)) + ', ' + clock(e.at.slice(11))) : '<p class="muted ll-cant">Not logged yet.</p>') +
+    return (e ? llLi('llfix', e.id, lastValue(e), (did && live && e.day !== d && !/yesterday|last night/.test(did[2]) ? 'Not today. Last ' + (e.day === SC.addDays(d, -1) ? 'yesterday' : nice(e.day, true)) : nice(e.day)) + ', ' + clock(e.at.slice(11))) : '<p class="muted ll-cant">Not logged yet.</p>') +
       (sl ? llLi('llsuppgo', x.id + '|' + sl, 'Log ' + suppShort(x.name) + ' now', LS.doseWords(x.dose, x.unit), 'plus') : '');
   }
   // "Move coffee to 9", "huel was at 10", "make that 2": one tap changes what is there instead of logging it again.
@@ -8585,6 +8586,29 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     const h = +m[4], now = LS.localStamp(new Date()), gap = a => Math.abs(new Date(a) - new Date(e.at)), at = (m[6] ? [h % 12 + (m[6] === 'pm' ? 12 : 0)] : h > 12 ? [h] : [h % 12, h % 12 + 12]).map(x => LS.stampFor(S, d, pad(x) + ':' + (m[5] || '00'))).filter(a => a <= now).sort((a, b) => gap(a) - gap(b))[0];
     return at ? llLi('llmoveto', e.id + '|' + at, 'Move ' + (LumenBP.side(e) ? 'blood pressure' : entryShown(e).name), clock(e.at.slice(11)) + ' to ' + clock(at.slice(11)), 'clock') : '';
   }
+  const ASKS = /^(?:how (?:many|much|long|often|am|is|are|was|did|do|come)|what(?:[’']?s| is| are| was| did| do| should| can)|when (?:do|did|is|was|should|can)|did i|have i|am i|do i|should i|can i|is (?:my|it|the|there)|are (?:my|you|there)|will|why|which|where|who|average)\b/;
+  /* More questions, each answered by what is logged: "how many coffees this week", "did I log lunch", "what did I weigh last week", "how long
+     did I sleep", "when do I take magnesium". */
+  function countRow(q0, d) {
+    const q = q0.replace(/[?.!]+$/, '').replace(/[’']/g, '').trim(), mine = e => !e.del && !e.skipped && e.at && !SX.isSexual(e) && !CR.isHistory(e), moon = '<em class="ll-ki">' + ic('moon') + '</em>';
+    let m = /^(?:did|have) i (?:already )?(?:log|logged|eat|eaten|have|had) (?:my |any )?(breakfast|lunch|dinner|a snack|snacks?)(?: (?:today|yet|already))*$/.exec(q);
+    if (m) { const k = /snack/.test(m[1]) ? 'snack' : m[1], l = llEntries(d).filter(e => e.type === 'food' && e.meal === k); return l.length ? llLi('llsee', d + '|food', cap(k), l.map(e => entryShown(e).name).filter((x, i, a) => a.indexOf(x) === i).slice(0, 3).join(', ')) : '<p class="muted ll-cant">No ' + k + ' logged ' + (d === today() ? 'today.' : 'that day.') + '</p>'; }
+    m = /^(?:what|how much) (?:did i weigh|was my weight)(?: (yesterday|last week|last month))?$/.exec(q) || /^what(?:s| is) my weight$/.exec(q);
+    if (m) { const to = SC.addDays(d, { yesterday: -1, 'last week': -7, 'last month': -30 }[m[1]] || 0), e = S.log.filter(x => mine(x) && x.type === 'weight' && x.day <= to).sort((a, b) => a.at < b.at ? 1 : -1)[0]; return e ? llLi('llfix', e.id, lastValue(e), nice(e.day)) : '<p class="muted ll-cant">No weight logged by then.</p>'; }
+    if (/^(?:how (?:long|much|well) did i sleep|how did i sleep|sleep last night|how was my (?:sleep|night)|how many hours did i sleep)(?: last night)?$/.test(q)) { const r = S.days[d] || {}; return r.total > 0 ? llLi('llnight', d, 'Last night', SC.hm(r.total), 'chev', moon) : '<p class="muted ll-cant">No night from your ring yet.</p>'; }
+    m = /^when (?:do|should) i take (?:my |the )?(.+)$/.exec(q);
+    if (m) { const x = VO.matchItem(suppActive(), m[1]); return x ? llLi('llmed', x.id, suppShort(x.name), suppSlots(x).map(k => todOf(k)[1]).join(', '), 'chev', '<em class="ll-ki">' + ic('pill') + '</em>') : ''; }
+    m = /^(?:how (?:many|often)(?: times)?) (?:did i (?:have |take |drink |eat |do |get )?)?(.+?)(?: (?:have|did) i (?:had|have|taken|take|done|do|logged|log|eaten|eat|drunk|drink))?(?: (today|yesterday|this week|last week|in the last week|this month|last month))?$/.exec(q); if (!m) return '';
+    const w = m[1].replace(/^(?:a|an|any|my) /, '').replace(/ies$/, 'y').replace(/([^s])s$/, '$1'), days = { today: 1, yesterday: 1, 'this month': 30, 'last month': 30 }[m[2]] || 7, end = m[2] === 'yesterday' ? SC.addDays(d, -1) : d, from = SC.addDays(end, 1 - days); if (w.length < 3 || /^(?:step|calorie|hour|minute|mile|ounce|oz|pound|gram)$/.test(w)) return '';
+    const fits = /^(?:workout|exercise|gym session)$/.test(w) ? e => /^(?:cardio|workout|strength)$/.test(e.type) : /^(?:drink|alcoholic drink)$/.test(w) ? e => e.type === 'alcohol' && e.drinks > 0 || e.type === 'food' && e.drinks > 0 : e => saysName(e, w), l = S.log.filter(e => mine(e) && e.day >= from && e.day <= end && fits(e)), gym = /^(?:workout|exercise|gym)/.test(w);
+    const n = /drink$/.test(w) ? Math.round(l.reduce((s, e) => s + e.drinks, 0) * 10) / 10 : gym ? new Set(l.map(e => e.day)).size : l.length, when = m[2] === 'today' ? 'Today' : m[2] === 'yesterday' ? 'Yesterday' : 'Last ' + days + ' days';
+    return '<div class="line typedrow"><span class="k"><b>' + esc(cap(gym ? 'Days with a workout' : w)) + '</b><i>' + when + '</i></span><b>' + n + '</b></div>';
+  }
+  // "Last blood pressure", "last weight": the number itself, not only when.
+  const lastValue = e => {
+    const side = LumenBP.side(e); if (!side) return e.type === 'weight' ? 'Weight ' + fmtEntry(e).detail.split(' · ')[0] : entryShown(e).name;
+    const v = k => (S.log.find(x => !x.del && x.at === e.at && LumenBP.side(x) === k) || {}).value, a = v('s'), b = v('d'); return 'Blood pressure' + (a && b ? ' ' + Math.round(a) + ' over ' + Math.round(b) : '');
+  };
   // "Run was 4 miles", "coffee was decaf", "change huel calories to 500": the entry itself, open to put right.
   function wasRow(q, d) {
     const m = /^(?:(?:my|the|that|last) )*([a-z][a-z ]{2,}?) was (?!good|great|nice|bad|fine|ok)(.+)$/.exec(q) || /^(?:change|set|make|fix) (?:(?:my|the|last) )*([a-z][a-z ]{2,}?)(?: (?:calories|protein|name|time|dose|amount|minutes|distance))? to (.+)$/.exec(q); if (!m) return '';
