@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.165.0** · [Say it in one sentence](releases/notes-0.165.0.md)
+**0.166.0** · [Amounts come out right](releases/notes-0.166.0.md)
 
 **0.159.0** · [Breathing rate from your heartbeats](releases/notes-0.159.0.md)
 
