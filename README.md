@@ -2,7 +2,7 @@
 
 [Development roadmap and contributor handoff](ROADMAP.md)
 
-**0.166.0** · [Amounts come out right](releases/notes-0.166.0.md)
+**0.167.0** · [Fairer scores, one page per number](releases/notes-0.167.0.md)
 
 **0.159.0** · [Breathing rate from your heartbeats](releases/notes-0.159.0.md)
 
