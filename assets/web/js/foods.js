@@ -314,7 +314,13 @@
   }
   /* The built-in food closest to the words, or null: { x, cov, near, q }. near: something said is not in the food, so the numbers are the
      closest thing's; q: helpings meant by the bare word ("pizza" is two slices). */
+  // "Drink" alone, or with a word that leaves it one, is alcohol. "Hot drink" or "kids drink" is not in the list, and no alcohol is counted for it.
+  var TIPPLE = /^(?:an?|the|any|one|two|three|four|five|\d+|of|drinks?|alcohol|alcoholic|mixed|stiff|strong|weak|couple|few|some|my|bar|happy|hour|free|work|office|birthday|holiday|party|cocktail|adult|tropical|fruity|frozen|first|last|late|night|another|more|with|at|after|friends?|dinner|lunch|glass|single|double|club|wedding|vodka|rum|gin|tequila|whiske?y|bourbon)$/;
   function find(text) {
+    var r = find0(text);
+    return r && /^Drink, any alcohol/.test(r.x.name) && !String(text).toLowerCase().split(/[^a-z\d]+/).filter(Boolean).every(function (w) { return TIPPLE.test(w); }) ? null : r;
+  }
+  function find0(text) {
     var full = toks(text).map(spelled), pt = full.filter(function (w) { return !SKIP[w]; }), N = BASICS.length, best = null, bs = 0;
     if (!pt.length || pt.every(function (w) { return /^\d+$/.test(w); })) pt = [];
     var key = pt.join(' '), whole = full.join(' '), M = MEANS.hasOwnProperty(whole) ? MEANS[whole] : null;

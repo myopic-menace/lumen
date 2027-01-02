@@ -99,7 +99,7 @@
   // Said not to have happened. Never logged as if it had.
   var NOT = /\b(forgot|missed|didnt|did not|havent|have not|hasnt|wasnt|was not|isnt|wont|will not|never|no|without|skipped|skip|quit|gave up|instead of|zero|stopped)\b/;
   // Words that sound like a drink and hold no alcohol: a flu shot, a root beer, a soft drink, vinegar.
-  var DRY = /\b(flu|allergy|b-? ?12|vitamin|vaccine|covid|booster|tetanus|shingles|pneumonia|hepatitis|cortisone|steroid|insulin|testosterone|semaglutide|ozempic|wegovy|zepbound|mounjaro|ginger|turmeric|wellness|immunity|energy|protein|espresso|coffee) shots?\b|\bshots? of (espresso|coffee|ginger|turmeric|insulin|b-? ?12|vitamin)|\b(energy|protein|sports?|soft|electrolyte|recovery|hydration|collagen|coffee|chocolate|yogurt|probiotic|fruit|juice|malt) drinks?\b|\bdrinks? of (water|milk|juice)\b|\b(root|ginger|birch) beers?\b|\b(non|zero|no)[- ]?alcohol(ic)?\b|\b(?:virgin|mock|mocktails?|na|n\/a|0\.0%?|near|af|heineken 0) (?:\w+ )?(?:beers?|ipas?|wines?|margaritas?|mojitos?|daiquiri|mary|colada|cocktails?|seltzers?|lager)\b|^(?!.*\b(?:hard|angry|spiked|alcoholic|strongbow)\b).*\b(?:apple|hot|warm|mulled|spiced|sparkling|martinellis|cup|mug|cups|mugs) (?:of )?(?:\w+ )?ciders?\b|\b(?:beers?|wines?) (?:0\.0|na)\b|\balcohol[- ]free\b|\b(cider|wine) vinegar\b/;
+  var DRY = /\b(?:some|any)thing (?:cold |warm |hot )?to drink\b|\bkids? drinks?\b|\b(flu|allergy|b-? ?12|vitamin|vaccine|covid|booster|tetanus|shingles|pneumonia|hepatitis|cortisone|steroid|insulin|testosterone|semaglutide|ozempic|wegovy|zepbound|mounjaro|ginger|turmeric|wellness|immunity|energy|protein|espresso|coffee) shots?\b|\bshots? of (espresso|coffee|ginger|turmeric|insulin|b-? ?12|vitamin)|\b(energy|protein|sports?|soft|electrolyte|recovery|hydration|collagen|coffee|chocolate|yogurt|probiotic|fruit|juice|malt|greens?|hot|warm|vitamin|health|herbal|meal) drinks?\b|\bdrinks? of (water|milk|juice)\b|\b(root|ginger|birch) beers?\b|\b(non|zero|no)[- ]?alcohol(ic)?\b|\b(?:virgin|mock|mocktails?|na|n\/a|0\.0%?|near|af|heineken 0) (?:\w+ )?(?:beers?|ipas?|wines?|margaritas?|mojitos?|daiquiri|mary|colada|cocktails?|seltzers?|lager)\b|^(?!.*\b(?:hard|angry|spiked|alcoholic|strongbow)\b).*\b(?:apple|hot|warm|mulled|spiced|sparkling|martinellis|cup|mug|cups|mugs) (?:of )?(?:\w+ )?ciders?\b|\b(?:beers?|wines?) (?:0\.0|na)\b|\balcohol[- ]free\b|\b(cider|wine) vinegar\b/;
   // Never food, whatever number follows: supplements, medicines and lifts have pages of their own in Log.
   // Said of a day, and close to the name of a food only by its letters: an eye exam is no ribeye, a movie no popcorn.
   var PLACE = /^(?:(?:went to|saw|watched|had|got|did|wore|used|cut|broke|hurt|burned|a|an|the|my) )*(?:eye (?:mask|exam|doctor|appointment|test)s?|sleep mask|(?:flu |covid |booster |allergy |b ?12 )?(?:shots?|vaccines?|boosters?)(?! of)|finger|thumb|toe|movies?|theater|concert|show|church|class|meeting|(?:nasal|nose) strips?|(?:board|video|card) games?|sick (?:kid|kids|child|baby|dog|cat)|airport|ac broke|volunteer(?:ed|ing)?|deadline|dark mode)$/;
@@ -704,7 +704,7 @@
       }
       // Alcohol
       if (/\bno (alcohol|drinks?|booze)\b/.test(p)) { put({ type: 'alcohol', fields: { drinks: 0 }, label: 'Alcohol', detail: 'none today' }); return; }
-      if (BOOZE.test(rest) && !DRY.test(rest) && !eaten && !/\b(?:huel|protein|sports?|energy|electrolyte|yogurt|soft) drinks?\b/.test(rest)) {
+      if (BOOZE.test(rest) && !DRY.test(rest) && !eaten && !/\b(?:huel|protein|sports?|energy|electrolyte|yogurt|soft|hot|warm|kids?|herbal|hydration|recovery|vitamin|health|diet|sugary|iced|sweet|vegetable|greens?|detox|sleep|nootropic|meal) drinks?\b/.test(rest)) {
         var bz = sized(p), bl = bz ? leadQty(bz.rest) : lq, full = /\bbottles? of (\w+ )*wine\b/.test(rest), // a bottle of wine is about 5 standard drinks
           bn = bl.rest.replace(/\b(glass|glasses|pint|pints|bottle|bottles|can|cans|pack|of)\b/g, '').replace(/\b(?:oz|ounces?|fl|shots?)(?= +[a-z])/g, '').replace(/\s+/g, ' ').trim(), dr = Math.round((bl.q || 1) * (full ? 5 : 1) * 100) / 100;
         if (dr > 50) { left.push(p); return; }
@@ -778,6 +778,7 @@
         put({ type: 'supplement', fields: sfld, label: 'Supplement', detail: sp.name + (sp.dose !== undefined ? ', ' + LS.doseWords(sfld.dose, sfld.unit) : ''), itemId: sp.id });
         return;
       }
+      if (dx) p = p.replace(dx[0], dx[1] + ' ').trim();
       var pl = !matchItem(foods, FD.amount(p).rest) && (SD.pill(p) || /\d ?mc?g\b/.test(p) && !known(FD.amount(p).rest.replace(/^(?:i )?(?:just )?(?:took|had) /, '')) && SD.drug(p)); if (pl) { put(pl); return; }
       if (NOTFOOD.test(p) && !matchItem(foods, FD.amount(p).rest)) { left.push(p); other = true; return; }
       // Foods: yours first, then the built-in list when it answers more of the words.

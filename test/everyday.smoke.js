@@ -225,4 +225,13 @@ A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'note'); A.field
   has('readiness', /Readiness score/); has('last hrv', /HRV 50 ms/); has('what’s my resting heart rate', /Resting heart rate (?:5\d bpm)?/); has('last night', /Sleep score/); has('deep sleep', /Deep sleep/);
   ['hrv 50', 'temperature 98.6', 'heart rate 62'].forEach(w => check(w + ' is still logged', !/llplace/.test(search(open(M, 17), w))));
   const A = open(M, 17); search(A, 'hrv'); A.click('llplace', 'HRV'); check('opens the page', /HRV/.test(A.text()) && !A.errors.length, A); }
+// Said as it happens, or still to come. A drink that isn't alcohol counts none. How a medicine feels is never a dose.
+{ const M = base(); LS.saveItem(M, 'supplement', { name: 'Magnesium glycinate', dose: 2, unit: 'capsule', times: ['bedtime'] });
+  const rows = w => search(open(M, 17), w), has = (w, re) => { const h = rows(w), t = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); check(w + ' → ' + t.slice(0, 160), re.test(t) && !/xguess/.test(h)); };
+  has('having a beer', /Beer 1 can .*1 drink/); has('I’m taking a nap', /Nap/); has('taking magnesium', /Magnesium glycinate 2 capsules/); has('im eating a sandwich and chips', /sandwich .*chips/i); has('3 advil right now', /Advil 3 tablets/);
+  ['going for a run', 'about to eat', 'planning to run', 'heading to bed'].forEach(w => has(w, /^ ?Log it when it’s done/));
+  ['protein shake ready to drink', 'oat drink', 'coffee drink', 'greens drink', 'hot drink', 'soft drink', '0% beer', 'huel ready to drink'].forEach(w => check(w + ' counts no alcohol', !/\d drinks?\b/.test(rows(w)))); has('2 mixed drinks', /2 drinks/); has('work drinks', /1 drink/);
+  has('doubled my magnesium', /4 capsules/); has('triple dose of magnesium', /6 capsules/); has('took magnesium twice', /Tap each dose/); has('magnesium 600 mg now', /600 mg/);
+  ['side effects from magnesium', 'magnesium makes me sick', 'lexapro side effects'].forEach(w => { has(w, /Symptoms/); check(w + ' logs no dose', !/xhearlog/.test(rows(w))); });
+  ['magnesium is 3 capsules now', 'i take 3 magnesium now', 'how much magnesium do i take', 'whats my magnesium dose'].forEach(w => check(w + ' opens its page', /data-act="llmed"/.test(rows(w)) && !/xhearlog/.test(rows(w)))); }
 console.log(n + ' everyday logging checks passed');
