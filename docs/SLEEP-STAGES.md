@@ -5,7 +5,7 @@ The ring sends Lumen no sleep stages; its maker works them out in its own app. F
 ## What it reads
 For every half minute of the night: heart rate against the night's own middle and low, how much it varies over 90 seconds to 5 minutes, slow, middle and fast swings (the fast ones follow breathing), how regular the breathing swing is, short jumps in heart rate, and how strongly the hand moved (0x72 `acm`, else 0x6b `level`, else the activity minutes). These are the signals published work on wearables uses (Walch 2019, Altini and Kinnunen 2021, Fonseca 2023). Everything is relative to the same night, so a high or low heart rate as such says nothing.
 
-Three small convolutional networks, taught apart, are averaged. They see about an hour and a half to each side. Afterwards, three minutes or more without a beat while the hand moves is awake, and a doze of 6 minutes between two long spells awake is too (Webster 1982).
+Two small convolutional networks, taught apart, are averaged. Both lean a little toward awake (`lean`), so the totals of a clinic night come out even. They see about an hour and a half to each side. Afterwards, three minutes or more without a beat while the hand moves is awake, and a doze of 6 minutes between two long spells awake is too (Webster 1982).
 
 ## What it was taught on
 - Bitbrain Open Access Sleep, OpenNeuro ds005555 (CC0): 103 nights with a finger pulse sensor, 85 of them with head movement. Stages agreed by three experts.
@@ -14,18 +14,22 @@ Three small convolutional networks, taught apart, are averaged. They see about a
 The two sets disagree about deep sleep: the first has about 5% of sleep, the second about 20%. Light epochs of the first set are therefore only partly held against deep.
 
 ## How well it agrees with the experts
-People left out of teaching, a fifth at a time:
+People left out of teaching, a fifth at a time, from a little before falling asleep to just after waking. How it is now (January 2, 2027, method 2), and the first method on the same test in brackets:
 
-| | Finger sensor nights | Clinic nights |
+| | Finger sensor nights | Clinic nights (movement made up) |
 | --- | --- | --- |
-| Same stage, the middle night | 75% | 76% (movement made up) |
-| Kappa, four stages | 0.57 | 0.62 (movement made up) |
-| Half minutes awake that were found | 73% | |
-| Half minutes asleep kept as asleep | 97% | |
-| Middle miss a night, awake | 10 min | 11 min |
-| Middle miss a night, deep | 41 min | 25 min |
-| Middle miss a night, REM | 13 min | 19 min |
-| Middle miss a night, light | 37 min | 28 min |
+| Same stage, the middle night | 74% (71%) | 75% (75%) |
+| Kappa, four stages | 0.52 (0.48) | 0.61 (0.61) |
+| Half minutes awake that were found | 71% | 76% |
+| Half minutes asleep kept as asleep | 96% | 97% |
+| Middle miss a night, awake | 10 min (10) | 10 min (12) |
+| Middle miss a night, deep | 43 min (50) | 22 min (23) |
+| Middle miss a night, REM | 15 min (16) | 15 min (18) |
+| Middle miss a night, light | 47 min (54) | 30 min (29) |
+| Average lean, awake | +3 min (-5) | -5 min (-14) |
+| Average lean, deep | +36 min (+50) | 0 min (+1) |
+
+What changed: networks 40 wide instead of 24, two instead of three, and the lean from 0.2 to 0.5. Leaning against deep as well raises the finger nights to 76%, but the experts there call almost nothing deep (half of the nights under 2%), so that isn't taken as a fault. Making a stage harder to leave (a Viterbi path) was tried and made it no better. On this test the first method gets 0.48 on finger nights, not the 0.57 first written here.
 
 For comparison, two experts agree on about 82% of half minutes, and the ring's maker reports 76% and kappa 0.65 for its own app on 35 healthy people (Robbins 2024). On 30 watch nights with heart rate only and no beats (Walch, PhysioNet sleep-accel) it does clearly worse and finds far too much time awake, so without beats there is no estimate.
 
