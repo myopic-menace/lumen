@@ -6898,7 +6898,8 @@
   function voiceCard() {
     var v = voiceRes, n = v.items.filter(function (x) { return x.on; }).length;
     var h = '<div class="glass card voicecard"><div class="kicker" style="margin:0 0 6px">Lumen heard</div><p class="heard">“' + esc(v.text) + '”</p>', once = sameTime(v.items);
-    if (once) h += '<p class="small muted">' + esc(cap(once)) + '</p>';
+    var lit = once && !byMeal() && v.items.some(function (x) { return x.on && x.type === 'food' && x.about && mealOrder().some(function (m) { return mealTimes()[m] === x.at.slice(11, 16); }); }); // the time lit below says it
+    if (once && !lit) h += '<p class="small muted">' + esc(cap(once)) + '</p>';
     v.items.forEach(function (x, i) {
       h += '<button class="vrow' + (x.on ? ' on' : '') + '" data-act="lvtog" data-id="' + i + '"><em>' + (x.on ? '✓' : '') + '</em><span><b>' + esc(x.type === 'food' ? foodWhole({ name: x.label }) : heardAs(x)[0]) + '</b><i>' + esc([heardAs(x)[1], x.at && !once ? whenSaid(x) : ''].filter(Boolean).join(' · ')) + '</i></span></button>';
       if (x.est && x.on) h += '<p class="small muted vlike">' + esc(x.like ? 'An estimate, from ' + x.like : 'An estimate') + '</p><div class="chips vsize" role="group" aria-label="How big">' + FSIZE.map(function (z) { return '<button class="chip' + ((x.size || 'usual') === z[0] ? ' on' : '') + '" data-act="lvsize" data-id="' + i + ':' + z[0] + '" aria-pressed="' + ((x.size || 'usual') === z[0]) + '">' + z[1] + '</button>'; }).join('') + '</div>';
