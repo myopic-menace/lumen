@@ -101,7 +101,8 @@ Turkey bacon | 2 | slices | 07973*16 | strip=.5 |
 Oatmeal with fruit and brown sugar | 1 | bowl | 08121*260+19334*14+09040*60 | cup=.8 | porridge
 Granola | 0.5 | cup | 08037*60 | bowl=2 | 
 Granola and yogurt parfait | 1 | cup | 01119*180+08037*40+09316*50 | bowl=1.3 | yogurt parfait
-Cereal with milk | 1 | bowl | 08065*35+01079*180 | cup=.8 | breakfast cereal corn flakes cheerios
+Cereal with milk | 1 | bowl | 08065*35+01079*180 | cup=.8 | breakfast cereal corn flakes cheerios frosted flakes lucky charms special k cinnamon toast crunch froot loops rice krispies
+Raisin bran | 1 | bowl | 08060*59+01079*180 | cup=1 | raisin bran cereal with milk
 Cereal, sweetened, with milk | 1 | bowl | 08048*45+01079*180 | cup=.8 | sugary cereal
 Grits | 1 | cup | 08091*242 | bowl=1.3 | 
 ~Acai bowl | 1 | bowl | 09040*120+09316*80+08037*50+09050*80+19296*14+12061*10 | | smoothie bowl
@@ -350,7 +351,7 @@ Celery sticks | 1 | cup | 11143*101 | stalk=.4 | celery
 Celery with peanut butter | 2 | stalks | 11143*80+16098*32 | stalk=.5 | ants on a log
 Apple with peanut butter | 1 | apple | 09003*182+16098*32 | | apple slices
 Hard-boiled egg | 1 | egg | 01129*50 | | boiled eggs
-Deviled eggs | 2 | halves | 01129*50+04025*8 | half=.5 egg=1 | 
+Deviled eggs | 2 | halves | 01129*50+04025*8 | half=.5 egg=.5 | 
 ~Smoothie, fruit | 1 | medium (16 fl oz) | 09040*100+09316*120+01119*120+09206*150 | small=.75 large=1.5 cup=.5 glass=.75 bottle=1 | strawberry banana smoothie
 ~Smoothie, protein | 1 | medium (16 fl oz) | 09040*100+01079*240+16098*16+14066*30 | small=.75 large=1.5 cup=.5 glass=.75 | 
 
@@ -423,6 +424,34 @@ Rice crispy treat | 1 | square | 19116*18+01001*3+08065*17 | bar=1 | rice krispi
 ## drinks
 Hot chocolate | 1 | cup | 01105*250 | mug=1.3 | hot cocoa
 Chocolate milk | 1 | cup | 01103*250 | glass=1.2 carton=1 | 
+## Plain foods, shots and packets (0.166). Where the chain and maker numbers were read: README.md
+~Five Guys burger | 1 | burger | =840,39,39,43 | little=.64 | hamburger
+~Sweetgreen salad | 1 | bowl | =760,40,60,42 | | sweetgreen bowl harvest bowl
+Hash brown patty | 1 | patty | 21026*53 | | 
+Garlic powder | 1 | tsp | 02020*3.1 | | onion powder
+Garlic | 1 | clove | 11215*3 | | 
+Onion | 1 | medium | 11282*110 | slice=.13 cup=1.45 tbsp=.09 | 
+~Baguette | 1 | baguette | 18029*250 | slice=.08 piece=.25 | 
+~Oysters, raw | 6 | oysters | 15167*84 | | 
+Prunes | 1 | prune | 09291*9.5 | | dried plum
+~Fig bars | 2 | cookies | 18170*28.35 | | fig newtons
+Triscuits | 6 | crackers | 18235*28 | | 
+~Wheat Thins | 16 | crackers | 18232*34 | | 
+~Triple cheeseburger | 1 | burger | =520,32,35,28,1180 | | 
+Lemon | 1 | lemon | 09150*58 | wedge=.125 slice=.1 squeeze=.05 | 
+Lime | 1 | lime | 09159*67 | wedge=.125 slice=.1 squeeze=.05 | 
+Lemon juice | 1 | tbsp | 09152*15.25 | squeeze=.33 splash=.33 cup=16 | 
+Lime juice | 1 | tbsp | 09160*15.4 | squeeze=.33 splash=.33 cup=16 | 
+~Energy gel | 1 | packet (1.1 oz) | =100,0,22,0,60 | gel=1 pouch=1 | gu
+Ginger tea | 1 | cup | 14381*237 | mug=1.2 glass=1 can=1.5 | 
+Ginger, fresh | 1 | tsp | 11216*2 | slice=1 piece=1 | 
+~Lemon bar | 1 | bar | =218,2.6,32,9.4,112 | square=1 piece=1 | 
+~Ginger shot | 1 | shot (2 fl oz) | =25,0,6,0,0 | bottle=1 | 
+~Wheatgrass shot | 1 | shot (1 fl oz) | =15,1,2,0,10 | | 
+~Prebiotic soda | 1 | can (12 fl oz) | =40,0,15,0,30 | glass=1 | poppi olipop
+Tonic water | 1 | can (12 fl oz) | 14155*366 | glass=.67 bottle=1.4 cup=.67 | 
+~Juice pouch | 1 | pouch (6 fl oz) | =50,0,14,0,15 | | capri sun kool aid jammers
+~Bone broth | 1 | cup | =40,9,0.5,0,300 | mug=1.3 bowl=1.5 | 
 Lemonade | 1 | glass (12 fl oz) | 14543*372 | cup=.67 bottle=1.7 can=1 | 
 Sweet tea | 1 | glass (16 fl oz) | 14355*443+19335*34 | cup=.5 bottle=1 large=2 | iced tea sweetened
 Kombucha | 1 | bottle (16 fl oz) | =60,0,14,0 | cup=.5 glass=.75 | 
@@ -546,6 +575,8 @@ Wine, white | 1 | glass (5 fl oz) | 14106*147 | bottle=5 | chardonnay
 ~IPA or strong beer | 1 | can (12 fl oz) | =210,2,18,0 | pint=1.33 bottle=1 glass=1.33 | craft beer
 Light beer | 1 | can (12 fl oz) | 14006*354 | pint=1.33 bottle=1 | beer
 ~Hard seltzer | 1 | can (12 fl oz) | =100,0,2,0 | | white claw truly
+~Cream liqueur | 1 | shot (1.5 fl oz) | 14415*47 | glass=2 | 
+~Soju | 1 | shot (1.5 fl oz) | =50,0,0,0 | glass=1 bottle=8 | 
 Liquor | 1 | shot (1.5 fl oz) | 14037*42 | | vodka whiskey tequila rum gin bourbon
 ~Eggs and bacon | 1 | plate | 01132*122+10862*24 | egg=.5 | bacon and eggs scrambled fried
 ~Burger meal, with fries and a drink | 1 | meal | 21113*218+21238*117+14400*480 | small=.75 large=1.35 | fast food combo value meal hamburger mcdonalds wendys burger king
@@ -644,7 +675,7 @@ Sports drink, zero sugar | 1 | bottle (20 fl oz) | =10,0,1,0 | | gatorade zero p
 Diet soda, caffeine free | 1 | can (12 fl oz) | =0,0,0,0,40 | bottle=1.67 glass=1 | caffeinefree
 ~Non-alcoholic beer | 1 | can (12 fl oz) | =70,1,14,0 | pint=1.33 bottle=1 glass=1.33 | na beer alcohol free near
 ~Long Island iced tea | 1 | drink | =290,0,24,0 | glass=1 floz=.08 | long island
-~Mocktail | 1 | drink | =130,0,32,0 | glass=1 | virgin margarita mojito daiquiri
+~Mocktail | 1 | drink | =130,0,32,0 | glass=1 | virgin margarita mojito daiquiri pina colada
 ~Apple cider | 1 | cup | =120,0,29,0 | mug=1 glass=1.25 | hot warm mulled spiced
 ~Kids meal | 1 | meal | =520,20,62,21 | | happy meal fast food child
 ~Banana split | 1 | split | =620,9,98,23 | | sundae ice cream
