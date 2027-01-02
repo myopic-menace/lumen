@@ -164,6 +164,7 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
   when typed. See [NIGHTLY-TAGS.md](NIGHTLY-TAGS.md).
 - Typed tags can carry minutes ("nap 30 min"). How someone feels, a nap or a trip is never offered as a meal.
 - Typed in the plus: a question is answered from the log or declined, and never offers anything to log (`askRows`, `countRow`).
+  "Last advil" with none logged says so. What the ring fills in ("readiness", "last HRV", "last night") opens its page (`RING_PAGES`, `llplace`).
 - A slip of the thumb is read as the word that was meant (`spell` in voice.js): one letter off from exactly one everyday word, or from a
   long word in the name of a food or supplement of your own. Real words that lie that close (`SOUND`, from the npm list `wordlist-english`),
   every word of the food list and your own names stay as typed. Adding to `SPELL` means adding its real-word neighbors to `SOUND`.
@@ -175,7 +176,8 @@ Every sheet shows one thing at a time (Everett, Jan 1 2027: "still very busy"):
 - Several things typed at once show one to a line. A number after a name is how many ("eggs 2 at 8, toast 1"); after a run it is miles ("ran 3 in 28").
 - A medicine nobody listed is known by its name (`PILLS`) or by the milligrams after it (`drug`). Words that say how often it is taken open its page (`medRows`).
 - Words for the app itself (settings, a note, what's left, "skip weight today") are `cmdRows`. An hour in "delete the 9am huel" picks which one.
-- A dose has plus and minus on its own sheet (`llQOf`), and a symptom has mild, moderate and strong.
+- A dose has plus and minus on its own sheet (`llQOf`), and a symptom has mild, moderate and strong. So does food counted or weighed, "2 eggs", "6 oz" (`llCounted`); one bottle or plate keeps half, one and a half, double. Undo there also puts back its caffeine and alcohol.
+- Change stands beside Undo after one thing is typed or said, as after a tap.
 - An entry opened to change shows what it holds. Empty boxes are in "More details"; a lift's variant, load, sides, effort and note are
   in one fold whose line says what is set. A check-in opens on its sliders and saves as they move; Details has the rest.
 - After a one-tap log on Log, Change sits beside Undo and opens the entry.

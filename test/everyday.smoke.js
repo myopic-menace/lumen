@@ -214,4 +214,24 @@ A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'note'); A.field
   A.click('llfix', c); A.field('ll-day', DAY); A.field('ll-at', '12:00'); A.click('llsev', '3'); check('a symptom says how strong', g(c).severity === 3 && !A.errors.length, A); }
 // On an earlier day a thing said without a time goes at its usual hour, and the row says so before it is logged.
 { const M = base(); for (let i = 1; i < 6; i++) LS.add(M, 'caffeine', { name: 'Coffee', mg: 95 }, { at: ago(i + 1) + 'T07:30' }); const A = open(M, 17); A.click('llstepday', '-1'); A.click('fopen', 'events'); const h = search(A, 'coffee'); check('the usual hour shows', /about 7:30 AM/.test(h), { html: () => h, text: () => h, st: M, errors: [] }); A.click('xhearlog', 'coffee'); A.flush(); check('and is used', live(A).some(e => e.type === 'caffeine' && e.at.slice(0, 16) === ago(1) + 'T07:30') && !A.errors.length, A); }
+// Two beers become three with one tap, and Undo puts the drinks back with them. One thing typed can be changed from its message.
+{ const A = open(base(), 20), fill = q => { A.field('ll-day', DAY); A.field('ll-at', '18:00'); A.field('ll-q', q); }, of = t => live(A).find(e => e.type === t); search(A, '2 beers'); A.click('xhearlog', '2 beers');
+  check('a typed entry can be changed from its message', /data-fix="1"/.test(A.els.toast.innerHTML), A); A.click('llfix', of('food').id); check('counted food shows its number', /id="ll-q"/.test(A.html()) && !/data-act="llx"/.test(A.html()), A);
+  fill('2'); A.click('llstep', 'll-q|1'); check('three cans', of('food').qty === 3 && of('food').drinks === 3 && of('alcohol').drinks === 3 && !A.errors.length, A); A.undo(); check('undo takes the drinks back too', of('food').qty === 2 && of('alcohol').drinks === 2, A); }
+// Something never logged is answered when asked for, and what the ring fills in opens its page. Neither is offered as a meal or a tag.
+{ const M = base(); LS.add(M, 'caffeine', { name: 'Coffee', mg: 95 }, { at: DAY + 'T07:30' }); M.days[DAY] = { src: 'ring', total: 28800, timeInBed: 30000, efficiency: 96, latency: 600, hrv: 50, hrAvg: 54, rhr: 50, bedStart: ago(1) + 'T22:30:00-07:00', bedEnd: DAY + 'T06:50:00-07:00' };
+  const has = (w, re) => { const h = search(open(M, 17), w); check(w, re.test(h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')) && !/xhearlog|xguess|llastag/.test(h), { html: () => h, text: () => h, st: () => M, errors: [] }); };
+  ['last advil', 'last beer', 'last ibuprofen dose', 'last dose of advil', 'last nap', 'last pizza'].forEach(w => has(w, /Nothing logged by that name/)); has('last cup of coffee', /Coffee Today, 7:30 AM/);
+  has('readiness', /Readiness score/); has('last hrv', /HRV 50 ms/); has('what’s my resting heart rate', /Resting heart rate (?:5\d bpm)?/); has('last night', /Sleep score/); has('deep sleep', /Deep sleep/);
+  ['hrv 50', 'temperature 98.6', 'heart rate 62'].forEach(w => check(w + ' is still logged', !/llplace/.test(search(open(M, 17), w))));
+  const A = open(M, 17); search(A, 'hrv'); A.click('llplace', 'HRV'); check('opens the page', /HRV/.test(A.text()) && !A.errors.length, A); }
+// Said as it happens, or still to come. A drink that isn't alcohol counts none. How a medicine feels is never a dose.
+{ const M = base(); LS.saveItem(M, 'supplement', { name: 'Magnesium glycinate', dose: 2, unit: 'capsule', times: ['bedtime'] });
+  const rows = w => search(open(M, 17), w), has = (w, re) => { const h = rows(w), t = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); check(w + ' → ' + t.slice(0, 160), re.test(t) && !/xguess/.test(h)); };
+  has('having a beer', /Beer 1 can .*1 drink/); has('I’m taking a nap', /Nap/); has('taking magnesium', /Magnesium glycinate 2 capsules/); has('im eating a sandwich and chips', /sandwich .*chips/i); has('3 advil right now', /Advil 3 tablets/);
+  ['going for a run', 'about to eat', 'planning to run', 'heading to bed'].forEach(w => has(w, /^ ?Log it when it’s done/));
+  ['protein shake ready to drink', 'oat drink', 'coffee drink', 'greens drink', 'hot drink', 'soft drink', '0% beer', 'huel ready to drink'].forEach(w => check(w + ' counts no alcohol', !/\d drinks?\b/.test(rows(w)))); has('2 mixed drinks', /2 drinks/); has('work drinks', /1 drink/);
+  has('doubled my magnesium', /4 capsules/); has('triple dose of magnesium', /6 capsules/); has('took magnesium twice', /Tap each dose/); has('magnesium 600 mg now', /600 mg/);
+  ['side effects from magnesium', 'magnesium makes me sick', 'lexapro side effects'].forEach(w => { has(w, /Symptoms/); check(w + ' logs no dose', !/xhearlog/.test(rows(w))); });
+  ['magnesium is 3 capsules now', 'i take 3 magnesium now', 'how much magnesium do i take', 'whats my magnesium dose'].forEach(w => check(w + ' opens its page', /data-act="llmed"/.test(rows(w)) && !/xhearlog/.test(rows(w)))); }
 console.log(n + ' everyday logging checks passed');
