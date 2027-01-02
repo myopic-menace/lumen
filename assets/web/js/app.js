@@ -113,6 +113,11 @@
     if (a && a !== document.body && $view.contains && $view.contains(a) && a.scrollIntoView) setTimeout(function () { try { a.scrollIntoView({ block: 'nearest' }); } catch (e) { } }, 30);
   };
   L.back = function () {
+    const inside = tab === 'log' && !!(ll.sheet || flow || rcp), did = backOne();
+    if (inside) sheetFrom();
+    return did;
+  };
+  function backOne() {
     if (askNow) { askNow.close('cancel'); return true; }
     if (dotsClose()) return true;
     if (support) { support = null; render(true); return true; }
@@ -120,7 +125,7 @@
     if (breath && breath.running) { endBreath(false); return true; }
     if (quiz && quiz.step) { keepQuiz(); quiz.step--; render(true); return true; }
     if (overlay()) { closeOverlays(); render(true); return true; }
-    if (tab === 'log' && ll.sheet) { llBack(); sheetFrom(); return true; }
+    if (tab === 'log' && ll.sheet) { llBack(); return true; }
     if (tab === 'log' && repeatTime) { repeatTime = null; render(); return true; }
     if (tab === 'log' && bundle) { bundle = null; render(); return true; }
     if (tab === 'log' && bulk) { bulk = null; render(); return true; }
@@ -145,7 +150,7 @@
     if (dayFrom && tab === dayFrom.at) return dayBack();
     if (tab !== 'today') { go('today'); return true; }
     return false;
-  };
+  }
   L.afterImport = function (o) { if (!blocked) finishImport(o); };
   L.ringProgress = function (m) {
     ringMsg = m;
@@ -2062,6 +2067,12 @@
       go(mb, null, null, true); return; }
     met = met?.from ? { page: met.from, back: met.home, more: met.more } : null;
     tvPick = null; render(true);
+  }
+  // Something to log that is opened from a page of Today or Health: closed, that page is back.
+  function metFrom(a, id) {
+    const from = tab !== 'log' && hereNow(), did = metAct(a, id);
+    if (did && from && tab === 'log' && !dayFrom) dayFrom = Object.assign(from, { at: 'log', sheet: 1 });
+    return did;
   }
   function metAct(a, id) {
     if (/^mgym/.test(a)) return gymAct(a);
@@ -8616,7 +8627,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   function llShut() { ll.kinds = false; if (ll.sheet && ll.sheet.k === 'checkin') ci = null; ll.sheet = null; if (flow === 'events') flowReset(); }
   function llBack() { llLeave(); if (ll.sheet.k === 'checkin') ci = null; ll.sheet = ll.sheet.prev; render(); }
   // A short sheet opened from a page of Health: closed with nothing saved, that page is back.
-  function sheetFrom() { if (!ll.sheet && dayFrom && dayFrom.sheet && dayFrom.at === 'log') dayBack(); }
+  function sheetFrom() { if (tab === 'log' && !ll.sheet && !flow && !rcp && !(S.workout && !wHide) && dayFrom && dayFrom.sheet && dayFrom.at === 'log') dayBack(); }
   function llGo(g) {
     llShut(); var a = g[0], f = { q: qAct, b: briefAct, l: logAct, f: flowAct, x: xAct }[a.charAt(0)]; f(a, g[1]);
   }
@@ -14250,7 +14261,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       if (id === 'check') { metAct('mopen', 'checks'); return true; }
       if (id === 'blood') safetyAct('labs');
       // The same short sheets the plus on Log opens.
-      else if (MSHEET[id]) { const from = hereNow(); openLogDay(today()); llOpen(MSHEET[id]); dayFrom = Object.assign(from, { at: 'log', sheet: 1 }); render(); }
+      else if (MSHEET[id]) { openLogDay(today()); llOpen(MSHEET[id]); render(); }
       else if (id === 'teeth') L.runAction('careoral');
       else if (id === 'sleep') metAct('mopen', 'tonight');
       else { openLogDay(today()); wHide = false; flowAct('fopen', { str: 'move', food: 'food' }[id] || 'checkin'); render(); }
@@ -14611,11 +14622,11 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     if (/^(feelsleep|feelmood|feelclear|fcitag)$/.test(feel)) { feelAct(feel,b.getAttribute('data-id')); return; }
     if (b.hasAttribute('data-act') && /^b[a-z]+$/.test(b.getAttribute('data-act')) && briefAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^v[a-z]+$/.test(b.getAttribute('data-act')) && trendAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
-    if (b.hasAttribute('data-act') && /^m[a-z]+$/.test(b.getAttribute('data-act')) && metAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
+    if (b.hasAttribute('data-act') && /^m[a-z]+$/.test(b.getAttribute('data-act')) && metFrom(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^l[a-z]+$/.test(b.getAttribute('data-act')) && logAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     // Today's Cycle card and GLP-1 row open their pages under Log, on today.
     if (feel === 'flow' && /^(cycle|glp)$/.test(b.getAttribute('data-id') || '')) { openLogDay(today()); wHide = false; flowAct('fopen', b.getAttribute('data-id')); render(); return; }
-    if (b.hasAttribute('data-act') && /^f[a-z]+$/.test(b.getAttribute('data-act')) && flowAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
+    if (b.hasAttribute('data-act') && /^f[a-z]+$/.test(b.getAttribute('data-act')) && flowAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) { if (b.getAttribute('data-act') === 'fback') sheetFrom(); return; }
     if (b.hasAttribute('data-act') && /^aw[a-z]+$/.test(b.getAttribute('data-act')) && awayAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^na[a-z]+$/.test(b.getAttribute('data-act')) && naAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
     if (b.hasAttribute('data-act') && /^q[a-z]+$/.test(b.getAttribute('data-act')) && qAct(b.getAttribute('data-act'), b.getAttribute('data-id'))) return;
