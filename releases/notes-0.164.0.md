@@ -15,6 +15,7 @@
 - Oxygen dips at night are counted a new way, checked against sleep clinic nights. Dips from before start fresh.
 - Sleep stages agree better with sleep lab experts. Nights still on the phone are estimated again.
 - Falling back asleep in the morning counts right away, not an hour after you get up.
+- A quiet evening on the sofa no longer counts as bedtime.
 - A very short night, under 3 hours, is saved when the ring shows you were up the rest of it.
 - Daytime heart rate no longer drops to 50 or 60 for five minutes when your hand was moving.
 - The Steps page says when your phone missed some.
