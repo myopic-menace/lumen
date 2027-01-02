@@ -246,9 +246,16 @@ public class MainActivity extends Activity {
             ArrayList<?> l = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             if (l != null) for (Object o : l) if (o instanceof Uri) uris.add((Uri) o);
         }
+        // Only a file another app hands over. Not a path, and not Lumen's own provider: those would name Lumen's private files.
+        for (java.util.Iterator<Uri> i = uris.iterator(); i.hasNext(); ) if (!handedOver(i.next())) i.remove();
         if (uris.isEmpty()) return;
         intent.setAction(Intent.ACTION_MAIN); // don't import again on recreate
         Steady.run(this, io, "Bringing in files", new Runnable() { @Override public void run() { deliverImport(stage(uris).toString()); } });
+    }
+
+    private boolean handedOver(Uri u) {
+        String from = u.getAuthority();
+        return "content".equals(u.getScheme()) && from != null && !from.substring(from.lastIndexOf('@') + 1).startsWith(getPackageName());
     }
 
     private void deliverImport(String r) {
@@ -914,7 +921,7 @@ public class MainActivity extends Activity {
                 return launch(a.getInt("cb"), REQ_KEYSAVE, i);
             }
             case "ringKeyRestore": {
-                if (Secrets.has(this, RingLink.KEY)) throw new IllegalStateException("Lumen already has a key for a ring.");
+                if (Secrets.works(this, RingLink.KEY)) throw new IllegalStateException("Lumen already has a key for a ring.");
                 return launch(a.getInt("cb"), REQ_KEYOPEN, open(false));
             }
             case "shareText": {
@@ -973,6 +980,8 @@ public class MainActivity extends Activity {
                 }
                 return "{\"ok\":true}";
             }
+            // The records are about to be replaced or deleted: the next folder write keeps a copy of what is there first.
+            case "keepExport": { JSONObject st = settings(); st.put("keepNext", true); saveSettings(st); return "{\"ok\":true}"; }
             case "exportFolder": {
                 // auto: the quiet write after each change. It never opens the folder picker.
                 final JSONArray files = a.getJSONArray("files");
@@ -999,7 +1008,7 @@ public class MainActivity extends Activity {
                 } });
                 return "{\"ok\":true}";
             }
-            case "vaultStatus": o.put("set", Vault.has(this)); return o.toString();
+            case "vaultStatus": o.put("set", Vault.ready(this)); return o.toString();
             case "vaultSet": {
                 final int cb = a.getInt("cb"); final String pass = a.getString("pass");
                 io.execute(new Runnable() { @Override public void run() {
@@ -1280,7 +1289,7 @@ public class MainActivity extends Activity {
         if (k.optInt("lumenRingKey") != 1 || !hex.matches("[0-9a-f]{32}")) throw new IOException("That file is not a Lumen ring key.");
         synchronized (this) {
             if (ringBusy) throw new IOException("The ring is busy. Try again in a moment.");
-            if (Secrets.has(this, RingLink.KEY)) throw new IOException("Lumen already has a key for a ring.");
+            if (Secrets.works(this, RingLink.KEY)) throw new IOException("Lumen already has a key for a ring.");
             String ad = k.optString("address", "");
             if (android.bluetooth.BluetoothAdapter.checkBluetoothAddress(ad)) RingLink.write(this, "address", ad);
             RingLink.write(this, "keySaved", String.valueOf(System.currentTimeMillis()));
@@ -1364,7 +1373,9 @@ public class MainActivity extends Activity {
     }
 
     /* fresh: a folder just chosen. A Lumen file already in it may be the only copy of an older phone's records, so it is
-       copied to a name of its own before this phone's file takes its place. If that fails, nothing is written there. */
+       copied to a name of its own before this phone's file takes its place. If that fails, nothing is written there.
+       The same for the sealed copy, which may hold the only key to the ring, and after the records here were deleted or
+       replaced (keepExport). */
     private void writeExport(int cb, Uri tree, JSONArray files, boolean fresh) {
         try {
             if (files == null) throw new IOException("Nothing to export");
@@ -1375,11 +1386,12 @@ public class MainActivity extends Activity {
                 while (c != null && c.moveToNext()) existing.put(c.getString(1), DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)));
             }
             String kept = null;
-            for (int i = 0; fresh && files.length() > i; i++) {
-                String name = files.getJSONObject(i).getString("name");
-                Uri was = existing.get(name);
-                if (was == null) continue;
-                try { kept = keepCopy(dirDoc, was, name, existing); }
+            boolean keep = fresh || settings().optBoolean("keepNext");
+            if (keep) {
+                List<String> names = new ArrayList<>();
+                for (int i = 0; i < files.length(); i++) names.add(files.getJSONObject(i).getString("name"));
+                if (Vault.has(this)) names.add(Vault.NAME);
+                try { kept = Keep.copies(new Folder(dirDoc, existing), names, new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date())); }
                 catch (Exception e) {
                     JSONObject st = settings(); st.remove("tree"); st.remove("treeName"); saveSettings(st);
                     throw new IOException("This folder already has a Lumen file, and Lumen couldn't keep a copy of it. Choose an empty folder.");
@@ -1413,6 +1425,7 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { App.logError(this, "vault: " + e); res.put("vaultError", e.getMessage()); }
             }
             if (bad != null) throw bad;
+            if (keep) { JSONObject st = settings(); st.remove("keepNext"); saveSettings(st); }
             res.put("files", files.length());
             if (kept != null) res.put("kept", kept);
             res.put("folder", settings().optString("treeName", "the folder"));
@@ -1420,24 +1433,27 @@ public class MainActivity extends Activity {
         } catch (Exception e) { App.logError(this, "export: " + e); callback(cb, err(e)); }
     }
 
-    /* A copy beside the file: "lumen-data-before-2027-01-01.json", numbered when that name is taken. Its name, or null for an empty file. */
-    private String keepCopy(Uri dirDoc, Uri was, String name, Map<String, Uri> existing) throws Exception {
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        try (InputStream in = getContentResolver().openInputStream(was)) {
-            if (in == null) throw new IOException("Could not read " + name);
-            copy(in, bo, 200L * 1024 * 1024);
+    /* The chosen folder, as Keep sees it. */
+    private final class Folder implements Keep.Place {
+        private final Uri dir; private final Map<String, Uri> existing;
+        Folder(Uri dir, Map<String, Uri> existing) { this.dir = dir; this.existing = existing; }
+        @Override public boolean has(String name) { return existing.containsKey(name); }
+        @Override public byte[] read(String name) throws IOException {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            try (InputStream in = getContentResolver().openInputStream(existing.get(name))) {
+                if (in == null) throw new IOException("Could not read " + name);
+                copy(in, bo, 200L * 1024 * 1024);
+            }
+            return bo.toByteArray();
         }
-        if (bo.size() == 0) return null;
-        int dot = name.lastIndexOf('.');
-        String stem = name.substring(0, dot) + "-before-" + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()), to = stem + name.substring(dot);
-        for (int n = 2; existing.containsKey(to); n++) to = stem + "-" + n + name.substring(dot);
-        Uri doc = DocumentsContract.createDocument(getContentResolver(), dirDoc, "application/json", to);
-        if (doc == null) throw new IOException("Could not create " + to);
-        try (OutputStream os = getContentResolver().openOutputStream(doc, "wt")) {
-            if (os == null) throw new IOException("Could not write " + to);
-            bo.writeTo(os);
+        @Override public void make(String name, byte[] text) throws IOException {
+            Uri doc = DocumentsContract.createDocument(getContentResolver(), dir, name.endsWith(".json") ? "application/json" : "application/octet-stream", name);
+            if (doc == null) throw new IOException("Could not create " + name);
+            try (OutputStream os = getContentResolver().openOutputStream(doc, "wt")) {
+                if (os == null) throw new IOException("Could not write " + name);
+                os.write(text);
+            }
         }
-        return to;
     }
 
     private static Intent open(boolean multiple) {

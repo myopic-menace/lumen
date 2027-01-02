@@ -80,3 +80,8 @@ lift.workout = { kind: 'strength', t0: at('12:00').clock.now - 6e5, i: 0, ex: [{
 a = app(lift, at('12:00')); a.tab('today'); assert.match(a.text(), /Back to your workout/); a.click('mgymgo'); assert.match(a.text(), /Leg press/); a.click('fwend');
 assert.match(a.text(), /No sets done.*Keep going.*Discard/); assert.doesNotMatch(a.text(), /Save workout/); a.tab('today'); assert.match(a.text(), /Save your workout/); assert.deepEqual(a.errors, []);
 console.log('everyday-find: workout under way ok');
+
+// 11. An older day is its date under its weekday, each said once (a long weekday broke in the middle beside Today).
+a = app(LS.migrate({ days: days('heart') }), at('12:00')); a.tab('today'); a.click('prev'); assert.match(a.html(), /<\/span>Yesterday<\/h1>/); a.click('prev');
+assert.match(a.html(), /<h1><span class="sub ck">Tuesday<\/span><span class="dh-date">Dec 29<\/span><\/h1>/); a.click('totoday'); assert.match(a.html(), /<\/span>Today<\/h1>/); assert.deepEqual(a.errors, []);
+console.log('everyday-find: an older day ok');

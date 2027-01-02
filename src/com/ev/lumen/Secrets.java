@@ -69,4 +69,7 @@ final class Secrets {
     }
 
     static boolean has(Context c, String name) { return file(c, name).isFile(); }
+    /* A phone-to-phone move copies these files but never the keystore key they were sealed with, so there is a file that
+       can't be opened again. Anything that would put a secret back asks this, not has(). */
+    static boolean works(Context c, String name) { return has(c, name) && get(c, name) != null; }
 }
