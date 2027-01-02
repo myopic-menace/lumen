@@ -100,6 +100,8 @@ public final class Background extends BroadcastReceiver {
         SensorManager sm = c.getSystemService(SensorManager.class);
         return sm == null ? null : sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
     }
+    /* A workout started in Lumen is going on. */
+    static boolean busy(Context c) { return cfg(c).optLong("busyUntil", 0) > System.currentTimeMillis(); }
     static int minuteOfDay(long t) { Calendar k = Calendar.getInstance(); k.setTimeInMillis(t); return k.get(Calendar.HOUR_OF_DAY) * 60 + k.get(Calendar.MINUTE); }
     static boolean inHours(JSONObject mv, long t) {
         int m = minuteOfDay(t), from = mv.optInt("from", 540), to = mv.optInt("to", 1260);
@@ -348,7 +350,7 @@ public final class Background extends BroadcastReceiver {
         int bpm = hr.optInt("bpm", 0);
         if (!hr.optBoolean("alert") || bpm <= 0) return;
         long now = System.currentTimeMillis();
-        if (cfg(c).optLong("busyUntil", 0) > now) return;
+        if (busy(c)) return;
         JSONObject st = Phone.readJson(c, "hralert.json");
         if (now - st.optLong("last", 0) < 2 * 3600000L) return;
         int seen = DayHr.check(RingLink.lastEvents(c), now / 1000, bpm);

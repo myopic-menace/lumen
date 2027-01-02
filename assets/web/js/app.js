@@ -260,11 +260,12 @@
     saveT = setTimeout(flush, 400); // a hidden page gets no frames
     return true;
   }
-  function persistState(state) {
+  function persistState(state, all) {
     var t = JSON.stringify(state);
     if (hasNative()) {
+      if (all) readNative(); // a restore replaces whatever is there, also what the page in the background saved
       var N = window.LumenNative, saved = N.saveState ? JSON.parse(N.saveState(nativeTok, t) || 'null') : call('saveState', { state: t });
-      if (!saved || !saved.ok) throw new Error(saved && saved.error || 'Phone storage did not confirm the save');
+      if (!saved || !saved.ok) { var no = new Error(saved && saved.error || 'Phone storage did not confirm the save'); no.behind = !!(saved && saved.behind); throw no; }
     } else localStorage.setItem('lumen.state', t);
   }
   function acknowledgeActions() {
@@ -284,8 +285,10 @@
     if (!restoring && !S.sample) try { RT.note(S, today()); } catch (e) { }
     if (!restoring && !S.sample) try { WK.settle(S, LS, today()); burnNow(); } catch (e) { }
     try {
-      persistState(S);
+      persistState(S, restoring);
     } catch (e) {
+      // While this page was hidden the one in the background saved more: go on from its records, never over them.
+      if (e.behind && !restoring) { retryWrite = false; reloadState(); return false; }
       // Replacement snapshots are rolled back by the caller and must never be retried.
       if (!restoring) {
         retryWrite = true;
@@ -458,7 +461,7 @@
       var o = JSON.parse(reply.state); validateShape(o);
       S = LS.migrate(Object.assign(blank(), o));
       cache = {}; rmC = null; bedC = null;
-      render();
+      keepInputs(true); // something half typed stays
       return true;
     } catch (e) { try { call('logError', { msg: 'reload after summary: ' + e.message }); } catch (x) { } return false; }
   }
@@ -12025,7 +12028,9 @@
           // Once: stage estimates for the nights still on the phone that were saved without one. Nothing else of them changes.
           if (SG && S.stagesRead !== SG.HOW) { try { RG.addStages(S.days, redo || !since ? out.days : RG.build(t, calWeight().kg, 0).days); S.stagesRead = SG.HOW; } catch (e) { } }
           if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
-          if (!saveNow()) { S = original; LS.touch(); cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
+          var mine = S;
+          if (!saveNow()) { if (S === mine) S = original; LS.touch(); // else: newer records were read instead
+            cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;
         }
         var ack = call('ringSaved', { transfer: transfer, prune: committed });
@@ -12615,7 +12620,7 @@
         next.widgetApplied = pending.items.map(a => a.actionId);
       }
       keepExport();
-      persistState(next);
+      persistState(next, true);
     } catch (e) {
       toast('Could not delete records. '+e.message); return;
     }

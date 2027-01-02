@@ -62,6 +62,8 @@ final class BgScore {
     /* say: the morning summary is on, so its one notification is posted. Without it the records and the widgets are
        brought up to date and nothing is said. */
     static void run(final Context c, final boolean say, final Done done) {
+        // A workout runs in Lumen's own page, which goes on saving while the phone is locked: this one waits until it is over.
+        if (Background.busy(c)) { done.done(say); return; }
         // The morning read and a daytime read can end together; one page is enough.
         if (!running.compareAndSet(false, true)) { done.done(say); return; }
         ranAt = android.os.SystemClock.elapsedRealtime();
@@ -175,7 +177,7 @@ final class BgScore {
             synchronized (DISK) {
                 if (appOnScreen || read != appSaves) throw new Exception(BEHIND);
                 new StateDisk(c.getFilesDir()).write(state);
-                savedAt = System.currentTimeMillis();
+                savedAt = Math.max(savedAt + 1, System.currentTimeMillis()); // also when the clock was set back
             }
         }
 
