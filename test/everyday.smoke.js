@@ -211,4 +211,6 @@ A = open(base()); A.click('fopen', 'events'); A.click('llkind', 'note'); A.field
   A.click('llfix', a); fill(''); A.click('llstep', 'll-q|1'); check('a dose with no amount takes one', g(a).dose === 1 && g(a).unit === 'tablet' && !A.errors.length, A); A.click('llshut');
   A.click('llfix', b); fill('50'); A.click('llstep', 'll-q|5'); check('a strength moves in steps', g(b).dose === 55 && g(b).unit === 'mg', A); A.undo(); check('and back', g(b).dose === 50, A); A.click('llshut');
   A.click('llfix', c); A.field('ll-day', DAY); A.field('ll-at', '12:00'); A.click('llsev', '3'); check('a symptom says how strong', g(c).severity === 3 && !A.errors.length, A); }
+// On an earlier day a thing said without a time goes at its usual hour, and the row says so before it is logged.
+{ const M = base(); for (let i = 1; i < 6; i++) LS.add(M, 'caffeine', { name: 'Coffee', mg: 95 }, { at: ago(i + 1) + 'T07:30' }); const A = open(M, 17); A.click('llstepday', '-1'); A.click('fopen', 'events'); const h = search(A, 'coffee'); check('the usual hour shows', /about 7:30 AM/.test(h), { html: () => h, text: () => h, st: M, errors: [] }); A.click('xhearlog', 'coffee'); A.flush(); check('and is used', live(A).some(e => e.type === 'caffeine' && e.at.slice(0, 16) === ago(1) + 'T07:30') && !A.errors.length, A); }
 console.log(n + ' everyday logging checks passed');

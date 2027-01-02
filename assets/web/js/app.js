@@ -6919,6 +6919,11 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     });
     // On a day gone by, food without a time takes the meal that day is missing, dinner first, and says "about".
     if (d < today()) r.items.forEach(function (x) { if (x.type === 'food' && !x.at) { var m = flow === 'food' && foodMeal || r.named || mealMissing(d); x.fields.meal = m; x.at = flow === 'food' && flowAt || LS.stampFor(S, d, mealTimes()[m]); x.about = true; } });
+    // Anything else goes at its usual hour, and says so: a weight at seven, never at noon unseen.
+    if (d < today()) r.items.forEach(function (x) {
+      if (x.at || x.type === 'dailyTag') return; var f = x.fields, n = String(f.activity || f.name || f.exercise || f.site || '').toLowerCase(), l = LS.ofType(S, x.type === 'bp' ? 'metric' : x.type).filter(function (e) { return x.type === 'bp' ? BP.side(e) === 's' : !n || String(e.activity || e.name || e.exercise || e.site || '').toLowerCase() === n; }).slice(-15).map(function (e) { return e.at.slice(11, 16); }).sort();
+      x.at = LS.stampFor(S, d, l.length > 2 ? l[l.length >> 1] : '12:00'); x.about = true;
+    });
     return r;
   }
   /* ----- 0.134: food logged roughly. An estimate is marked by its db and always reads "about". ----- */
