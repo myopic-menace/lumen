@@ -116,3 +116,13 @@ const pz = JSON.parse(JSON.stringify(pu)); pz.log.forEach(e => { if (e.type === 
 const tipAt = open(pz, '12:00', ht), rz = open(pz, '12:00', x => x.click('mopen', 'roadmap')); assert.match(rz, /Count your push-ups/); assert.match(tipAt, /minutes of cardio this week/);
 assert.doesNotMatch(tipAt.slice(tipAt.indexOf('minutes of cardio')).split('Movement points')[0], /(Today|Tonight), 5:00/i);
 console.log('advice: round six ok');
+// 22. The morning summary and the widget name the day's own session, rest on a day that looks ill, and never last night's food for breakfast.
+(async () => {
+  const sum = async (s, f) => { let got, wid; s.bg = Object.assign({}, s.bg, { morning: { on: true, summary: true, at: 400 } });
+    const b = app(JSON.parse(JSON.stringify(s)), Object.assign(at('07:20'), { native: true, hc: true, ring: { paired: true, battery: 80, lastSync: Date.parse(T + 'T07:10') }, answer: (m, x) => { if (m === 'summaryDone') got = x; if (m === 'setWidget') wid = x.data; if (/summaryDone|setWidget|setReminders/.test(m)) return { ok: true }; } }));
+    b.ctx.fetch = () => Promise.resolve({ ok: true, text: () => Promise.resolve('') }); b.ctx.__lumenBg('T'); for (let k = 0; k < 30; k++) { await new Promise(q => setImmediate(q)); b.flush(); } return { text: got.text, next: wid && wid.next }; };
+  const late = h => { const s = state(); s.goals = { weightLb: 170 }; s.heightCm = 178; for (let i = 1; i < 12; i++) LS.add(s, 'food', { name: 'Pizza', qty: 1, unit: 'slice', kcal: 900 }, { at: SC.addDays(T, -i) + 'T' + h }); LS.saveItem(s, 'food', { name: 'Pizza', kcal: 900, unit: 'slice', lastUsed: SC.addDays(T, -1) }); s.longPlan = { ask: { heart: 'n', signs: 'n' } }; return s; };
+  const sickText = (await sum(state(60, sickNight))).text; assert.match(sickText, /illness.* · Rest today$/); assert.doesNotMatch(sickText, /Next:/);
+  const day = await sum(late('20:00')); assert.match(day.text, /Next: .*(minutes|strength)/); assert.doesNotMatch(day.text + JSON.stringify(day.next || ''), /Pizza/);
+  console.log('advice: round seven ok');
+})().catch(e => { console.error(e); process.exit(1); });

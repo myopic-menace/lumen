@@ -1105,8 +1105,10 @@
     bits.push(nightText(r) + napTxt(r));
     var db = SC.debt(S.days, d, sleepNeedH(d));
     if (db && db.min >= DEBT_SAY) bits.push(SC.hm(db.min * 60) + ' sleep debt');
-    var n = null; try { n = nextAction(); } catch (e) { n = null; }
-    if (n && n.text) bits.push('Next: ' + n.text);
+    var n = null, rest = false; try { rest = !!ill || unwell(d) || !!restWord(d); } catch (e) { }
+    // The day's own step says more than "Morning check-in", which waits on Today anyway.
+    try { n = rest ? null : nextAction(); if (n && n.act === 'qstart' && n.id === 'morning') n = roadStepNow() || n; } catch (e) { n = null; }
+    if (rest) bits.push('Rest today'); else if (n && n.text) bits.push('Next: ' + n.text);
     return { title: title, text: bits.join(' · ') };
   }
   // Today's daytime stress line: minutes that looked like stress or recovery while still. '' without data.
@@ -6061,7 +6063,7 @@
     if (B.morning.on && !paired) sw += needRing;
     // 0.37: one notification after the morning read with sleep, readiness and the next step. Off until switched on.
     sw += toggle('xalsum', !!(B.morning.on && B.morning.summary), 'Morning summary', 'Sleep, readiness and your one next step, after the morning read. It is worked out on this phone the same way as Today. Turning it on also turns on the morning read.');
-    if (!S.sample) sw += toggle('xalweek', sundayOn(), 'Your week, on Sunday', 'Sunday at 10 AM: what got better, and your one next step.');
+    if (!S.sample) sw += toggle('xalweek', sundayOn(), 'Your week, on Sunday', 'Sunday at 10 AM: what changed, and your one next step.');
     if (S.checks && !S.sample) sw += toggle('xalcheck', S.checks.remind !== false, 'When a checkup comes due', 'Once, at 10 AM that day. It doesn’t repeat.');
     sw += toggle('xalhr', !!B.hr.on, 'Heart rate up while still', 'Offers two minutes of slow breathing when it stays high. A short ring read every 30 minutes between the hours you set. When your heart rate has stayed well above your own still normal for 15 minutes or more while you weren\'t moving, one notification comes, at most once every two hours. The level comes from your own readings and moves as your normal changes. The same reads give daytime stress and restorative time.');
     if (B.hr.on && !paired) sw += needRing;
@@ -7786,6 +7788,18 @@
   }
   function neverKeys() { return Object.keys(S.neverSuggest || {}).filter(function (k) { return neverCan(k) && S.neverSuggest[k] && typeof S.neverSuggest[k].at === 'string'; }).sort(function (a, b) { return S.neverSuggest[b].at.localeCompare(S.neverSuggest[a].at) || a.localeCompare(b); }); }
   function neverTips() { var o = {}; neverKeys().forEach(function (k) { if (k.indexOf('tip:') === 0) o[k.slice(4)] = 1; }); return o; }
+  function roadStepNow() {
+    var night = null, now = new Date(); try { night = { wind: QZ.windDown(S, today()).at, bed: bedNow().target }; } catch (e) { night = null; }
+    return roadNext(now.getHours() * 60 + now.getMinutes(), night);
+  }
+  // A food they have mostly in the morning: last night's pizza is no breakfast.
+  function morningFood() {
+    var since = SC.addDays(today(), -30);
+    return LS.quick(S, 'food', 6).filter(function (x) {
+      var k = String(x.name).toLowerCase(), at = LS.ofType(S, 'food').filter(function (e) { return e.day >= since && String(e.name || '').toLowerCase() === k; }).map(function (e) { return clockOf(e.at); });
+      return at.length ? at.filter(function (m) { return m >= 240 && m < 690; }).length * 2 > at.length : x.fav;
+    })[0];
+  }
   function nextAction(onToday) {
     var o, ok = function (x) { return !nextSkipped(x); };
     var d = HB.today(S), hr = new Date().getHours();
@@ -7811,11 +7825,12 @@
     // 0.75.1: training keeps to its own part of the day (RM.fitsNow), so evenings stay for winding down.
     if (onToday) {
       if ((o = calmNext(false, 'breathe')) && ok(o)) return o;
-      let night = null; try { night = { wind: QZ.windDown(S, today()).at, bed: bedNow().target }; } catch (e) { night = null; }
-      o = roadNext(hr * 60 + new Date().getMinutes(), night); if (o && ok(o)) return o;
+      o = roadStepNow(); if (o && ok(o)) return o;
       if ((o = balNext()) && ok(o)) return o;
       if ((o = calmNext(false, 'outside')) && ok(o)) return o;
     }
+    // The widget and the morning summary name the same session as Today, never a smaller thing beside it.
+    else if (!S.sample && !unwell(today()) && (o = roadStepNow()) && ok(o)) return o;
     var mode = dayMode(), late = nearBed(), tnx = mode === 'push' && !late && !unwell(today()) ? trainingDue() : null;
     if (tnx) if (ok(o = { text: tnx.name, sub: 'Push day · ' + tnx.word + ' · ' + tnx.plan, act: 'bquick', id: 'move', btn: 'Start' })) return o;
     var pg = OP.plan(S, d), kc = calNow(S.days[d], d);
@@ -7825,7 +7840,7 @@
       var fl = QZ.floor(S, d).filter(function (x) { return !x.done; })[0];
       if (fl) if (ok(o = { text: fl.label, sub: 'Daily floor · minimum viable day', act: 'qfloor', id: fl.k, btn: 'Go' })) return o;
     }
-    var s = LS.summary(S, d), fd = FY.settings(S), fav = fd.mode === 'times' && fd.routines.length ? null : LS.quick(S, 'food', 1)[0]; // food at set times has its own card
+    var s = LS.summary(S, d), fd = FY.settings(S), fav = fd.mode === 'times' && fd.routines.length ? null : morningFood(); // food at set times has its own card
     if (fav && s.foods === 0 && hr >= 6 && hr < 11) if (ok(o = { text: 'Log ' + fav.name, sub: 'One tap, at the time you tap', act: 'nafood', id: fav.id, btn: 'Log it' })) return o;
     if (!s.checkedIn && (S.quizDone || {}).morning !== d) if (ok(o = { text: 'How do you feel?', sub: 'Quick check-in: energy and stress', act: 'nacheck', id: '', btn: 'Check in' })) return o;
     return null;
@@ -14151,7 +14166,7 @@
     var out = [], c = calToday();
     for (var i = 0; i < REMIND_DAYS; i++) {
       var d = SC.addDays(c, i), p = d.split('-'), at = new Date(+p[0], +p[1] - 1, +p[2], 10, 0).getTime();
-      if (isSunday(d) && at > now && S.wholeSeen !== d) out.push({ at: at, key: 'sun:' + d, act: 'whole', title: 'Your week in health', text: 'See what got better, and your one next step.' });
+      if (isSunday(d) && at > now && S.wholeSeen !== d) out.push({ at: at, key: 'sun:' + d, act: 'whole', title: 'Your week in health', text: 'See what changed, and your one next step.' });
     }
     return out;
   }
