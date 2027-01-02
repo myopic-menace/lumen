@@ -10953,15 +10953,15 @@
       else h += '<p class="hrrange">Add your age in Settings to see your zones.</p>';
     } else {
       // Says which of these it is: waiting for a sync, looking, lost for a moment, or a ring that has given nothing at all.
-      var err = /^error/.test(st), had = !!(w.hr && w.hr.length), quiet = liveSt && liveSt.quiet || 0, none = st === 'live' && !had && quiet >= 60, dev = liveFrom(w),
-        say = err ? ['No heart rate from the ' + dev, (st.slice(7) || 'The ' + dev + ' did not answer.') + (/settings\.$/.test(st) ? '' : ' Lumen keeps trying.')] : st === 'ended' ? ['Live heart rate ended', 'Your workout is still recording.'] :
+      var err = /^error/.test(st), had = !!(w.hr && w.hr.length), quiet = liveSt && liveSt.quiet || 0, none = st === 'live' && !had && quiet >= 60, dev = liveFrom(w), off = err && /Bluetooth is off/.test(st),
+        say = off ? ['Bluetooth is off', 'Your workout is still recording.'] : err ? ['No heart rate from the ' + dev, (st.slice(7) || 'The ' + dev + ' did not answer.') + (/settings\.$/.test(st) ? '' : ' Lumen keeps trying.')] : st === 'ended' ? ['Live heart rate ended', 'Your workout is still recording.'] :
         st === 'waiting' ? ['Finishing the ring sync', 'Heart rate starts by itself right after. Your workout is already recording.'] :
         st === 'looking' || dev === 'strap' && st === 'connecting' ? ['Looking for your strap', 'Your workout is already recording.'] :
         st === 'nostrap' ? ['Strap not found', 'Wet the pads and check the fit. Lumen keeps looking.'] :
         none ? ['No heart rate from the ' + dev + ' yet', dev === 'strap' ? 'It is connected but gives no number. Wet the pads and pull it snug.' : 'It is connected but gives no number. Lumen keeps starting it over. Check that the ring is snug.'] :
         st === 'live' && !had ? ['Finding your heart rate', 'This can take a minute. Your workout is already recording.'] :
         st === 'live' ? ['No clear heart rate right now', (dev === 'strap' ? 'Wet the strap’s pads if this lasts.' : 'Rest your hand lightly instead of gripping.') + ' Your workout is still recording.'] : ['Connecting to the ring', 'Your workout is already recording.'];
-      h = '<div class="hrnone"><b>' + say[0] + '</b><p>' + esc(say[1]) + '</p>' + (err || none || st === 'ended' || st === 'live' && quiet >= 60 ? '<button class="linkbtn" data-act="fwhr">Try again</button>' : '') + '</div>';
+      h = '<div class="hrnone"><b>' + say[0] + '</b><p>' + esc(say[1]) + '</p>' + (err || none || st === 'ended' || st === 'live' && quiet >= 60 ? '<button class="linkbtn" data-act="' + (off ? 'fwhrbt">Turn it on' : 'fwhr">Try again') + '</button>' : '') + '</div>';
     }
     if (R) h += '<div class="hrstrip" aria-hidden="true">' + ZHUE.map(function (c, i) { return '<i style="background:' + c + '"' + (z === i + 1 ? ' class="on"' : '') + '></i>'; }).join('') +
       ZHUE.map(function (c, i) { return '<span' + (z === i + 1 ? ' class="on"' : '') + '>' + (i + 1) + '</span>'; }).join('') + (z ? '<em style="left:' + (Math.max(0, Math.min(1, (b / max - 0.5) / 0.5)) * 100).toFixed(1) + '%"></em>' : '') + '</div>';
@@ -11347,7 +11347,7 @@
   function recNow(w, now) { return w.kind === 'cardio' && w.endAt && w.hrEx ? ZN.recovery(w.hr, w.endAt, ZN.maxHr(S), now) : { no: 'easy' }; }
   function recSay(w, now) {
     var r = recNow(w, now); if (r.no === 'easy') return '';
-    if (r.no === 'wait') { var left = Math.max(0, Math.ceil((w.endAt + 60000 - now) / 1000)); return '<b>' + (left ? 'Stand still for ' + left + ' seconds' : 'One moment') + '</b><span>Lumen measures how far your heart rate falls in the first minute, from ' + r.from + '. Walk slowly instead if you feel dizzy. Save sooner if you like.</span>'; }
+    if (r.no === 'wait') { var left = Math.max(0, Math.ceil((w.endAt + 60000 - now) / 1000)); return '<b>' + (left ? 'Stand still for ' + left + ' seconds' : 'One moment') + '</b><span>From ' + r.from + ' bpm. Dizzy? Walk slowly.</span>'; }
     if (r.no) return now - w.endAt > 68000 && now - w.endAt < 10 * 60000 && ZN.recovery(w.hr, w.endAt, ZN.maxHr(S), w.endAt).no === 'wait' ? '<b>No clear reading after a minute</b><span>' + (w.hrStrap ? 'The strap lost you for a moment.' : 'The ring needs a still hand for it.') + ' Next time.</span>' : '';
     var u = ZN.usualDrop(ZN.recoveries(S), r.from), d = u && r.drop - u.drop;
     return '<b>Fell ' + r.drop + ' beats in the first minute</b><span>From ' + r.from + ' to ' + r.to + '. ' + (!u ? 'After a few workouts Lumen can say what is usual for you.' : Math.abs(d) < 4 ? 'About usual for you after a similar effort.' : 'That is ' + Math.abs(d) + (d > 0 ? ' more' : ' fewer') + ' than your usual ' + u.drop + ' after a similar effort.') + '</span>';
@@ -11551,6 +11551,7 @@
         wDrop();
       }
       // Asks the ring from the start: what it has read so far stays with the workout.
+      else if (a === 'fwhrbt') { ringRequest('ringBtOn').then(function (o) { if (o && o.ok && S.workout === w && !w.endAt) { liveTake(w); liveBegin(w.activity, Date.now() - wElapsed(w, Date.now()), w.gps, true, w); render(); } else if (!(o && o.ok || o && o.cancelled)) ringSetupAct('rsbt'); }); return true; }
       else if (a === 'fwhr') { liveTake(w); liveBegin(w.activity, now - wElapsed(w, now), w.gps, true, w); }
       else if (a === 'fwpause') { w.pauseAt = now; save(); livePause(w, now); }
       else if (a === 'fwgo') { wStop(w, 'pauseAt', now); w.pauseAt = null; save(); livePause(w, now); }
