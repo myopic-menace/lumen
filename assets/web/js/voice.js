@@ -203,29 +203,36 @@
   function stampMs(a) { return Date.parse(a + ':00Z'); }
   function when(p, S, o) {
     var s = ' ' + p + ' ', m, day = null, part = '', mins = null, ap = '', now = o.now, isNow = o.day === LS.dayOf(S, now);
+    // "Yesterday", "monday", "2 days ago" are said from today, also on the page of another day.
+    var off = Math.round((Date.parse(LS.dayOf(S, now) + 'T00:00:00Z') - Date.parse(o.day + 'T00:00:00Z')) / 864e5);
     function take(re) { var x = re.exec(s); if (x) s = s.slice(0, x.index) + ' ' + s.slice(x.index + x[0].length); return x; }
     function done(at, about) { return { rest: s.replace(/\s+/g, ' ').trim(), at: at, about: !!about }; }
     if ((m = take(/\s(?:about |around )?(\d+(?:\.\d+)?|half an?|an?|one|two|three|four|five|six|couple(?: of)?|a couple(?: of)?)\s*(hours?|hrs?|minutes?|mins?)\s+ago(?=\s)/))) {
       var n = /^half/.test(m[1]) ? .5 : /couple/.test(m[1]) ? 2 : num(m[1]), back = n * (/^h/.test(m[2]) ? 60 : 1);
       return done(isNow && back <= 2880 ? new Date(stampMs(now) - Math.round(back) * 6e4).toISOString().slice(0, 16) : null, true);
     }
-    if ((m = take(/\s(?:about )?(\d{1,3}|an?|one|two|three|four|five|six|seven|couple(?: of)?|a couple(?: of)?)\s+(days?|weeks?)\s+ago(?: in the (morning|afternoon|evening)| at (night))?(?=\s)/))) {
-      day = -(/couple/.test(m[1]) ? 2 : num(m[1])) * (/^w/.test(m[2]) ? 7 : 1); part = m[3] || m[4] || '';
+    if ((m = take(/\s(?:about )?(\d{1,3}|an?|one|two|three|four|five|six|seven|couple(?: of)?|a couple(?: of)?)\s+(days?|weeks?|nights?)\s+ago(?: in the (morning|afternoon|evening)| at (night))?(?=\s)/))) {
+      day = -(/couple/.test(m[1]) ? 2 : num(m[1])) * (/^w/.test(m[2]) ? 7 : 1) + off; part = m[3] || m[4] || (/^n/.test(m[2]) ? 'night' : '');
+    }
+    // "Huel 12/5": a date, where months come first. A half, a rating and a pressure are none.
+    else if (S && S.units === 'us' && !/\b(?:energy|mood|stress|pain|bp|pressure|sleep|type|sets?|reps?)\b/.test(s) && (m = /^ (?=.*[a-z]{3}).*\s(on )?(1[0-2]|0?[1-9])\/(3[01]|[12]\d|0?[1-9])\s*$/.exec(s)) && (m[1] || !/^(?:1\/[2-8]|2\/3|3\/4|\d\/10|10\/10|[1-5]\/5)$/.test(m[2] + '/' + m[3]))) {
+      var my = +now.slice(0, 4), md = function (y) { return Date.UTC(y, +m[2] - 1, +m[3]); }; if (md(my) > stampMs(now)) my--; s = s.replace(/\s(?:on )?\d{1,2}\/\d{1,2}\s*$/, ' ');
+      day = Math.round((md(my) - Date.parse(o.day + 'T00:00:00Z')) / 864e5);
     }
     // "On January 20", "Jan 20th": the last time that date came round.
     else if ((m = take(/\s(?:on |from )?(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)(?:uary|ruary|ch|il|ust|tember|ober|ember)?\.? (\d{1,2})(?:st|nd|rd|th)?(?: in the (morning|afternoon|evening)| at (night))?(?=\s)(?! ?(?:mg|mcg|g|oz|ml|min|minutes?|cups?)\b)/))) {
       var mon = MONTHS.indexOf(m[1].slice(0, 3)), yr = +now.slice(0, 4), on = function (y) { return Date.UTC(y, mon, +m[2]); }, d0 = Date.parse(o.day + 'T00:00:00Z'); if (on(yr) > stampMs(now)) yr--;
       if (new Date(on(yr)).getUTCMonth() === mon) { day = Math.round((on(yr) - d0) / 864e5); part = m[3] || m[4] || ''; }
     }
-    else if ((m = take(/\s(?:from |on )?(?:the )?day before yesterday(?: (?:in the )?(morning|afternoon|evening|night))?(?=\s)/))) { day = -2; part = m[1] || ''; }
+    else if ((m = take(/\s(?:from |on )?(?:the )?day before yesterday(?: (?:in the )?(morning|afternoon|evening|night))?(?=\s)/))) { day = -2 + off; part = m[1] || ''; }
     // "On the 6th": the last time that day of the month came round.
     else if ((m = take(/\son the (\d{1,2})(?:st|nd|rd|th)(?=\s)/))) { for (var dn = 0; dn < 62 && day === null; dn++) if (+shiftDay(o.day, -dn).slice(8) === +m[1]) day = -dn; }
     else if ((m = take(/\s(?:from )?last night(?=\s)/))) { day = -1; part = 'night'; }
-    else if ((m = take(/\s(?:from )?yesterday(?: (morning|afternoon|evening|night))?(?=\s)/))) { day = -1; part = m[1] || ''; }
-    else if ((m = take(/\s(?:in )?this (morning|afternoon|evening)(?=\s)/))) part = m[1];
+    else if ((m = take(/\s(?:from )?yesterday(?: (morning|afternoon|evening|night))?(?=\s)/))) { day = -1 + off; part = m[1] || ''; }
+    else if ((m = take(/\s(?:in )?th(?:is|e) (morning|afternoon|evening)(?=\s)/))) part = m[1];
     else if ((m = take(/\stonight(?=\s)/))) part = 'tonight';
     else if ((m = take(/\s(?:on |last )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?: (morning|afternoon|evening|night))?(?=\s)/))) {
-      day = -((new Date(o.day + 'T12:00:00Z').getUTCDay() - DAYS.indexOf(m[1]) + 7) % 7 || 7); part = m[2] || '';
+      day = -((new Date(LS.dayOf(S, now) + 'T12:00:00Z').getUTCDay() - DAYS.indexOf(m[1]) + 7) % 7 || 7) + off; part = m[2] || '';
     }
     if ((m = take(/\s(?:at |around |about |@ ?)?(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])m(?=\s)/))) { mins = (+m[1] % 12) * 60 + (+m[2] || 0); ap = m[3]; if (ap === 'p') mins += 720; }
     else if ((m = take(/\s(?:at |around |about )?(noon|midday|midnight)(?=\s)/))) { mins = m[1] === 'midnight' ? 0 : 720; ap = 'x'; }
@@ -426,7 +433,7 @@
       var H = '(1[0-2]|0?[1-9])([0-5][05])';
       s = s.replace(new RegExp('\\b(at|around|@) ' + H + '(?=$|[ ,;.])(?! ?(?:k?cal|mg|ml|g|oz|steps))', 'g'), '$1 $2:$3');
       // "Oatmeal 7": breakfast, or a food of your own, at that hour; "tacos 3" stays a count.
-      var h1 = /^([a-z][a-z ]*?) ([5-9]|1[0-2])$/.exec(s); if (h1 && (matchItem(foods, h1[1]) && !/[^s]s$/.test(h1[1]) || /^(?:oatmeal|cereal|yogurt|smoothie)$/.test(h1[1]))) return h1[1] + ' at ' + h1[2];
+      var h1 = /^([a-z][a-z ]*?) ([5-9]|1[0-2])$/.exec(s); if (h1 && !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]*$').test(h1[1]) && (matchItem(foods, h1[1]) && !/[^s]s$/.test(h1[1]) || /^(?:oatmeal|cereal|yogurt|smoothie)$/.test(h1[1]))) return h1[1] + ' at ' + h1[2];
       var c1 = /^([a-z][a-z ]*[^s]s) (\d{1,2})$/.exec(s); if (c1 && known(c1[1])) return c1[2] + ' ' + c1[1];
       var m = /^([a-z][a-z ]*?)(?: at)? ((?:\d{1,4}(?::\d\d)?(?: ?[ap]m)?(?:,? and |, ?| ))+\d{1,4}(?::\d\d)?(?: ?[ap]m)?)$/.exec(s); if (!m || !known(m[1])) return s;
       var ts = m[2].replace(/ (?=[ap]m)/g, '').split(/,? and |, ?| /), ok = ts.some(function (t) { return t.length > 2; }) && ts.every(function (t) { return /^(?:1[0-2]|0?[1-9])(?::?[0-5]\d)?(?:[ap]m)?$/.test(t); });

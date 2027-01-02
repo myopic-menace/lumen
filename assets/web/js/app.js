@@ -8493,6 +8493,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       rows += LS.allTags(S).filter(t => q.length > 3 ? match(t) : begins.test(t.name.toLowerCase())).slice(0, 5).map(t => llLi('ltag', t.name, t.name, 'Tag')).join('');
     }
     if (!plain && / (?:tomorrow|next week)$/.test(q)) return rows || '<p class="muted ll-cant">Log it when it’s done.</p>';
+    if (!plain && / (?:last week|last month|the other day)$/.test(q) && !ASKS.test(q) && !/^(?:how|what|did|when)\b/.test(q)) return rows || '<p class="muted ll-cant">Say which day, like “Monday”.</p>';
     const said = !plain && term.length >= 2 ? typedRow(term, !LS.items(S, 'food').some(f => f.name.toLowerCase().includes(q))) : '';
     const rule = plain ? '' : repeatRow(q); if (rule) return rule + rows;
     const day = d || today(), med = plain ? '' : medRows(q), gone = plain ? '' : mendRows(q, day); if (med || gone) return (/^<p/.test(gone) && med ? '' : gone) + med;
