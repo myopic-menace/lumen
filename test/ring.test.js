@@ -343,6 +343,9 @@ function sofa15(bpm, hours) {
 }
 eq('a sofa spell with the heart as fast as awake is no nap; a slower one is; too little of the day to tell stays', [0, 0, 1, 1], [sofa15(80, 12), sofa15(92, 12), sofa15(68, 12), sofa15(80, 0)]);
 // 40 minutes the ring took for sleep with a slow heart: the hand tells a chair from a bed
+// Asleep again after the ring closed its window at 7 hours: counted before the ring sends the longer one.
+function again15(b) { var l = [], a = S15 + 7 * 36000, h; for (h = a + 3000; h <= a + 54000; h += 3000) l.push('E 5d ' + h + ' ' + hx([60, 40])); if (b !== null) for (h = a; h <= a + 54000; h += 6000) l.push('E 6b ' + h + ' ' + hx([1, b, b, b, b, b])); return night15(7, function () { return 60; }, l).timeInBed / 3600; }
+eq('asleep again after the window closed: the night goes on', 8.5, again15(0)); eq('awake in bed after it, the hand moving: it does not', 7, again15(0x55)); eq('and not without movement readings', 7, again15(null));
 function hand15(b) { var l = [beat15(12), beat15(20)], a = S15 + 17 * 36000, h; for (h = a + 3000; h <= a + 24000; h += 3000) l.push('E 5d ' + h + ' ' + hx([60, 40])); for (h = a + 6000; h <= a + 24000; h += 6000) l.push('E 6b ' + h + ' ' + hx([1, b, b, b, b, b])); return night15(8, function () { return 60; }, l).ringNaps.length; }
 eq('a nap with a still hand stays, one with a busy hand does not', [1, 1, 0], [hand15(0), hand15(0x40), hand15(0x50)]);
 var m15 = { '2026-12-11': { src: 'ring', naps: [{ start: '2026-12-11T14:00', end: '2026-12-11T14:12', min: 12, src: 'ring' }, { start: '2026-12-11T17:00', end: '2026-12-11T17:40', min: 40, src: 'export' }], napMin: 52 } };
