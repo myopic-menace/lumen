@@ -395,6 +395,13 @@
     if (/\b(?:fuels?|hewel|heels?|hughes|hugh|hulu|you[’']?ll)\b/i.test(text) && (S && S.items && S.items.food || []).some(function (x) { return !x.del && /\bhuel\b/i.test(x.name); })) text = text.replace(/\b(?:fuels?(?! up| tank| pump)|hewel|hughes|hugh|hulu)\b/gi, 'huel').replace(/^((?:i )?(?:had |drank |another |an? |\d |two )*)(?:heels?|you[’']?ll)(?=$| (?:for|at|and|this|last|yesterday)\b)/i, '$1huel');
     text = SD.plain(text, S && S.units === 'us');
     var grams = 0; // "40g protein shake": what is in it, not how much of it there was
+    // "Burrito 900 cal 45g protein", "500 kcal 40p 50c 10f": the macros of the one food named.
+    var macro = {}, MA = '(\\d{1,3}) ?(?:(?:g|grams?)(?: of)? (protein|carbs?|fat|fiber)|([pcf]))\\b(?! (?:shake|bar|drink|smoothie|cookie|powder|free|pancakes?|waffles?|oats))', mt = String(text || '').replace(/^\s+/, ''),
+      mg9 = new RegExp('(?:,? ?(?:with |and )?' + MA.replace(/\((?!\?)/g, '(?:') + ')+(?=$| at \\d| for (?:breakfast|lunch|dinner))', 'i').exec(mt);
+    if (mg9 && mg9.index > 2 && /protein|\dp\b/i.test(mg9[0]) && /[a-z]{3}/i.test(mt.slice(0, mg9.index).replace(/^(?:i )?(?:just )?(?:had|ate|got)\b/i, ''))) {
+      mg9[0].replace(new RegExp(MA, 'gi'), function (x, n, a, b) { macro[{ p: 'protein', c: 'carbs', f: 'fat' }[(b || a).charAt(0).toLowerCase()] && !/^fib/i.test(a || '') ? { p: 'protein', c: 'carbs', f: 'fat' }[(b || a).charAt(0).toLowerCase()] : 'fiber'] = +n; return x; });
+      text = mt.slice(0, mg9.index) + mt.slice(mg9.index + mg9[0].length);
+    }
     text = String(text || '').replace(/\b(\d{1,3}) ?g(?:rams?)?(?: of)? (?=protein (?:shake|bar|drink|smoothie|cookie)\b)/i, function (m, n) { grams = +n; return ''; });
     // "Magnesium and melatonin before bed": tonight's when it is evening, else last night's.
     text = text.replace(/^(?:i )?(?:just )?(?:took |had |take )?(.+?) (?:right |just )?(?:before|at) bed(?:time)?( last night| tonight)?$/i, function (x, w, n) {
@@ -448,7 +455,7 @@
       var c1 = /^([a-z][a-z ]*[^s]s) (\d{1,2})$/.exec(s.trim() === s ? s : ''); if (c1 && known(c1[1])) return c1[2] + ' ' + c1[1];
       // "Crab rangoon 4", "garlic bread 2": a count after a name in the singular, for a food the list has by that very name and you don't.
       var c2 = !new RegExp('\\b(?:' + MONTHS.join('|') + '|june|july|sept)[a-z]* \\d+ ?$').test(s) && /^ ?([a-z][a-z ]*[a-rt-z]) ([1-9]|1[0-2]) ?$/.exec(s), own2 = c2 && matchItem(foods, c2[1]), b2 = c2 && !/\b(?:at|for|number|level|grade|type|pain|energy|mood|stress|lunch|dinner|breakfast|snack)$/.test(c2[1]) && (own2 ? { x: own2 } : FD.find(c2[1]));
-      if (c2 && +c2[2] < 5 && matchItem(sups, c2[1]) && !/\b[a-z]$|omega$/.test(c2[1])) return c2[2] + ' ' + c2[1];
+      if (c2 && +c2[2] < 5 && matchItem(sups, c2[1]) && !/ and |\b(?:energy|stress|mood|pain|level)$/.test(c2[1]) && !/\b[a-z]$|omega$/.test(c2[1])) return c2[2] + ' ' + c2[1];
       if (b2 && b2.near && +c2[2] > 4 && +c2[2] < 12 && b2.x.kcal > 250 && c2[1].indexOf(' ') < 0) return c2[1] + ' at ' + c2[2];
       if (b2 && !b2.near) {
         // Five or more of something big, and a cup of coffee, are an hour: nobody ate nine burritos.
@@ -901,6 +908,7 @@
       var u = LS.stampFor(S, clock.day, usual[meal]), gap = (stampMs(clock.now) - stampMs(u)) / 6e4;
       if (gap > 90 || gap < -150) { if (gap < 0) u = LS.stampFor(S, shiftDay(clock.day, -1), usual[meal]); if (gap > 0 || meal === 'dinner') out.forEach(function (x) { if (/^(?:food|alcohol|caffeine|water)$/.test(x.type)) { x.at = u; x.about = true; } }); }
     }
+    if (Object.keys(macro).length) { var mf = out.filter(function (x) { return x.type === 'food'; }); if (mf.length === 1) { Object.assign(mf[0].fields, macro); if (macro.protein) mf[0].detail += ' · ' + macro.protein + ' g protein'; } else Object.keys(macro).forEach(function (k) { left.push(macro[k] + ' g ' + k); }); }
     if (grams) out.some(function (x) { if (x.type !== 'food' || !/protein/i.test(x.label)) return false; x.fields.protein = grams; return true; });
     var plate = out.filter(function (x) { return x.type === 'food' && !x.drink; })[0];
     out.forEach(function (x) { if (x.drink && plate && x.at === plate.at) x.fields.meal = plate.fields.meal; delete x.piece; delete x.src; delete x.am; delete x.drink; delete x.typed; delete x.more; });

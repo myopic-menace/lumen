@@ -114,4 +114,8 @@ assert.deepStrictEqual(hear('bench 3x5 185 row 3x8 135').map(x => x[0]), ['stren
 // A machine's level isn't minutes, a carry in metres isn't forty minutes, and a sandwich with its fries is two things.
 [['elliptical 30 level 8', 'Elliptical, 30 min'], ['incline walk 30 3.5mph', 'Walk, 30 min']].forEach(x => assert.strictEqual(hear(x[0])[0][2], x[1], x[0]));
 assert.ok(!hear('farmers carry 70s 4x40m').some(x => x[0] === 'strength')); assert.strictEqual(hear('chicken sandwich large fry').length, 2); assert.strictEqual(V.parse('large cold brew', shelf(), now2).items[0].fields.mg, 300);
+// An amount for each food with nothing between them, plus signs, halves after the name, and the protein said with a meal.
+[['chicken 6oz rice 1 cup', 2], ['4oz ground beef 1/2 cup black beans', 2], ['eggs 3 bacon 2 toast 1', 3], ['huel + banana', 2], ['huel/banana', 2], ['mac/cheese', 1], ['took vitamin d and energy 4', 2]].forEach(x => assert.strictEqual(hear(x[0]).length, x[1], x[0]));
+assert.strictEqual(V.parse('huel 1/2', shelf(), now2).items[0].fields.qty, .5);
+{ const f = V.parse('lunch 600 cal 40g protein', shelf(), now2).items[0]; assert.strictEqual(f.fields.protein, 40); assert.strictEqual(f.fields.kcal, 600); assert.ok(/40 g protein/.test(f.detail)); }
 console.log('saidmore: ok');
