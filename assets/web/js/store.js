@@ -613,7 +613,8 @@
 
   function live(list) { return list.filter(function (e) { return !e.del; }); }
   function byTime(a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }
-  function tagName(v) { return String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); }
+  // The evening review said "Late meal" and the Log "Ate late" for the same thing, so its days were counted apart.
+  function tagName(v) { var n = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); return n.toLowerCase() === 'late meal' ? 'Ate late' : n; }
   /* A dose in words: "2 capsules", "1 tablet", "2,000 IU". Counted units agree with the number, whichever form was
      saved (the form offers "capsule", an imported list says "capsules"); measures like mg never change. */
   var COUNTED = { capsule: 'capsules', tablet: 'tablets', softgel: 'softgels', gummy: 'gummies', scoop: 'scoops', drop: 'drops', spray: 'sprays', puff: 'puffs', patch: 'patches', pill: 'pills', serving: 'servings', packet: 'packets', lozenge: 'lozenges' };

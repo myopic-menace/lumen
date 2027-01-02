@@ -51,3 +51,10 @@
 - The night the clocks change counts as on time, so it can score a few points higher.
 - Cycle phases wait until two cycles are known.
 - In your first weeks, Health and the roadmap ask for the same cardio.
+
+**Everywhere**
+
+- Clearer names across Lumen, and search finds more everyday words.
+- Check-in reminders and sleep times have their own settings.
+- A new phone can restore a backup from the first screen.
+- Nothing is cut off at large text.

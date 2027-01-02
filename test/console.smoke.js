@@ -281,7 +281,7 @@ A.click('bsheet', 'move');
 check('the movement sheet says no reading, not 0 of the target', /Steps today No reading yet · target [\d,]+/.test(A.text()) && !/Steps today 0 of/.test(A.text()), A);
 S = fresh(); S.days[DAY] = SM.make(DAY, 1) && nights(fresh(), DAY, 1).days[DAY];
 A = app(S, { clock: { now: NOON } });
-check('one night only: readiness is an early estimate and says so (0.67)', /<span class="sk-gnum" data-sk-num="\d+"><svg [^>]*>(?:(?!<svg).)*<\/svg><\/span><span class="sk-hx"><span class="kicker">Readiness<\/span><span class="sk-say">Estimate · baseline 0 of 7<\/span>/.test(A.html()) && /class="sk-hero sk-on-art estimate"[^>]*data-ring="readiness"/.test(A.html()) && clean(A), A);
+check('one night only: readiness is an early estimate and says so (0.67)', /<span class="sk-gnum" data-sk-num="\d+"><svg [^>]*>(?:(?!<svg).)*<\/svg><\/span><span class="sk-hx"><span class="kicker">Readiness<\/span><span class="sk-say">Estimate · 0 of 7 nights<\/span>/.test(A.html()) && /class="sk-hero sk-on-art estimate"[^>]*data-ring="readiness"/.test(A.html()) && clean(A), A);
 A = app(fresh(), { clock: { now: NOON } });
 check('nothing at all: the first screen offers the import and Settings, no made-up numbers', /Import ring export/.test(A.text()) && /data-act="settings"/.test(A.html()) && !/class="sk-num|class="skr"/.test(A.html()), A);
 A = app(null, { clock: { now: NOON } }); A.click('sample');
@@ -732,7 +732,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   E.click('llopen', 'tools');
   check('Log offers to copy from another day', /data-act="llpage" data-id="lbun"/.test(E.html()), E);
   E.click('llpage', 'lbun');
-  check('the preview lists that day’s food, water and supplements, and leaves out a skipped dose', /Repeat from another day/.test(E.text()) && /Yesterday/.test(E.text()) && /Food Oats/.test(E.text()) &&
+  check('the preview lists that day’s food, water and supplements, and leaves out a skipped dose', /Copy from another day/.test(E.text()) && /Yesterday/.test(E.text()) && /Food Oats/.test(E.text()) &&
     /Rice bowl/.test(E.text()) && /Supplements and meds/.test(E.text()) && /Magnesium/.test(E.text()) && !/Zinc/.test(E.text()) && clean(E), E);
   check('for a copy made now, this meal and the water around it start ticked; nothing else', ticked() === 2 && /Add 2 entries/.test(E.text()), E);
   check('supplements and meds never start ticked', /Not ticked for you\. Tick a dose only if you took it\./.test(E.text()) && new RegExp('aria-checked="false" data-act="lbunpick" data-id="' + bs.id + '"').test(E.html()), E);
@@ -756,7 +756,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('and is not added', got.length === 2 && got.map(function (x) { return x.at.slice(11); }).sort().join() === '07:30,07:50', E);
   tap(E);
   E.click('lbun'); E.click('lbunno');
-  check('cancel closes the preview and saves nothing', !/Repeat from another day Copies/.test(E.text()) && todays().length === 1, E);
+  check('cancel closes the preview and saves nothing', !/Copy from another day Copies/.test(E.text()) && todays().length === 1, E);
   E.click('lbun'); E.back();
   check('the back button closes it too', /class="ll-foot"/.test(E.html()) && !/data-act="lbungo"/.test(E.html()), E);
   E.click('lday', ago(3)); E.click('lbun');
@@ -1025,7 +1025,7 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   check('0.83: a logged weight is used without tapping anything, shown in pounds with a plain date', /Weight for ring calories 179\.4 lb From your log, Dec 12/.test(G3.text()) && !/81\.36|2026-12-12/.test(G3.text()) && !/data-act="use-weight"/.test(G3.html()), G3);
   var gt = JSON.parse(JSON.stringify(gw)); gt.goals.weightLb = 185; gt.weightDate = DAY;
   G3 = app(gt, { clock: { now: NOON } }); G3.tab('trends'); G3.click('plan-open');
-  check('0.83: a weight typed in ring settings after that wins', /Weight for ring calories 185 lb Typed in ring settings, Dec 13/.test(G3.text()), G3);
+  check('0.83: a weight typed in Goals after that wins', /Weight for ring calories 185 lb Typed here, Dec 13/.test(G3.text()), G3);
   gt.weightDate = ago(5);
   G3 = app(gt, { clock: { now: NOON } }); G3.tab('trends'); G3.click('plan-open');
   check('0.83: and a weight logged after the typed one takes over again', /Weight for ring calories 179\.4 lb From your log, Dec 12/.test(G3.text()), G3);
@@ -1058,8 +1058,8 @@ check('exports still carry the log', LS.files(after).some(function (f) { return 
   // Patterns: the comparison list reads like the rest of the app.
   var P3 = app(ps, { clock: { now: NOON } }); P3.tab('trends'); P3.click('vmoves');
   var pt = P3.text();
-  check('0.82: the comparison list shows times as hours and minutes and rounds the rest', /Sleep · ([+−]\d+ min|no difference) \d+h \d\dm against \d+h \d\dm · \d+ pairs of similar days/.test(pt) && /Sleep midpoint · (\d+ min (earlier|later)|no difference) \d+:\d\d [AP]M against \d+:\d\d [AP]M/.test(pt) && /HRV · ([+−]\d+(\.\d)? ms|no difference) \d+(\.\d)? against \d+(\.\d)? ms/.test(pt), P3);
-  check('0.82: no raw averages or lower-case names are left in it', !/\d\.\d\d+ against|against \d+\.\d\d+ ·|min after 18:00| · -\d/.test(pt.replace(/Temperature deviation[^·]*·[^·]*·/g, '')) && !/ (latency|awake|deep|light) · /.test(pt) && /Deep sleep · /.test(pt) && clean(P3), P3);
+  check('0.82: the comparison list shows times as hours and minutes and rounds the rest', /Time asleep · ([+−]\d+ min|no difference) \d+h \d\dm against \d+h \d\dm · \d+ pairs of similar days/.test(pt) && /Sleep midpoint · (\d+ min (earlier|later)|no difference) \d+:\d\d [AP]M against \d+:\d\d [AP]M/.test(pt) && /HRV · ([+−]\d+(\.\d)? ms|no difference) \d+(\.\d)? against \d+(\.\d)? ms/.test(pt), P3);
+  check('0.82: no raw averages or lower-case names are left in it', !/\d\.\d\d+ against|against \d+\.\d\d+ ·|min after 18:00| · -\d/.test(pt.replace(/Temperature[^·]*·[^·]*·/g, '')) && !/ (latency|awake|deep|light) · /.test(pt) && /Deep sleep · /.test(pt) && clean(P3), P3);
 
   // A ring paired directly sends no steps. With no step count from anywhere in two weeks, the step rows are left out.
   var ns = usual(); Object.keys(ns.days).forEach(function (d) { delete ns.days[d].steps; delete ns.days[d].stepsSource; }); ns.days[DAY].activeCal = 260; ns.days[DAY].activeCalSource = 'ring';
