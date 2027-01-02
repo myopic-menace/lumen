@@ -1182,7 +1182,7 @@
     recIdx: 'How far into the night your heart rate reached its lowest. In the first half usually means your body settled early; late in the night often follows a late meal, alcohol or a hard evening workout.',
     stressMin: 'Daytime minutes when your heart rate was high for that hour of the day and HRV low while you were sitting still.',
     restoreMin: 'Daytime minutes when your heart rate was low and HRV high while you were still: rest, a calm walk, breathing.',
-    bdi: 'How many times an hour your blood oxygen dipped while you slept. It is read against your own usual, never a sea-level norm. Talk to a doctor about snoring, gasping or daytime sleepiness whatever this shows.',
+    bdi: 'How many times an hour your blood oxygen dipped while you slept. Talk to a doctor about snoring, gasping or daytime sleepiness whatever this shows.',
     deep: 'Deep sleep is the most physically restorative stage. It varies a lot night to night, so the trend matters more than one night.',
     rem: 'REM sleep is the dreaming stage, linked with memory and mood.',
     eff: 'The share of time in bed spent asleep. Lying still awake can read as sleep.',
@@ -1300,9 +1300,9 @@
     var v = m.get(d), u = usualOf(k, d), c = cmpUsual(k, d, v), r = S.days[d] || {};
     var bn = k === 'bdi' ? SC.breathing(S.days, d) : null;
     if (bn) h += '<div class="glass card mhero"><span class="kicker">Last 30 nights</span><div class="mbig"><b>' + (bn.word || bn.n + ' of ' + SC.BREATH_N) + '</b><small>' + (bn.word ? 'disturbances' : 'nights so far') + '</small></div>' +
-      (bn.word ? '<p class="msay">About ' + bn.mid.toFixed(1) + ' an hour on a typical night</p>' : '') +
+      (bn.word ? '<p class="msay">' + (bn.word === 'Few' ? 'Under 5' : 'About ' + rnd(bn.mid)) + ' an hour on a typical night</p>' : '') +
       (bn.word && bn.word !== 'Few' ? '<p class="small" style="margin:10px 0 0">A ring is only a rough guide. If this stays, or you snore, gasp or feel sleepy by day, ask a doctor about a sleep test.</p>' : '') +
-      why('Few is under 5 an hour, some is 5 to 15, many is 15 or more. Counted from ' + bn.n + ' night' + (bn.n === 1 ? '' : 's') + '. High altitude can raise it. This can\'t find or rule out sleep apnea.') + '</div>';
+      why('Few is under 5 an hour, some is 5 to 15, many is 15 or more. Counted from ' + bn.n + ' night' + (bn.n === 1 ? '' : 's') + '. High altitude can raise it. A mild case can read as few, so this can\'t rule out sleep apnea.') + '</div>';
     h += '<div class="glass card mhero"><span class="kicker">' + (night ? (d === today() ? 'Last night' : 'Night ending ' + nice(d, true)) : nice(d)) + '</span>' +
       '<div class="mbig"><b>' + esc(mval(k, v)) + '</b>' + (MUNIT[k] ? '<small>' + MUNIT[k] + '</small>' : '') + '</div>' +
       (c ? '<p class="msay">' + esc(usualSay(k, c)) + '</p>' : '') + why((u ? 'Your usual is ' + esc(withUnit(mval(k, u.lo) + (/^[+−-]/.test(mval(k, u.lo) + mval(k, u.hi)) || /^[+−-]/.test(mval(k, u.hi)) ? ' to ' : '–') + mval(k, u.hi), MUNIT[k])) + ', the middle of your last ' + u.n + ' days. ' : 'Lumen needs 5 days of this to know your usual. ') + esc(MEAN[k] || ''));
@@ -3760,7 +3760,7 @@
   TM.restoreMin = { name: 'Restorative time', say: 'restorative time', unit: 'min in the day', tu: 'min', get: function (d) { var r = S.days[d]; return r && r.restoreMin !== undefined && (!DT || DT.enough(r)) ? r.restoreMin : null; }, fmt: rnd, better: 1, bar: true, hi: 'Most', lo: 'Least', small: 5 };
   TM.stepsRing = { name: 'Steps by the ring', say: 'steps by the ring', pl: true, unit: 'a day, estimate', tu: 'steps', get: ringV('stepsRing'), fmt: function (v) { return thousands(Math.round(v / 100) * 100); }, ax: TM.steps.ax, better: 0, bar: true, hi: 'Most', lo: 'Fewest', small: TM.steps.small };
   TM.hrStill = { name: 'Heart rate at rest, awake', say: 'heart rate at rest, awake', unit: 'bpm', tu: 'bpm', get: ringV('hrStill'), fmt: rnd, better: 0, pts: true, ptsUnit: ' bpm', small: 2, band: true };
-  TM.bdi = { name: 'Breathing at night', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: function (d) { var r = S.days[d]; return r ? SC.dips(r) : null; }, fmt: function (v) { return v.toFixed(1); }, better: -1, pts: true, dec: 1, small: 0.5, band: true };
+  TM.bdi = { name: 'Breathing at night', say: 'breathing disturbances', unit: 'dips an hour asleep', tu: 'an hour', get: function (d) { var r = S.days[d]; return r ? SC.dips(r) : null; }, fmt: function (v) { return v % 1 && v < 4.95 ? v.toFixed(1) : String(Math.round(v)); }, better: -1, pts: true, dec: 1, small: 5, band: true };
   TM.vo2maker = { name: 'Cardio capacity (imported)', say: 'imported cardio capacity', unit: 'mL/kg/min', tu: 'mL/kg/min', get: ringV('vo2maker'), fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
   // One point per walk or run that counted, each the estimate as it stood that day.
   TM.vo2walk = { name: 'Cardio fitness from walks', say: 'cardio fitness from walks', unit: 'mL/kg/min, estimate', tu: 'mL/kg/min', get: function (d) { var f = fitOf(d); return f && f.day === d ? f.v : null; }, fmt: function (v) { return v.toFixed(1); }, better: 1, pts: true, dec: 1, small: 0.5 };
@@ -11988,8 +11988,8 @@
           walks = WK.run(S, LS, today());
           S.ringSyncs = (S.ringSyncs || 0) + 1;
           S.ringRead = RING_READ;
-          // Once: stage estimates for the nights still on the phone that were saved without one. Nothing else of them changes.
-          if (SG && S.stagesRead !== SG.HOW) { try { RG.addStages(S.days, redo || !since ? out.days : RG.build(t, calWeight().kg, 0).days); S.stagesRead = SG.HOW; } catch (e) { } }
+          // Once: stage estimates and oxygen dips for the nights still on the phone that were saved without them. Nothing else of them changes.
+          if (SG && (S.stagesRead !== SG.HOW || S.dipsRead !== RG.DIPS)) { try { RG.addStages(S.days, redo || !since ? out.days : RG.build(t, calWeight().kg, 0).days); S.stagesRead = SG.HOW; S.dipsRead = RG.DIPS; } catch (e) { } }
           if (out.newest > 0) S.ringBuiltTo = Math.min(Math.max(b, Math.round(out.newest)), Math.round(Date.now() / 1000));
           if (!saveNow()) { S = original; LS.touch(); cache = {}; throw new Error('Reading data is still on the phone, but Lumen could not save it. Tap Sync now to retry.'); }
           committed = true; cur = null;

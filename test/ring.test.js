@@ -228,17 +228,24 @@ eq('breathing is the middle sample', 14, night12(L12.concat(B12)).resp);
 // blood oxygen: dips only inside unbroken readings, per hour of readings
 function ox12(f, gapAfter) { var o = []; for (var s = 0; s < 3 * 3600; s += 30) { var v = [0]; for (var z = 0; z < 30; z++) v.push(f(s + z)); o.push('E 6f ' + (S + 6000 + (s + 29 + (gapAfter && s >= gapAfter ? 3600 : 0)) * 10) + ' ' + hx(v)); } return o; }
 var o1 = night12(L12.concat(ox12(function (s) { return s % 600 >= 400 && s % 600 < 430 ? 90 : 96; })));
-near('oxygen: 6 dips an hour are counted', 6, o1.bdi, 0.3); eq('oxygen: the ring gave the number', undefined, o1.spo2Est);
+near('oxygen: 6 dips an hour are counted', 6, o1.ringDips, 0.3); eq('oxygen: the ring gave the number', undefined, o1.spo2Est);
 var o2 = night12(L12.concat(ox12(function (s) { return s < 5400 ? 96 : 92; }, 5400)));
-eq('oxygen: a lower stretch after a gap is no dip', 0, o2.bdi);
+eq('oxygen: a lower stretch after a gap is no dip', 0, o2.ringDips);
 var o3 = night12(L12.concat(ox12(function (s) { return s % 40 === 0 ? 85 : 96; })));
-eq('oxygen: single odd seconds are no dips', 0, o3.bdi);
-// an unsteady reading swings both ways; only what falls more often than it rises is breathing
+eq('oxygen: single odd seconds are no dips', 0, o3.ringDips);
 var SC12 = require('../assets/web/js/score.js');
-eq('oxygen: swings both ways are noise, not dips', [0, 2], (function (o) { return [o.bdi, o.bdiHow]; })(night12(L12.concat(ox12(function (s) { return 92 + (s % 1200 >= 500 && s % 1200 < 520 ? 4 : s % 1200 >= 1000 && s % 1200 < 1020 ? -4 : 0); })))));
-near('oxygen: a dip every minute is kept whole', 60, night12(L12.concat(ox12(function (s) { return s % 60 < 25 ? 88 : 96; }))).bdi, 2);
-eq('oxygen: nights from the older count stand beside no newer one', [null, 3, 6, null], [{ bdi: 8, bdiSource: 'ring' }, { bdi: 3, bdiSource: 'ring', bdiHow: 2 }, { bdi: 6, bdiSource: 'export' }, {}].map(SC12.dips));
-function month(list, src) { var D = {}; list.forEach(function (x, i) { D[SC12.addDays('2026-12-30', -i)] = { bdi: x, bdiSource: src || 'ring', bdiHow: 2 }; }); return SC12.breathing(D, '2026-12-30'); }
+near('oxygen: a dip every minute is kept whole', 60, night12(L12.concat(ox12(function (s) { return s % 60 < 25 ? 88 : 96; }))).ringDips, 2);
+// The light readings wobble by 2 points all the time. Made here as noise smoothed over a few seconds and over half a minute.
+function wob12(swing, seed) {
+  var x = seed, u = function () { x = x * 16807 % 2147483647; return x / 2147483647; }, g = function () { return Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u()); };
+  var a = 0, b = 0, l = []; for (var t = 0; t < 4 * 3600; t += 4) { var row = [0]; for (var j = 0; j < 4; j++) {
+    a = a * 0.8 + g() * 0.6; b = b * 0.85 + g() * 0.6; var pct = 94 + a + b - (swing && (t + j) % 45 < 22 ? swing : 0), r = (-5.1 + Math.sqrt(5.1 * 5.1 + 4 * 13.4 * (105.2 - pct))) / 26.8, v = Math.round(r * 16384);
+    row.push(v >> 8, v & 255, 200); } l.push('E 8b ' + (S + 6000 + (t + 3) * 10) + ' ' + hx(row)); }
+  return night12(L12.concat(l)).ringDips;
+}
+near('oxygen: a wobbling light signal alone is few dips', 0, Math.max(wob12(0, 7), wob12(0, 99)), 4); near('oxygen: breathing that keeps stopping shows through the wobble', 60, Math.min(wob12(5, 7), wob12(5, 99)), 20);
+eq('oxygen: nights from the older counts stand beside no newer one', [null, null, 3, 6, null], [{ bdi: 8, bdiSource: 'ring' }, { bdi: 3, bdiSource: 'ring', bdiHow: 2 }, { ringDips: 3 }, { bdi: 6, bdiSource: 'export' }, {}].map(SC12.dips));
+function month(list, src) { var D = {}; list.forEach(function (x, i) { D[SC12.addDays('2026-12-30', -i)] = src ? { bdi: x, bdiSource: src } : { ringDips: x }; }); return SC12.breathing(D, '2026-12-30'); }
 eq('breathing at night: 10 nights, the middle one, a word by 5 and 15', [[9, null], [10, 'Few'], [30, 'Some'], [12, 'Many'], null], [month(Array(9).fill(3)), month([40, 2, 3, 2, 3, 2, 3, 2, 3, 2]), month(Array(40).fill(7)), month(Array(12).fill(15)), month([])].map(function (x) { return x && [x.n, x.word]; }));
 // oxygen: a weak light signal reads high, so the strong readings set the level; weak ones alone still give one
 function sig12(f) { var l = []; for (var i = 0; i < 1500; i++) { var b = [0]; for (var j = 0; j < 4; j++) { var x = f(i); b.push(x[0] >> 8, x[0] & 255, x[1]); } l.push('E 8b ' + (S + 6000 + i * 40) + ' ' + hx(b)); } return night12(L12.concat(l)).spo2; }

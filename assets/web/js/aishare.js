@@ -76,7 +76,7 @@
   function shownIn(v, unit, us) { return us ? LS.toUS(v, unit) : v; }
   /* Any other number a day holds gets a column under its own name, so a reading added to Lumen later is never silently
      missing here. Bookkeeping (counts, sources, when it arrived) is not a reading. */
-  var KNOWN = ['total', 'timeInBed', 'deep', 'rem', 'light', 'awake', 'efficiency', 'latency', 'wakes', 'napMin', 'hrv', 'hrAvg', 'hrLow', 'hrRest', 'hrDayAvg', 'hrvDay', 'resp', 'spo2', 'bdi', 'tempC', 'tempDev',
+  var KNOWN = ['total', 'timeInBed', 'deep', 'rem', 'light', 'awake', 'efficiency', 'latency', 'wakes', 'napMin', 'hrv', 'hrAvg', 'hrLow', 'hrRest', 'hrDayAvg', 'hrvDay', 'resp', 'spo2', 'bdi', 'ringDips', 'tempC', 'tempDev',
     'steps', 'stepsRing', 'activeCal', 'totalCal', 'stressMin', 'restoreMin', 'stressSeen', 'hrStill', 'unclassified', 'activityHours', 'activityWeightKg', 'exMin', 'activeCalRing', 'activeCalLogged'];
   function extras(S) {
     var seen = {};
