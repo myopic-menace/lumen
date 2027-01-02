@@ -114,6 +114,7 @@
     if (since > 0) {
       var good = anchors.filter(anchorOk);
       clocks.forEach(function (l) { var f = l.trim().split(' '), d = decode[parseInt(f[1], 16)](bytes(f[3] || '')); if (d && anchorOk({ unix: d.unix })) good.push({ ds: +f[2], unix: d.unix }); });
+      good = onTime(good);
       if (good.length) {
         var best = good[0]; good.forEach(function (g) { if (Math.abs(g.unix - since) < Math.abs(best.unix - since)) best = g; });
         cutDs = best.ds + (since - best.unix) * 10;
@@ -141,8 +142,24 @@
     });
     ev.sort(function (a, b) { return a.ts - b.ts; });
     ev.forEach(function (e) { if (STRONG[e.tag] && e.unix > 1577836800 && e.unix < now) anchors.push({ ds: e.ts, unix: e.unix }); });
-    anchors = anchors.filter(anchorOk).sort(function (a, b) { return a.ds - b.ds; });
+    anchors = onTime(anchors.filter(anchorOk), boots);
     return { events: ev, anchors: anchors, boots: boots.sort(function (a, b) { return a - b; }), windowDs: windowDs };
+  }
+
+  /* The phone's anchors that can be trusted, in ring order. A ring that lay off the finger has nothing new to give, so a
+     sync then pairs "now" with a reading hours old. Left in, every reading near that one moved by those hours, last
+     night included. The ring's counter never runs fast, so an anchor is late when a later one puts the clock over an
+     hour earlier, or when the ring's own clock did before it with no restart in between. */
+  function onTime(list, boots) {
+    function off(a) { return a.unix - a.ds / 10; }
+    var l = list.slice().sort(function (a, b) { return a.ds - b.ds; }), least = Infinity, own = null, k = 0, bs = (boots || []).slice().sort(function (a, b) { return a - b; });
+    for (var i = l.length - 1; i >= 0; i--) { if (l[i].phone && off(l[i]) > least + 3600) l[i] = null; else least = Math.min(least, off(l[i])); }
+    return l.filter(function (a) {
+      if (!a) return false;
+      while (k < bs.length && bs[k] <= a.ds) { own = null; k++; }
+      if (!a.phone) { own = a; return true; }
+      return !(boots && own && off(a) > off(own) + 3600);
+    });
   }
 
   /* Ring time (deciseconds) to unix seconds, using the nearest clock anchor.

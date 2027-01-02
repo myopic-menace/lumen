@@ -27,6 +27,10 @@ public class DayHrTest {
         eq("moving", -1, DayHr.check(events(600, 30, 3000), NOW, 95));
         eq("no anchor", -1, DayHr.check("E 80 10 4b08\n", NOW, 95));
         eq("no movement data", -1, DayHr.check("A 0 1700000000\n", NOW, 95));
+        // Off the finger since: the newest reading is three hours old, and the sync called it "now".
+        String old = events(600, 12, 0) + "A 36000 " + (NOW + 10800) + "\n", clock = "E 42 0 00f1536500\n";
+        eq("old readings are not the last 20 minutes", -1, DayHr.check(clock + old, NOW + 10800, 95));
+        eq("after a restart the phone's time is the one", 100, DayHr.check(clock + "E 41 100 00\n" + old, NOW + 10800, 95));
         eq("green quality", 0, DayHr.green(new byte[]{ 75, 0x10 })[0]);
         eq("ring answering: every 30 minutes", 30, DayHr.waitMinutes(0));
         eq("one miss: an hour", 60, DayHr.waitMinutes(1));

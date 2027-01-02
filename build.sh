@@ -114,7 +114,7 @@ TZ=America/Denver node test/longlife.smoke.js | tail -1
 node test/longgoal.test.js | tail -1
 node test/longturn.test.js | tail -1
 node test/longpick.test.js | tail -1
-node test/longfront.smoke.js | tail -1
+TZ=America/Denver node test/longfront.smoke.js | tail -1
 node test/roadone.test.js | tail -1
 node test/longday.test.js | tail -1
 TZ=America/Denver node test/longroad.smoke.js | tail -1
@@ -140,6 +140,7 @@ TZ=America/Denver node test/ringwhy.test.js | tail -1
 TZ=America/Denver node test/ringwhy.smoke.js | tail -1
 node test/longstress.test.js | tail -1
 TZ=America/Denver node test/strapring.smoke.js | tail -1
+tools/more-tests.sh
 
 echo "▸ Ring protocol tests (Java)"
 mkdir -p $B/ptest

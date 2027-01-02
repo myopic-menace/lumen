@@ -110,6 +110,10 @@ t('0.67: a few nights in, readiness is an early estimate, marked so, with heart 
   assert.ok(three.early && three.have === 3 && three.parts[0].score !== null && three.parts[1].score !== null);
   assert.strictEqual(SC.readiness({ [day(0)]: { steps: 10 } }, day(0)).score, null);
 });
+t('a usual workout after a quiet day is not called much more active than usual', () => {
+  const said = last => { const days = {}; for (let i = -30; i <= 0; i++) days[day(i)] = night('ring', { activeCal: i === -1 ? last : i % 2 ? 420 : 200 }); return SC.readiness(days, day(0)).notes.some(x => /much more active/.test(x)); };
+  assert.ok(!said(430)); assert.ok(said(700));
+});
 t('0.80: the shares listed under How scores work are the shares the score really uses', () => {
   const days = {}, listed = {};
   for (let i = -30; i <= 0; i++) days[day(i)] = night('ring', { hrv: 48 + (i % 3), tempDev: 0.1, resp: 14, steps: 9000 });

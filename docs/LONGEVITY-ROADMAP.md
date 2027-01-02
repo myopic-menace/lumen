@@ -92,8 +92,9 @@ first that fits wins: ill, away, busy, coming back, lost days. What was missed i
   a goal can be kept because endurance holds for weeks on little (Spiering et al., 2021). The exact shares are a judgment.
 - **Busy** (his pick). Two planned days gone by undone make the rest of the week short: two times 15 easy minutes and two times 10 of
   strength. "Back to full size" undoes it for the week. A quiet run longer than usual carries over until the first session.
-- **Away** (his pick). A 15 minute walk, or 10 minutes in the room, always a bonus. A night in a time zone two hours or more from
-  home counts as away by itself.
+- **Away** (his pick). A 15 minute walk, or 10 minutes in the room, always a bonus. A time zone two hours or more from
+  home counts as away by itself: today by the phone's clock, so from the landing on and no longer once home, an earlier day by
+  its night or its evening. Home is where most nights of the 8 weeks before were.
 - **Set days.** Three weeks of training on the same two or three days, such as weekends, and the week is built from those.
 - **Next week's size** (his pick), chosen on Sunday: easier is 80% for a week, same holds the goal, a bit more adds one safe
   step. Illness, a break and a week under 6 hours of sleep still win.

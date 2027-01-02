@@ -192,7 +192,7 @@
      "at 7am", "yesterday evening", "2 hours ago", "last night at 11". Lumen's day runs from its start (3 AM unless changed),
      so 1 AM belongs to the evening before. o: { now: 'YYYY-MM-DDTHH:MM', day: the day being logged }.
      Returns { rest, at, about }: at is null when the words give no time; about marks one worked out from "this morning". */
-  var DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], PART = { morning: 480, afternoon: 840, evening: 1140, night: 1200 };
+  var DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], PART = { morning: 480, afternoon: 840, evening: 1140, night: 1200 };
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function shiftDay(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
   function stampMs(a) { return Date.parse(a + ':00Z'); }
@@ -204,7 +204,15 @@
       var n = /^half/.test(m[1]) ? .5 : /couple/.test(m[1]) ? 2 : num(m[1]), back = n * (/^h/.test(m[2]) ? 60 : 1);
       return done(isNow && back <= 2880 ? new Date(stampMs(now) - Math.round(back) * 6e4).toISOString().slice(0, 16) : null, true);
     }
-    if ((m = take(/\s(?:from )?last night(?=\s)/))) { day = -1; part = 'night'; }
+    if ((m = take(/\s(?:about )?(\d{1,3}|an?|one|two|three|four|five|six|seven|couple(?: of)?|a couple(?: of)?)\s+(days?|weeks?)\s+ago(?: in the (morning|afternoon|evening)| at (night))?(?=\s)/))) {
+      day = -(/couple/.test(m[1]) ? 2 : num(m[1])) * (/^w/.test(m[2]) ? 7 : 1); part = m[3] || m[4] || '';
+    }
+    // "On January 20", "Jan 20th": the last time that date came round.
+    else if ((m = take(/\s(?:on |from )?(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)(?:uary|ruary|ch|il|ust|tember|ober|ember)?\.? (\d{1,2})(?:st|nd|rd|th)?(?: in the (morning|afternoon|evening)| at (night))?(?=\s)(?! ?(?:mg|mcg|g|oz|ml|min|minutes?|cups?)\b)/))) {
+      var mon = MONTHS.indexOf(m[1].slice(0, 3)), yr = +now.slice(0, 4), on = function (y) { return Date.UTC(y, mon, +m[2]); }, d0 = Date.parse(o.day + 'T00:00:00Z'); if (on(yr) > stampMs(now)) yr--;
+      if (new Date(on(yr)).getUTCMonth() === mon) { day = Math.round((on(yr) - d0) / 864e5); part = m[3] || m[4] || ''; }
+    }
+    else if ((m = take(/\s(?:from )?last night(?=\s)/))) { day = -1; part = 'night'; }
     else if ((m = take(/\s(?:from )?yesterday(?: (morning|afternoon|evening|night))?(?=\s)/))) { day = -1; part = m[1] || ''; }
     else if ((m = take(/\s(?:in )?this (morning|afternoon|evening)(?=\s)/))) part = m[1];
     else if ((m = take(/\stonight(?=\s)/))) part = 'tonight';
