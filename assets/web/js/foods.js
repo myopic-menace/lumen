@@ -402,7 +402,7 @@
         else if (G[bu]) f = n * G[u] / G[bu] / bq;
         else if (t && t.grams) f = n * G[u] / t.grams * scale;
         else return null;
-        own = !G[bu];
+        own = !G[bu] || u !== bu; // grams stay grams: "200 g chicken" is not shown as 7.05 oz
       }
       else if (u === bu || bu === 'slice' && /^(?:strip|rasher|piece)$/.test(u) && one === null) f = n / bq;
       else if (one !== null) { f = n * one; own = true; }
