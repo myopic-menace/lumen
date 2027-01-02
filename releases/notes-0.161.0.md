@@ -7,3 +7,7 @@
 - An encrypted backup also opens when Lumen can't read its records.
 - Settings says so when an encrypted copy fails.
 - New passphrases are harder to guess. Encrypted backups you already have still open.
+
+**Today**
+
+- Opening an older day shows its date whole at the top, instead of a weekday broken in two.
