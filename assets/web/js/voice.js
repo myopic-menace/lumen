@@ -133,7 +133,8 @@
   }
   function anyNum(s, re) { var m = s.match(re); return m ? num(m[1]) : null; }
   function stem(w) { return w.length > 3 ? w.replace(/(ies)$/, 'y').replace(/(ches|shes|sses|xes|oes)$/, function (x) { return x.slice(0, -2); }).replace(/([^s])s$/, '$1') : w; }
-  function toks(s) { return String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (w) { return w && ['a', 'an', 'the', 'of', 'my', 'some', 'with'].indexOf(w) < 0; }).map(stem); }
+  // Vitamin D and D3 are the same bottle, and so are B 12 and B12.
+  function toks(s) { return String(s).toLowerCase().replace(/\bvitamin (d|k) ?-?[23]\b/g, 'vitamin $1').replace(/\bb ?-?12\b/g, 'b12').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (w) { return w && ['a', 'an', 'the', 'of', 'my', 'some', 'with'].indexOf(w) < 0; }).map(stem); }
 
   function drinkOf(n) { var F = root.LumenFoodDay || (typeof require === 'function' ? require('./foodday.js') : null); return F && /\bhuel/i.test(n) && F.huelDrink(F.words(n)); }
   function shortWords(n) { var F = root.LumenFoodName || (typeof require === 'function' ? require('./foodname.js') : null); return F ? toks(F.short(n)) : []; }
@@ -249,7 +250,7 @@
     else if (!ap && !today) opts = [mins % 720 >= 420 ? opts[0] : opts[1]];
     var L = [];
     opts.forEach(function (t) { L.push(st(base, t)); if (today) L.push(st(shiftDay(base, -1), t)); });
-    L = L.filter(function (a) { return a <= now && (!today || a.slice(0, 10) === now.slice(0, 10) || stampMs(now) - stampMs(a) <= 12 * 36e5); }).sort();
+    L = L.filter(function (a) { return a <= now && (!today || a.slice(0, 10) === now.slice(0, 10) || stampMs(now) - stampMs(a) <= (ap ? 21 : 12) * 36e5); }).sort(); // "at noon" typed after midnight was noon, not now; an hour still to come within three is no time at all
     var R = done(L.length ? L[L.length - 1] : null); R.open = !ap; return R;
   }
 
@@ -782,6 +783,18 @@
     }
     var said = seenAt.filter(Boolean);
     // Things said together go together: one with no usual hour takes the first one that has it.
+    /* "Huel at 9" typed in the evening: nine in the morning when that is when it is had. An hour said with no am or pm goes by the
+       usual times of that very thing, a dose by its time of day, and a nap by daylight. Without any of them it stays the last one. */
+    function halfDay(x, at) {
+      var alt = new Date(stampMs(at) - 432e5).toISOString().slice(0, 16), h = +at.slice(11, 13); if (stampMs(clock.now) - stampMs(alt) > 864e5) return at;
+      if (x.type === 'dailyTag' && /^nap$/i.test(x.fields.name)) return h < 8 || h > 20 ? alt : at;
+      var it = x.type === 'supplement' && matchItem(sups, x.fields.name), slots = it ? it.doses && it.doses.length ? it.doses : [it.tod || ''] : [];
+      if (slots.length === 1 && /^(?:morning|evening|bedtime)$/.test(slots[0])) { var am = slots[0] === 'morning'; return am === h < 12 ? at : am === +alt.slice(11, 13) < 12 ? alt : at; }
+      var key = x.fields.activity || x.fields.name || '', near = function (a) { var m = +a.slice(11, 13) * 60 + +a.slice(14, 16); return LS.ofType(S, x.type).filter(function (e) { return (e.activity || e.name || '') === key; }).slice(-30).filter(function (e) { return Math.abs(+e.at.slice(11, 13) * 60 + +e.at.slice(14, 16) - m) <= 60; }).length; }, b = near(alt);
+      // Three in the morning is for a headache, not for coffee or a run.
+      if (h < 5 && /^(?:food|caffeine|water|supplement|cardio|workout|strength|weight)$/.test(x.type) && +clock.now.slice(11, 13) >= h + 3 && !near(at)) return alt;
+      return b >= 3 && b > 2 * near(at) ? alt : at;
+    }
     var hour1 = ''; if (said.length) out.forEach(function (x) { hour1 = hour1 || usualHour(x); });
     if (said.length) out.forEach(function (x) {
       var i = x.piece || 0, t = null, j;
@@ -791,7 +804,7 @@
       // "Slept badly last night" is how this morning feels, not an entry on the evening before.
       if (x.fields.sleepFeel && t.part === 'night') { delete x.at; return; }
       // "Two beers yesterday" says no hour: the hour that drink, dose or food usually has, else the evening for a drink, midday for the rest.
-      var u0 = t.bare && !mm && (usualHour(x) || !x.fields.drinks && hour1); x.at = u0 ? LS.stampFor(S, LS.dayOf(S, t.at), u0) : t.bare && x.fields.drinks ? t.at.slice(0, 11) + '20:00' : t.at; if (t.about) x.about = true;
+      var u0 = t.bare && !mm && (usualHour(x) || !x.fields.drinks && hour1); x.at = u0 ? LS.stampFor(S, LS.dayOf(S, t.at), u0) : t.bare && x.fields.drinks ? t.at.slice(0, 11) + '20:00' : t.open && !mm && clock ? halfDay(x, t.at) : t.at; if (t.about) x.about = true;
       if (x.type === 'food' && (!mm || hours && Object.keys(mealAt).length && !mealAt[i] && seenAt[i] && (+i > 0 || out.length > 1)) && !x.drink) x.fields.meal = LS.mealFor(+x.at.slice(11, 13));
       if (x.type === 'food' && hours && mealAt[i]) x.fields.meal = mealAt[i];
       // "Sushi last night", "lunch yesterday": the usual hour of that meal.

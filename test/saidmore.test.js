@@ -50,4 +50,9 @@ assert.ok(!/Salmon/.test(JSON.stringify(hear('chicken rice broccoli')))); assert
 ].forEach(x => assert.strictEqual(hear(x[0]).map(i => i.slice(1).join('|')).join(';'), x[1], x[0]));
 [['woke up at 7 had a huel at 730 and coffee', 'Huel Black,Caffeine'], ['took my temperature 98.4', 'Body temperature'], ['la croix', 'Sparkling water'], ['tuna on toast', 'Tuna, canned in water,Toast, plain'], ['eggs over easy', 'Egg, fried'], ['avocado on toast', 'Avocado toast'], ['two advil at 10 and two more at 3', 'Advil,Advil'], ['bcaa', 'BCAA']].forEach(x => assert.strictEqual(hear(x[0]).map(i => i[1]).join(), x[1], x[0]));
 assert.strictEqual(hear('chicken sandwich no mayo and fries').length, 2); assert.strictEqual(hear('zero alcohol beer')[0][0], 'food');
+// An hour with no am or pm goes by when that very thing is usually had, and never lands at three in the morning.
+{ const W = fresh(); for (let i = 2; i < 8; i++) { LS.add(W, 'food', { name: 'Huel Black', qty: 1, unit: 'bottle', kcal: 400 }, { at: '2026-12-0' + i + 'T09:00' }); } LS.saveItem(W, 'supplement', { name: 'Vitamin D3', dose: 1, unit: 'softgel', tod: 'morning' });
+  const at = (q, now) => { const r = V.parse(q, W, { now, day: '2026-12-09', hour: +now.slice(11, 13), tags: ['Nap'], water: 0 }).items[0]; return r.at; };
+  [['huel black at 9', '23:30', '09T09:00'], ['coffee at 9', '23:30', '09T21:00'], ['coffee at 3', '12:10', '08T15:00'], ['headache at 3', '12:10', '09T03:00'], ['nap at 2 for 30 min', '07:40', '08T14:00'], ['vitamin d at 8', '23:30', '09T08:00'], ['coffee at noon', '07:40', '08T12:00']].forEach(x => assert.strictEqual(at(x[0], '2026-12-09T' + x[1]), '2026-12-' + x[2], x[0] + ' typed at ' + x[1]));
+  assert.strictEqual(at('huel black at noon', '2026-12-10T00:20'), '2026-12-09T12:00'); }
 console.log('saidmore: ok');
