@@ -19,7 +19,7 @@ for (let t = at(day(-1), 720); t < at(day(DAYS), 0); t += 216e5) ring.clock(t);
   const road = () => { P.A.tab('today'); P.click('mopen', 'roadmap'); const t = P.A.text(); P.A.tab('today'); return t; }, away = t => /You’re away/.test(t);
   for (let i = 0; i < 21; i++) {
     await P.at(on(i, 430), true); look[i] = road();
-    if (i === GO - 1) { zone(AWAY); await P.at(at(day(GO - 1), 1380), true); look.landed = road(); } // on the ground there, before any night
+    if (i === GO - 1) { zone(AWAY); await P.at(at(day(GO - 1), 960), true); look.landed = road(); } // on the ground there in the afternoon, before any night (past 11 PM the roadmap says bedtime first)
     if (i === BACK - 1) { zone(HOME); await P.at(at(day(BACK - 1), 1300), true); look.home = road(); }
   }
   check('at home he is not away', !away(look[GO - 1]), look[GO - 1]);
