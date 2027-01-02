@@ -89,4 +89,7 @@ assert.strictEqual(V.parse('burrito 9', shelf(), now2).items[0].fields.qty, 1, '
 // A count after each name in a list, and bare miles: "eggs 2 at 8, toast 1", "ran 3 in 28". A lone number never makes a food.
 assert.deepStrictEqual(hear('eggs 2 at 8, toast 1').map(x => x[2] + x[3]), ['2 eggs · 144 kcal12-09T08:00', '1 slice · 73 kcal12-09T08:00']); assert.deepStrictEqual(hear('steak 2, huel').map(x => x[2]), ['8 oz · 488 kcal', '1 bottle · 400 kcal']);
 [['ran 3', 'Run, 3 mi'], ['ran 3 in 28', 'Run, 28 min, 3 mi'], ['walk 2 miles 40', 'Walk, 40 min, 2 mi'], ['run 5k 27', 'Run, 27 min, 5 km'], ['ran 10', 'Run, 10 min']].forEach(x => assert.strictEqual(hear(x[0])[0][2], x[1], x[0])); assert.strictEqual(hear('lap 4')[0][0], '?');
+// Medicines that aren't on the list: their strength, puffs and units, and a name nobody listed with milligrams after it.
+[['took my lexapro', 'no amount'], ['gabapentin 300', '300 mg'], ['amlodipine 5', '5 mg'], ['xanax .5', '0.5 mg'], ['advil 2', '2 tablets'], ['albuterol 2 puffs', '2 puffs'], ['insulin 10 units', '10 units'], ['foobarol 20 mg', '20 mg']].forEach(x => { const h = hear(x[0]); assert.strictEqual(h[0][0], 'supplement', x[0]); assert.strictEqual(h[0][2], x[1], x[0]); });
+assert.ok(/T20:00|T08:00/.test(hear('tylenol 8')[0][3])); assert.strictEqual(hear('sodium 500 mg')[0][0], '?');
 console.log('saidmore: ok');

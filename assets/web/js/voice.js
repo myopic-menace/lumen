@@ -761,7 +761,7 @@
         put({ type: 'supplement', fields: sfld, label: 'Supplement', detail: sp.name + (sp.dose !== undefined ? ', ' + LS.doseWords(sfld.dose, sfld.unit) : ''), itemId: sp.id });
         return;
       }
-      var pl = !matchItem(foods, FD.amount(p).rest) && SD.pill(p); if (pl) { put(pl); return; }
+      var pl = !matchItem(foods, FD.amount(p).rest) && (SD.pill(p) || /\d ?mc?g\b/.test(p) && !known(FD.amount(p).rest.replace(/^(?:i )?(?:just )?(?:took|had) /, '')) && SD.drug(p)); if (pl) { put(pl); return; }
       if (NOTFOOD.test(p) && !matchItem(foods, FD.amount(p).rest)) { left.push(p); other = true; return; }
       // Foods: yours first, then the built-in list when it answers more of the words.
       // "200 g of Huel" is 200 g, not 200 helpings; an amount that can't be turned into the food's unit is left to a search.

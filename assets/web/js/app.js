@@ -8636,6 +8636,14 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
     const all = LS.items(S, 'supplement'), pic = '<em class="ll-ki">' + ic('pill') + '</em>', tod = { morning: 'morning', day: 'morning', daily: 'morning', noon: 'afternoon', lunch: 'afternoon', afternoon: 'afternoon', evening: 'evening', dinner: 'evening', night: 'bedtime', bedtime: 'bedtime' };
     let m = /^(?:i |im |i[’']m |i am )?(stop(?:ped)?|quit|pause|resume|restart|remove|delete|drop|change|edit|refill(?:ed)?|ran out of|running (?:low on|out of)|low on|out of|remind me (?:to take|about)|reminder for) (?:taking )?(?:my |the )?(.+?)(?: (?:from my (?:list|meds|medicines|supplements)|dose|reminder|(?:at|to|every|in|before) .+|(?:with |x ?)?\d{1,3}(?: [a-z]+)?))?$/.exec(q) || /^()(.+?) (?:refill|reminder)$/.exec(q), x = m && VO.matchItem(all, m[2]);
     if (x) return llLi('llmed', x.id, suppShort(x.name), x.paused ? 'Paused' : LS.doseWords(x.dose, x.unit), 'chev', pic);
+    // "Lexapro 10 mg every night", "magnesium twice a day": when a medicine is taken belongs on its page.
+    const often = /^(?:i )?(?:add |new |start(?:ed|ing)? |take |taking |took )?(?:my |an? |the )?(.+?)(?: |, )(?:(?:\d |one |two )?(?:every|each) (?:single |other )?(morning|day|noon|afternoon|evening|night|week|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d+ hours)|(daily|nightly|weekly)|(?:once|twice|three times|\dx?)(?: times)? (?:a |per )(?:day|week)|(?:as needed|when needed|prn))(?: .*)?$/.exec(q);
+    if (often) {
+      const o = /^(.*?) ?(\d+(?:\.\d+)?) ?(mg|mcg|iu|g|ml|capsules?|tablets?|pills?)?\b ?(.*)$/.exec(often[1]), who = (o ? o[1] + ' ' + o[4] : often[1]).trim() || often[1], own = VO.matchItem(all, who), pill = !own && who.length > 2 && hear('took ' + often[1]).items[0];
+      if (own) return llLi('llmed', own.id, suppShort(own.name), own.paused ? 'Paused' : 'On your list', 'chev', pic);
+      if (pill && pill.type === 'supplement') return llLi('llmednew', [who, o && /^(?:mc?g|iu|g|ml)$/.test(o[3]) ? o[2] : '', o && /^(?:mc?g|iu|g|ml)$/.test(o[3]) ? o[3] : '', tod[often[2] || often[3]] || (often[3] === 'nightly' ? 'bedtime' : '')].join('|'), cap(who), 'Add to my list', 'plus', pic);
+    }
+    m = /^(?:add|start(?:ed)?|new) (?:my |an? )?([a-z][a-z ]{3,30})$/.exec(q); if (m && !VO.matchItem(all, m[1]) && (hear('took ' + m[1]).items[0] || {}).type === 'supplement') return llLi('llmednew', m[1] + '|||', cap(m[1]), 'Add to my list', 'plus', pic);
     m = /^(?:i )?(?:add (.+?) to my (?:list|meds|medicines|medications|supplements|vitamins)|(?:start(?:ed|ing)?) taking (.+?)|(?:start(?:ed|ing)? )?(?:take|taking) (.+?)(?= every| each| daily)|new (?:supplement|medicine|medication|vitamin) (.+?))(?: (?:every|each) (?:single )?(morning|day|noon|afternoon|evening|night)| (daily)| (?:at|before|with) (noon|lunch|dinner|bedtime|night))?$/.exec(q); if (!m) return '';
     const said = (m[1] || m[2] || m[3] || m[4]).replace(/^(?:my|a|an|some) /, ''), n = /^(.*?) ?(\d+(?:\.\d+)?) ?(mg|mcg|iu|g|ml)\b ?(.*)$/.exec(said), name = (n ? n[1] + ' ' + n[4] : said).trim(), y = VO.matchItem(all, name); if (name.length < 3) return '';
     return y ? llLi('llmed', y.id, suppShort(y.name), y.paused ? 'Paused' : 'On your list', 'chev', pic) : llLi('llmednew', [name, n ? n[2] : '', n ? n[3] : '', tod[m[5] || m[6] || m[7]] || ''].join('|'), cap(name).replace(/\b([a-z]) ?(\d*)$/, (a, l, k) => l.toUpperCase() + k), 'Add to my list', 'plus', pic);
@@ -8651,6 +8659,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
   }
   // "Earplugs every night" sets it to repeat. "No earplugs tonight" skips a tag that does.
   function repeatRow(q) {
+    const one = /^(.{2,40}?) (?:every|each) (?:other (?:night|day)|weekend|weekday|week|(?:mon|tues|wednes|thurs|fri|satur|sun)day)s?\b/.exec(q); if (one && (one[1].split(' ').length < 4)) return '<p class="muted ll-cant">Tags repeat every night, not on single days.</p>';
     const row = (act, n, sub, say) => '<div class="kicker">Recurring tag</div><div class="line typedrow"><span class="k"><b>' + esc(n) + '</b><i>' + sub + '</i></span><button class="btn sm" data-act="' + act + '" data-id="' + esc(n) + '">' + say + '</button></div>';
     q = q.replace(/^every (night|day) (?:i )?(.+)$/, '$2 every $1');
     let m = /^(?:i )?(?:use |wear |do |take |have )?(?:an? |my |the )?(.{2,40}?) (?:every (?:single )?night|each night|nightly|every day|daily)$/.exec(q), t;
