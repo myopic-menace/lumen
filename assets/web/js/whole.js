@@ -19,8 +19,8 @@
   // [key, name, short name for the wheel, what it is rated on, what a first rating needs]
   var AREAS = [
     ['sleep', 'Sleep', 'Sleep', 'How long you sleep, how steady your bedtime is and how restful the nights are, over 4 weeks', '14 nights with the ring'],
-    ['fit', 'Heart and fitness', 'Fitness', 'A fitness test from the last year against people your age and sex, and your resting heart rate over 4 weeks', 'a fitness test, and your age and sex'],
-    ['move', 'Daily movement', 'Moving', 'Your steps and your active minutes over 4 weeks', '14 days with steps'],
+    ['fit', 'Fitness', 'Fitness', 'A fitness test from the last year against people your age and sex, and your resting heart rate over 4 weeks', 'a fitness test, and your age and sex'],
+    ['move', 'Movement', 'Movement', 'Your steps and your active minutes over 4 weeks', '14 days with steps'],
     ['str', 'Strength', 'Strength', 'Strength minutes and strength days a week, over 4 weeks', '2 weeks of logged workouts, with strength in them'],
     ['bp', 'Blood pressure', 'Pressure', 'The average of your last week of home readings, from the last 30 days', '3 days of readings from this month, top and bottom number'],
     ['blood', 'Blood work', 'Blood work', 'Your newest cholesterol, blood sugar and other results from the last year', 'a cholesterol and a blood sugar result from the last year'],

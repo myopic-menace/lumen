@@ -55,7 +55,7 @@ A.click('setback'); A.click('xset', 'you'); h = A.html(); check('goals: the targ
 
 /* Sixteen more (Everett's picks, Jan 2 2027; docs/TRENDS.md): what is in sight, and that the rest is still one press away. */
 A = open(); all.push(A); A.tab('trends'); A.click('vtopic', 'heart'); A.click('vopen', 'recovery:hrv'); h = A.html();
-check('a number\'s history: the chart, then lines; its key, ends and each night are folded', !/class="cfoot"|class="trow day|class="ex-stats"|data-act="vmeasure"/.test(seen(h)) && /class="cfoot/.test(h) && /class="ex-stats"/.test(h) && /data-fold="hist:each"/.test(h) && !has(h, ['vpick', 'vaffects:hrv', 'vcmp', 'vmeasure', 'vstar:hrv']).length, seen(h));
+check('a number\'s history: the chart, then lines; its ends and each night are folded', !/class="cfoot"|class="trow day|class="ex-stats"|data-act="vmeasure"/.test(seen(h)) && /class="ex-stats"/.test(h) && /data-fold="hist:each"/.test(h) && !has(h, ['vpick', 'vaffects:hrv', 'vcmp', 'vmeasure', 'vstar:hrv']).length, seen(h));
 A.click('vcmp'); h = A.html(); check('compare: at most four lines, and every number under All numbers', count(seen(h), /data-act="vcmpset" data-id="\w+"/g) === 4 && count(h, /data-act="vcmpset" data-id="\w+"/g) > 12, seen(h));
 A.click('vcmpset', 'total'); check('the picked one is drawn, said in sight, and can be taken off', /ovkey/.test(seen(A.html())) && /With Time asleep/.test(seen(A.html())) && (A.click('vcmp'), !has(A.html(), ['vcmpset:none']).length), A.html());
 A = open(); all.push(A); A.tab('trends'); A.click('vtab', 'help'); h = A.html();

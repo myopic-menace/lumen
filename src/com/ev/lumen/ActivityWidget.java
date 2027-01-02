@@ -30,6 +30,10 @@ public final class ActivityWidget extends AppWidgetProvider {
     @Override
     public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { m.updateAppWidget(id, render(c, Words.Spot.of(m, id))); }
 
+    static boolean any(Context c) {
+        int[] ids = AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, ActivityWidget.class));
+        return ids != null && ids.length > 0;
+    }
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         int[] ids = m.getAppWidgetIds(new ComponentName(c, ActivityWidget.class));

@@ -49,8 +49,10 @@ final class HealthImport {
     static final String[] BASE = { P + "READ_SLEEP", P + "READ_HEART_RATE", P + "READ_HEART_RATE_VARIABILITY", P + "READ_RESTING_HEART_RATE",
         P + "READ_STEPS", P + "READ_ACTIVE_CALORIES_BURNED", P + "READ_TOTAL_CALORIES_BURNED", P + "READ_RESPIRATORY_RATE",
         P + "READ_OXYGEN_SATURATION", P + "READ_EXERCISE" };
+    // Reading while Lumen is closed (0.167), for the steps on the widget.
+    static final String BACK = P + "READ_HEALTH_DATA_IN_BACKGROUND";
     // Android 15 and later: skin temperature, and data older than 30 days before the first grant.
-    static final String[] V35 = { P + "READ_SKIN_TEMPERATURE", P + "READ_HEALTH_DATA_HISTORY" };
+    static final String[] V35 = { P + "READ_SKIN_TEMPERATURE", P + "READ_HEALTH_DATA_HISTORY", BACK };
 
     interface Progress { void say(String msg); }
 
@@ -66,6 +68,8 @@ final class HealthImport {
     }
 
     static boolean has(Context c, String p) { return c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+
+    static boolean background(Context c) { return Build.VERSION.SDK_INT >= 35 && available(c) && has(c, P + "READ_STEPS") && has(c, BACK); }
 
     static List<String> missing(Context c) {
         List<String> out = new ArrayList<>();
@@ -83,6 +87,7 @@ final class HealthImport {
         o.put("granted", g);
         o.put("missing", m);
         o.put("history", av && Build.VERSION.SDK_INT >= 35 && has(c, P + "READ_HEALTH_DATA_HISTORY"));
+        o.put("stepWidget", ActivityWidget.any(c));
         o.put("writeSex", av && has(c, HealthWrite.PERM));
         o.put("writeKinds", HealthWrite.grantedKinds(c));
         return o;
@@ -237,6 +242,24 @@ final class HealthImport {
     // A short look back (the quiet check on open that logs new workouts and today's steps).
     static JSONObject readDays(Context c, int days, Progress pr) throws Exception {
         return readSpan(c, 86400L * Math.max(1, Math.min(days, 60)), pr);
+    }
+
+    /* The steps alone, from the start of the day before yesterday: what Lumen's page takes while Lumen is closed. */
+    static JSONObject readSteps(Context c) throws Exception {
+        Instant from = java.time.LocalDate.now().minusDays(2).atStartOfDay(ZoneId.systemDefault()).toInstant(), to = Instant.now();
+        final Bucket steps = new Bucket();
+        readAll(c.getSystemService(HealthConnectManager.class), StepsRecord.class, from, to, new Sink<StepsRecord>() {
+            @Override public void take(StepsRecord r) { steps.add(day(r.getStartTime(), r.getStartZoneOffset()), origin(r), r.getCount()); }
+        });
+        return new JSONObject().put("ok", true).put("from", from.toEpochMilli()).put("to", to.toEpochMilli()).put("steps", steps.json(false));
+    }
+    /* Every app's count together: only for whether it moved since the last look. */
+    static long stepsToday(Context c) throws Exception {
+        final long[] n = { 0 };
+        readAll(c.getSystemService(HealthConnectManager.class), StepsRecord.class, java.time.LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant(), Instant.now(), new Sink<StepsRecord>() {
+            @Override public void take(StepsRecord r) { n[0] += r.getCount(); }
+        });
+        return n[0];
     }
 
     static JSONObject readSpan(Context c, long seconds, Progress pr) throws Exception {

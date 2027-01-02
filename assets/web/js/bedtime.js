@@ -79,6 +79,18 @@
     return out;
   }
 
+  /* 0.167: tonight's bedtime nearer the body clock's own (bodyclock.js), where the mornings leave room for it. Later only as
+     far as still gives enough sleep before the earliest usual wake time, earlier freely, and within an hour of the usual
+     bedtime either way, so timing stays regular. More than 3 hours apart is another life (night work): left alone. */
+  function natural(b, clock, wind) {
+    if (!clock || !clock.ok || clock.alarm || !wind || !wind.fromRing || b.from === 'setup') return b;
+    var at = clock.start < 720 ? clock.start + 1440 : clock.start, far = at - b.target; if (Math.abs(far) < 15 || Math.abs(far) > 180) return b;
+    var enough = wind.goal || Math.min(wind.need, ENOUGH), latest = (wind.early || wind.wake) + 1440 - Math.round(enough / wind.eff / 60);
+    var to = far > 0 ? Math.min(at, Math.max(b.target, latest), Math.max(b.target, b.usual + 60)) : Math.max(at, Math.min(b.target, b.usual - 60));
+    to = Math.round(to / 5) * 5; if (Math.abs(to - b.target) < 5) return b;
+    return Object.assign({}, b, { target: to, start: to - 15, end: to + 15, asleep: Math.round((b.wake + 1440 - to) * 60 * b.eff), natural: true });
+  }
+
   // Common timings by name. lead: minutes before bed for bedtime doses. why: one plain sentence, no promises.
   var RULES = [
     [/melatonin/, 'bedtime', 30, '30 min before bed', 'Works best taken shortly before your target bedtime, at about the same time each night.'],
@@ -122,6 +134,6 @@
     return rows.sort(function (a, b) { return a.at - b.at; });
   }
 
-  var api = { ideal: ideal, suggest: suggest, follows: follows, doseAt: doseAt, plan: plan, clockMin: clockMin, BUCKET: BUCKET };
+  var api = { ideal: ideal, natural: natural, suggest: suggest, follows: follows, doseAt: doseAt, plan: plan, clockMin: clockMin, BUCKET: BUCKET };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.LumenBed = api;
 })(this);

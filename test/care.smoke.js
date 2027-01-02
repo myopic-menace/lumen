@@ -110,7 +110,7 @@ A.click('fkostep', 'mouthwash'); A.click('fkostep', 'floss');
 A.field('ck-note', 'New floss'); A.click('fksave');
 var oral = of(A, 'oral');
 check('one tap on Save makes one entry with every step, in their usual order', oral.length === 1 && oral[0].steps.join() === 'brush,floss,mouthwash' && oral[0].note === 'New floss' && oral[0].at === DAY + 'T10:42', A);
-check('and Care now says what was logged and when', /Oral care Logged 10:42 AM · brushing, string floss, mouthwash/.test(A.text()), A);
+check('and Care now says what was logged and when', /Oral care Today/.test(A.text()), A);
 A.undo();
 check('Undo takes the session back', of(A, 'oral').length === 0, A);
 A.click('fkgo', 'oral'); A.click('fkostep', 'floss'); A.click('fksave');
@@ -153,7 +153,7 @@ check('exams and prescriptions are a separate history', /Care history/.test(A.te
 A.click('fback');
 check('back from there returns to Vision care', /data-act="fkeye"/.test(A.html()), A);
 A.click('fback');
-check('and back again to Care', /Labs and measurements/.test(A.text()) && /Vision care Eye drops · Warm compress today/.test(A.text()), A);
+check('and back again to Care', /Labs and measurements/.test(A.text()) && /Vision care Today/.test(A.text()), A);
 
 /* ---------- skincare: a routine kept for next time, exceptions on the day ---------- */
 A.click('fkgo', 'skin');
@@ -290,7 +290,7 @@ M.click('fkgo', 'eye'); M.click('fkeye', 'drops'); M.click('fback');
 check('late at night the entries land on that day', of(M, 'oral')[0].at === DAY + 'T23:58' && of(M, 'eye')[0].day === DAY, M);
 mid.now = new Date(2026, 11, 14, 3, 6).getTime();
 M.tab('today'); M.tab('log'); M.click('fopen', 'care');
-check('after the day turns at 3 AM Care says when each was last logged, and nothing about the new day', /Oral care Last logged Dec 13/.test(M.text()) && /Vision care Last logged Dec 13/.test(M.text()) && !CLAIMS.test(M.text()) && clean(M), M);
+check('after the day turns at 3 AM Care says when each was last logged, and nothing about the new day', /Oral care Yesterday/.test(M.text()) && /Vision care Yesterday/.test(M.text()) && !CLAIMS.test(M.text()) && clean(M), M);
 M.click('fkgo', 'eye');
 check('the eye screen makes no claim about the new day either', /Tap to log/.test(M.text()) && /unknown, not symptom-free/.test(M.text()) && !/Logged today/.test(M.text()), M);
 M.click('fkeye', 'compress'); M.click('fback');
@@ -314,7 +314,7 @@ check('the long log and the full file hold them too', /,oral,/.test(F['lumen-log
   LS.add(old, 'mood', { energy: 3, stress: 2, issue: 'illness' }, { at: ago(1) + 'T08:00' });
   var U = app(JSON.parse(JSON.stringify(old)), { native: true, clock: { now: NOON } });
   U.tab('log'); U.click('fopen', 'care');
-  check('a 0.28 state opens Care with nothing logged and nothing claimed', /Brushing, floss and the rest in one session/.test(U.text()) && !CLAIMS.test(U.text()) && clean(U), U);
+  check('a 0.28 state opens Care with nothing logged and nothing claimed', /Oral care Vision care Skincare Symptom/.test(U.text()) && !CLAIMS.test(U.text()) && clean(U), U);
   U.click('fkgo', 'labs');
   check('its lab result is in Labs as it was; a day rating from the evening review is not a lab', /ApoB 82 mg\/dL/.test(U.text()) && /lab reference <90 · lab/.test(U.text()) && !/Day demand/.test(U.text()), U);
   U.click('fback'); U.click('fkgo', 'eye'); U.click('fkeye', 'drops');

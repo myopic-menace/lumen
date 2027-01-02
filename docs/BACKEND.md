@@ -88,6 +88,10 @@ while an unplugged phone lies still; the ordinary job stays five minutes behind 
 background the hidden page (`BgScore.java`, `__lumenBg`) saves waiting taps first, since the phone turns down new widgets
 and reminders while one waits. What blocks any of this (notifications off, a muted channel, battery use set to Restricted,
 copies that keep failing) comes from `bgStatus` and is one line on Today (`stopNote`). `tools/asleep` tries it on a sleeping phone.
+Before bedtime an exact alarm reads the ring's charge (`RingPower.java`, `ACT_POWER`, `JOB_POWER`) and notifies once, "Charge your ring
+before bed", only when the charge won't last the night; the switch is "Ring won't last the night" under Reminders and nudges. With the
+Activity widget placed and Health Connect's background permission given, `JOB_STEPS` reads today's steps from time to time
+(`HealthImport.readSteps`) and redraws the widget.
 
 ## Storage
 

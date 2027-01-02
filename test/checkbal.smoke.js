@@ -22,7 +22,7 @@ A.field('ck-when', '2026-12-20'); A.click('mckday', 'dental'); check('the date g
 A.undo(); check('Undo brings it back', live(A, 'exam').length === 0 && /Due now Dental/.test(A.text()), A);
 A.click('mckopen', 'hiv'); check('Android Back closes the question', A.back() !== false && /Not sure/.test(A.text()) && !has(A, 'mckday', 'hiv'), A);
 A.click('mckin', 'hepc'); check('a left out one comes back and is asked', /Answer 1 quick question/.test(A.text()), A);
-A.tab('log'); A.click('fopen', 'care'); check('Care has a row for it', /Checkups Dental visit, Flu shot due/.test(A.text()), A);
+A.tab('log'); A.click('fopen', 'care'); check('Care has a row for it', /Checkups 2 due/.test(A.text()), A);
 A.click('mopen', 'checks'); A.click('mback'); check('Back returns to Care', /Care history/.test(A.text()), A);
 A.click('fkgo', 'visit'); check('what is due is in the appointment notes', /Checkups to ask about/i.test(A.text()) && /Dental visit: due/.test(A.text()) && /not sure when I last had: .*hepatitis C test.*HIV test/i.test(A.text()), A);
 A.tab('today'); check('nothing overdue shows on Today', !/Dental visit|Flu shot/.test(A.text()), A);

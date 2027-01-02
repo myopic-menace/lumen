@@ -147,6 +147,7 @@ final class BgScore {
                         o.putOpt("zoneSeen", Background.zoneSeen(c));
                         return o.toString();
                     }
+                    case "hcSteps": return !appOnScreen && HealthImport.background(c) ? HealthImport.readSteps(c).toString() : "{\"ok\":false}";
                     case "ringSaved": {
                         String transfer = a.getString("transfer");
                         if (RingLink.BUSY.get() || !transfer.equals(RingLink.read(c, "lastSync"))) throw new Exception("Ring readings changed");

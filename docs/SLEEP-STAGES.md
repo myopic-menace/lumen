@@ -31,7 +31,7 @@ People left out of teaching, a fifth at a time, from a little before falling asl
 
 What changed: networks 40 wide instead of 24, two instead of three, and the lean from 0.2 to 0.5. Leaning against deep as well raises the finger nights to 76%, but the experts there call almost nothing deep (half of the nights under 2%), so that isn't taken as a fault. Making a stage harder to leave (a Viterbi path) was tried and made it no better. On this test the first method gets 0.48 on finger nights, not the 0.57 first written here.
 
-Time asleep, the measured number the Sleep score uses, goes by movement alone once the ring has beats. Copied onto the finger sensor nights (a headband's movement in place of the hand's, so only a likeness), that rule misses the experts' time awake by about 15 minutes on the middle night at its best setting, and this estimate by 8.
+Before 0.167.0 Time asleep, which the Sleep score uses, went by movement alone. Copied onto the finger sensor nights (a headband's movement in place of the hand's, so only a likeness), that rule misses the experts' time awake by about 15 minutes on the middle night at its best setting, and this estimate by 8.
 
 For comparison, two experts agree on about 82% of half minutes, and the ring's maker reports 76% and kappa 0.65 for its own app on 35 healthy people (Robbins 2024). On 30 watch nights with heart rate only and no beats (Walch, PhysioNet sleep-accel) it does clearly worse and finds far too much time awake, so without beats there is no estimate.
 
@@ -39,4 +39,4 @@ For comparison, two experts agree on about 82% of half minutes, and the ring's m
 No one has compared it with a sleep lab on this ring. Movement came from a headband, not a finger. Real stages of anyone's own nights aren't known, so their nights can only show that it behaves sensibly. Lying awake perfectly still still looks like sleep.
 
 ## Where it goes
-`stageEst` on the day, apart from the measured fields: `{ how, hyp, awake, light, deep, rem, latency }`. Shown with "Estimated". Time asleep, scores, patterns, roadmap, trends and Health Connect don't read it. That needs Everett's yes first. `addStages` puts it once on the nights still on the phone. Raise `HOW` in `stages.js` when the method changes.
+`stageEst` on the day, apart from the measured fields: `{ how, hyp, awake, light, deep, rem, latency }`. Shown with "Estimated". From 0.167.0 (Everett's yes, Jan 2 2027) time asleep, efficiency and the time to fall asleep come from it (`stagesNight` in score.js, `sleepFrom: 'stages'`), so the Sleep score, averages and trends do too. What stillness said stays in `sleepStill`. It is not used where it says over 30 minutes more than stillness, or under half of it. Such a night is still an estimate (`sleepHow`) and its score stops at 90. Deep and REM minutes feed no score. `addStages` puts it once on the nights still on the phone. Raise `HOW` in `stages.js` when the method changes.

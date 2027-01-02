@@ -89,9 +89,9 @@ const avg = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
   /* Averages, worked out again from the saved days. */
   const wrong = [], span = (e, k) => Array.from({ length: k }, (_, i) => addDay(e, -i));
   [7, 30].forEach(k => {
-    [['sleep:total', last, d => D[d].total > 0 && !D[d].sleepEstimated ? /* time in bed alone is not time asleep */ D[d].total / 60 : null, /(\d+)h (\d\d)m average/, 1], ['recovery:hrv', last, d => D[d].total > 0 ? D[d].hrv : null, /(\d+) ms average/, .6],
-      ['activity:steps', addDay(last, -1), d => D[d].steps || null, /([\d,]+) steps average/, .6]].forEach(([key, end, get, re, by]) => {
-      const t = page(A => { A.tab('today'); A.click('vopen', key); A.range(k); }), mine = avg(span(end, k).map(d => D[d] ? get(d) : null).filter(v => v !== null && v !== undefined)), got = num(t, re);
+    [['sleep:total', last, d => D[d].total > 0 && !D[d].sleepEstimated ? /* time in bed alone is not time asleep */ D[d].total / 60 : null, /Average (\d+)h (\d\d)m over/, 1], ['recovery:hrv', last, d => D[d].total > 0 ? D[d].hrv : null, /Average (\d+) ms over/, .6],
+      ['activity:steps', addDay(last, -1), d => D[d].steps || null, /Average ([\d,]+) steps over/, .6]].forEach(([key, end, get, re, by]) => {
+      const t = page(A => { A.tab('today'); A.click('vopen', key); A.click('vrange', String(k)); }), mine = avg(span(end, k).map(d => D[d] ? get(d) : null).filter(v => v !== null && v !== undefined)), got = num(t, re);
       if (got === null || Math.abs(got - mine) > by) wrong.push(key + ' ' + k + ' days: shows ' + got + ', worked out ' + mine);
     });
   });

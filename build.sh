@@ -156,6 +156,8 @@ javac -nowarn -d $B/dtest src/com/ev/lumen/RingProto.java src/com/ev/lumen/DayHr
 java -cp $B/dtest com.ev.lumen.DayHrTest 2>&1 | grep -v JAVA_TOOL
 javac -nowarn -d $B/ftest src/com/ev/lumen/Fired.java test/FiredTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/ftest com.ev.lumen.FiredTest 2>&1 | grep -v JAVA_TOOL
+javac -nowarn -d $B/wtest src/com/ev/lumen/RingPower.java test/RingPowerTest.java 2>&1 | grep -v JAVA_TOOL || true
+java -cp $B/wtest com.ev.lumen.RingPowerTest
 javac -nowarn -d $B/stest src/com/ev/lumen/StrapProto.java test/StrapProtoTest.java 2>&1 | grep -v JAVA_TOOL || true
 java -cp $B/stest com.ev.lumen.StrapProtoTest 2>&1 | grep -v JAVA_TOOL
 

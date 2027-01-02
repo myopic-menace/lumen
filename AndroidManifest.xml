@@ -39,6 +39,8 @@
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.READ_SKIN_TEMPERATURE" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
+    <!-- Steps on the Activity widget while Lumen is closed. Asked for once, and only when that widget is on the home screen. -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <!-- Optional, off until switched on in Settings: write sexual activity (time and protection) to Health Connect. -->
     <uses-permission android:name="android.permission.health.WRITE_SEXUAL_ACTIVITY" />
     <!-- Optional: share what is logged in Lumen and what the ring measured, so other apps can read it. -->
@@ -179,6 +181,8 @@
         <service android:name=".Track" android:exported="false" android:foregroundServiceType="location|connectedDevice" />
         <service android:name=".Background$RingJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".Background$DayJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".Background$PowerJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".Background$StepsJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver android:name=".Widget" android:exported="false" android:label="@string/widget_title">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

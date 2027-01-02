@@ -23,7 +23,7 @@ LS.add(S, 'cardio', { activity: 'Run', min: 30 }, { at: D + 'T12:00', id: 'hc-co
 A = app(S, { native: true, clock: { now: NOW } }); A.click('mopen', 'steps');
 check('a day the phone stayed behind says at least', /At least. Your phone missed most of a walk/.test(A.text()), A);
 { const Y = Object.keys(S.days).sort().slice(-2)[0], page = function (ring) { const Q = JSON.parse(JSON.stringify(S)); delete Q.days[D].steps; Q.days[Y].stepsRing = ring; Q.days[Y].steps = 800; delete Q.days[Y].moves; Q.log = Q.log.filter(function (e) { return e.day !== Y; }); const B = app(Q, { native: true, clock: { now: NOW } }); B.click('mopen', 'steps'); return B; };
-  let B = page(2500); check('the ring\'s count is said when the phone missed steps', /Your ring counted about 2,500, so your phone missed some/.test(B.text()), B);
+  let B = page(2500); check('the ring\'s count is said when the phone missed steps', /At least\. Your ring counted about 2,500, and your Movement score uses that/.test(B.text()), B);
   B = page(1100); check('a small difference is the estimate\'s own', !/Your ring counted/.test(B.text()), B); }
 A.back(); A.tab('log'); A.click('qwater', '8'); A.ctx.Lumen.back();
 A.click('bsheet', 'mode'); A.click('bmode', 'push');

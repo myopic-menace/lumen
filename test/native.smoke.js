@@ -74,7 +74,7 @@ check('the Settings list says internet is on only for food search', /Internet is
 // 0.82: with a phone, the ring card on top is the one door to the ring page; the Data list no longer repeats it.
 check('the ring has one door in Settings: the card on top, not also a row under Data', /class="glass card rtop"[\s\S]*Ring<\/b><i>Five short steps, about five minutes/.test(html()) && !/Ring<\/b><i>Not set up yet/.test(html()) && (html().match(/data-act="xset" data-id="ring"/g) || []).length === 2);
 click({ 'data-act': 'xset', 'data-id': 'export' });
-check('GitHub starts off, folded away', /<details class="more"><summary>GitHub <span class="pill">Off/.test(html()));
+check('GitHub starts off, folded away', /data-fold="ex:git"><summary><b>GitHub<\/b><i>Off/.test(html()));
 click({ 'data-act': 'xset', 'data-id': 'ring' });
 check('unpaired ring card offers pairing with steps', /Pair your ring with Lumen/.test(html()) && /Factory reset the ring/.test(html()) && /data-act="rsstart" disabled/.test(html()));
 click({ 'data-act': 'ringpair' });
@@ -99,7 +99,7 @@ flush(function () {
       els.gho.value = 'ev'; els.ghr.value = 'health'; els.ght.value = 'github_pat_x';
       click({ 'data-act': 'ghnet' });
       check('turning internet on saves settings and token', nat.net === true && nat.settings.owner === 'ev' && nat.token === true);
-      check('push button appears when on', /Push to GitHub now/.test(html()) && /GitHub <span class="pill ok">On/.test(html()));
+      check('push button appears when on', /Push to GitHub now/.test(html()) && /<b>GitHub<\/b><i>On/.test(html()));
       click({ 'data-act': 'ghpush' });
       flush(function () {
         check('push sends the one file', nat.pushed && nat.pushed.length === 1 && /Pushed to owner\/health/.test(toast()));
