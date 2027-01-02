@@ -11,15 +11,15 @@
   function sd(a) { var m = mean(a); return a.length < 2 ? 0 : Math.sqrt(a.reduce(function (t, v) { return t + (v - m) * (v - m); }, 0) / (a.length - 1)); }
   function r2(v) { return v === null ? null : Math.round(v * 100) / 100; }
   /* One week, the 7 days from `start`. x: { days, train(day), rest(day), ill(day), away(day), minimum(day), sore(day) }.
-     free: days neither ill nor away, quiet: the longest run of days with hardly any training, home: the nights slept at home
+     free: days neither ill nor away, quiet: the longest run of days with hardly any training, off: days the ring sent nothing for, home: the nights slept at home
      when some were not, which is what the sleep goals are held against.
      Fewer than 3 nights say nothing about a week's sleep, so its night fields are null. */
   function week(x, start, len) {
-    var h = [], half = [], mid = [], eff = [], bpm = [], steps = [], o = { start: start, mod: 0, vig: 0, str: 0, min: 0, sore: 0 }, ill = 0, away = 0, any = false, part = null, lost = 0, run = 0, hh = [], hm = [], out = 0, m;
+    var h = [], half = [], mid = [], eff = [], bpm = [], steps = [], o = { start: start, mod: 0, vig: 0, str: 0, min: 0, sore: 0, off: 0 }, ill = 0, away = 0, any = false, part = null, lost = 0, run = 0, hh = [], hm = [], out = 0, m;
     o.quiet = 0;
     for (var i = 0; i < (len || 7); i++) {
       var d = add(start, i), r = x.days[d], t = x.train ? x.train(d) : null;
-      m = null;
+      m = null; if (d !== x.today && SC.ringGone(x.days, d)) o.off++;
       if (r && r.total > 0 && !r.sleepEstimated) {
         h.push(r.total / 3600); m = SC.midpoint(r); if (m !== null) { mid.push(m); half.push(r.total / 7200); }
         if (r.efficiency > 0 && r.efficiency <= 100) eff.push(r.efficiency);
@@ -79,7 +79,7 @@
       var c = LP.credit(s.k, w, s.ask), n = next.steps.filter(function (x) { return x.k === s.k; })[0];
       return { k: s.k, ask: s.ask, did: w[LP.TRACKS[s.k].k], c: c, got: c === null ? 'none' : c >= 0.95 ? 'all' : c >= 0.85 ? 'close' : c >= 0.5 ? 'part' : 'far', next: n ? { state: n.state, ask: n.ask, why: n.why } : null };
     });
-    return { steps: L, part: !!asked.part, sick: !!w.sick, away: !!w.away, added: next.steps.map(function (s) { return s.k; }).filter(function (k) { return was.indexOf(k) < 0; }),
+    return { steps: L, part: !!asked.part, sick: !!w.sick, away: !!w.away, off: w.off >= 4, added: next.steps.map(function (s) { return s.k; }).filter(function (k) { return was.indexOf(k) < 0; }),
       change: asked.score !== null && next.score.score !== null ? next.score.score - asked.score : null };
   }
   var api = { monday: monday, week: week, weeks: weeks, step: step, slim: slim, look: look };

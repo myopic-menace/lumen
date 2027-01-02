@@ -31,3 +31,11 @@
 - On a Sunday morning, the roadmap's look-back no longer counts the unfinished day as a whole one.
 - Weekly targets only say Behind once the days left can't comfortably hold the rest.
 - Tips no longer ask for cardio on a day the roadmap has for something else.
+
+**When life changes**
+
+- After a week of night shifts, bedtime goes back to the night.
+- A ring left off is called that, not an idle week.
+- Restoring a backup on a new phone fills in the days since right away.
+- The night the clocks change counts as on time, so it can score a few points higher.
+- Cycle phases wait until two cycles are known.

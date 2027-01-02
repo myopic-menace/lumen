@@ -288,7 +288,8 @@
   }
   function windDown(S, today, raw) {
     var P = profile(S), D = S.days || {}, W = P.wind || {};
-    var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort();
+    var keys = Object.keys(D).filter(function (d) { return /^\d{4}-\d\d-\d\d$/.test(d) && (!today || d <= today); }).sort(), ruled = SC().rhythm(D, keys);
+    if (ruled !== keys) keys = ruled; // one rhythm at a time after a week of nights at work
     var recent = keys.slice(-14).filter(function (d) { return D[d].bedStart && D[d].bedEnd; });
     var onsets = recent.map(function (d) { var m = clockMin(D[d].bedStart); return m < 720 ? m + 1440 : m; });
     var wakes = recent.map(function (d) { return clockMin(D[d].bedEnd); });

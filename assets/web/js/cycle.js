@@ -55,6 +55,7 @@
     var spread = recent.length >= 2 ? Math.max(2, Math.ceil((Math.max.apply(null, recent) - Math.min.apply(null, recent)) / 2)) : 3;
     var nextN = dnum(last.start) + avgLen, ov = avgLen - 14;
     var phase = day <= Math.max(periodLen, dnum(last.end) - dnum(last.start) + 1) ? 'period'
+      : lengths.length < 2 ? 'between' // no usual of their own yet, and 28 days is somebody else's
       : day > avgLen + spread ? 'late'
       : fertile(day, ov) ? 'fertile' : day < ov ? 'follicular' : 'luteal';
     return { periods: P.length, cycles: lengths.length, lengths: lengths, avgLen: avgLen, periodLen: periodLen, day: day, phase: phase,
@@ -64,7 +65,7 @@
       minPer: pl.length ? Math.min.apply(null, pl) : null, maxPer: pl.length ? Math.max.apply(null, pl) : null,
       next: { from: dstr(nextN - spread), to: dstr(nextN + spread), day: dstr(nextN), inDays: nextN - dnum(today) } };
   }
-  var PHASE = { period: 'Period', follicular: 'Follicular phase', fertile: 'Fertile window (estimate)', luteal: 'Luteal phase', late: 'Period later than usual' };
+  var PHASE = { period: 'Period', follicular: 'Follicular phase', fertile: 'Fertile window (estimate)', luteal: 'Luteal phase', late: 'Period later than usual', between: 'Between periods' };
 
   // Which phase a past day was in, from the periods around it (only between two known period starts). null otherwise.
   function phaseOf(P, day) {
