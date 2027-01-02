@@ -1246,7 +1246,8 @@
     // Like with like: only days read the same way as this one (or as the newest, when this one has nothing).
     var a = sameStat(k, spanDays(SC.addDays(d, -1), 30), d);
     if (a.n < 5) return null;
-    var vals = a.pts.map(function (p) { return p.v; }), mu = a.avg, sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - mu) * (v - mu); }, 0) / Math.max(1, a.n - 1));
+    var vals = a.pts.map(function (p) { return p.v; }), mu = k === 'tempDev' ? 0 : a.avg, sd = Math.sqrt(vals.reduce(function (s, v) { return s + (v - mu) * (v - mu); }, 0) / Math.max(1, a.n - 1));
+    // A temperature is already a change from the usual, so its usual is none: a week of fever doesn't move it.
     // The middle half of nights, and never past what was really read: no score of 102 and no minutes below zero.
     return { avg: mu, sd: sd, n: a.n, lo: Math.max(mu - sd * 0.67, Math.min.apply(null, vals)), hi: Math.min(mu + sd * 0.67, Math.max.apply(null, vals)) };
   }
