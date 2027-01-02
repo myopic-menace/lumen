@@ -165,7 +165,7 @@
         if (e.name==='Morning daylight' && e.unit==='min') factors.Daylight=e.value;
         if (e.name==='Focus' && e.unit==='/5' && e.value>=1 && e.value<=5) put('Focus',e.value,'/5');
       }
-      if (e.type==='dailyTag') factors['Tag · '+e.name.trim().toLowerCase()]=e.status==='yes'?1:0;
+      if (e.type==='dailyTag') factors['Tag · '+LS.tagName(e.name).toLowerCase()]=e.status==='yes'?1:0;
     }
     const assumedTags=[];
     for (const [key,r] of LS.tagRules(S,d)) {

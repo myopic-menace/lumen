@@ -8555,7 +8555,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       ['size', 'tape', 'Body size', 'waist hips chest neck arm thigh calf measurement inches', { sheet: 'size' }],
       ['symptom', 'alert', 'Symptom', 'headache pain sick nausea ill', { sheet: 'symptom' }],
       ['checkin', 'face', 'Check in', 'check-in mood energy stress feel', { sheet: 'checkin' }],
-      ['tag', 'tag', 'Tag', 'tags daily tag late meal travel', { sheet: 'tag' }],
+      ['tag', 'tag', 'Tag', 'tags daily tag late meal ate late travel', { sheet: 'tag' }],
       ['bath', 'loo', 'Bathroom', 'urine stool bowel bm', { sheet: 'bath' }],
       ['note', 'pen', 'Journal', 'note gratitude diary write', { sheet: 'note' }],
       ['care', 'care', 'Care', 'teeth oral eyes skin labs exam brush floss', { go: ['fopen', 'care'] }],
@@ -13082,7 +13082,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       revFold('line','A note',a.line?'Written':'','<div class="field"><textarea id="q-line" rows="2" aria-label="What stood out" placeholder="'+(past?'What stood out that day':'What stood out today')+'">'+esc(a.line||'')+'</textarea></div>')];
 
     // What only feeds trends stays available, folded, so nothing that could be logged before is lost.
-    const extrasList=['Travel','Drill weekend','Nap','Screens late','Late meal','Late workout','Alcohol']
+    const extrasList=['Travel','Drill weekend','Nap','Screens late','Ate late','Late workout','Alcohol']
       .filter(k=>!rules.has(k.toLowerCase()) && !usual.some(x=>x.toLowerCase()===k.toLowerCase()) && !(k==='Alcohol' && s.alcohol!=null));
     const factors=Array.from(rules.values()).filter(r=>!inHelped(r.name)).map(r=>answer(r.name)).join('')+usual.filter(k=>!asked.includes(k)).map(answer).join('')+extrasList.map(answer).join('');
     let extra=details.length?'<p class="small">'+esc(details.join(' · '))+'</p>':'';

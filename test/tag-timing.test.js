@@ -26,3 +26,6 @@ const back = LS.migrate(JSON.parse(JSON.stringify(S)));
 LS.setDayTag(back, 'Neuropod', 'yes', D, D + 'T19:30', { timed: true });
 assert.equal(LS.dayTag(back, D, 'neuropod').at, D + 'T19:30');
 console.log('6 tag timing checks passed');
+// "Late meal" from the evening review and "Ate late" from the Log are one tag, with the days of both.
+{ const T = LS.empty ? LS.empty() : { log: [], days: {} }; LS.add(T, 'dailyTag', { name: 'Late meal', status: 'yes' }, { at: '2026-12-01T21:00' }); LS.add(T, 'dailyTag', { name: 'Ate late', status: 'yes' }, { at: '2026-12-02T21:00' });
+  require('assert').deepStrictEqual(LS.tagNames(T), ['Ate late']); require('assert').ok(LS.dayTag(T, '2026-12-01', 'ate late')); }

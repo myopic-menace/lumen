@@ -13,7 +13,7 @@
   // The daily floor: the few things that count as a win on a hard day.
   var FLOOR = [['meal', 'Log one meal'], ['supps', 'Take supplements'], ['walk', '10-minute walk'], ['gratitude', 'Gratitude'],
     ['breathe', 'A breathing session'], ['checkin', 'Check in']];
-  var FACTORS = ['Late caffeine', 'Alcohol', 'Late meal', 'Screens late', 'Stressful day', 'Late workout', 'Nap'];
+  var FACTORS = ['Late caffeine', 'Alcohol', 'Ate late', 'Screens late', 'Stressful day', 'Late workout', 'Nap'];
   // The evening's one-tap question. Each is an ordinary daily tag, so it is compared with sleep and the scores like any other.
   var HELPED = [['Late caffeine', 'Late caffeine'], ['Sat most of the day', 'Long sitting'], ['Walk', 'A walk'], ['Time outside', 'Time outside'], ['Stressful day', 'Stress']];
   var NIGHTS = [['neither', 'No, slept through'], ['falling asleep', 'Falling asleep'], ['staying asleep', 'Staying asleep'], ['both', 'Both']];
@@ -187,7 +187,7 @@
       throw new Error('Enter whole minutes from 0 to 1440.');
     if (minutes===0 && people.length) throw new Error('Clear the names or change the time from zero.');
     if (a.pinnedPeople) profile(S).pinnedPeople=names(a.pinnedPeople);
-    var tags = (a.tags || []).filter(function (t) { return FACTORS.indexOf(t) >= 0; });
+    var tags = (a.tags || []).map(LS.tagName).filter(function (t) { return FACTORS.indexOf(t) >= 0; });
     var text = String(a.line || '').trim(), out = [];
     const prior=LS.forDay(S,day).find(e=>e.type==='note' && e.kind==='evening' && e.src==='review');
     if (text || people.length || tags.length || minutes!==null) {
