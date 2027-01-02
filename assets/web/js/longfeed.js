@@ -15,7 +15,7 @@
      when some were not, which is what the sleep goals are held against.
      Fewer than 3 nights say nothing about a week's sleep, so its night fields are null. */
   function week(x, start, len) {
-    var h = [], half = [], mid = [], eff = [], bpm = [], steps = [], o = { start: start, mod: 0, vig: 0, str: 0, min: 0, sore: 0 }, ill = 0, away = 0, any = false, lost = 0, run = 0, hh = [], hm = [], out = 0, m;
+    var h = [], half = [], mid = [], eff = [], bpm = [], steps = [], o = { start: start, mod: 0, vig: 0, str: 0, min: 0, sore: 0 }, ill = 0, away = 0, any = false, part = null, lost = 0, run = 0, hh = [], hm = [], out = 0, m;
     o.quiet = 0;
     for (var i = 0; i < (len || 7); i++) {
       var d = add(start, i), r = x.days[d], t = x.train ? x.train(d) : null;
@@ -25,13 +25,15 @@
         if (r.efficiency > 0 && r.efficiency <= 100) eff.push(r.efficiency);
       }
       var b = r && SC.signal(r, 'hrAvg'); if (b) bpm.push(b);
-      if (r && typeof r.steps === 'number' && r.steps >= 0 && !(x.rest && x.rest(d))) steps.push(r.steps);
+      if (r && typeof r.steps === 'number' && r.steps >= 0 && !(x.rest && x.rest(d)) && !(x.short && x.short(d))) { if (d === x.today) part = r.steps; else steps.push(r.steps); }
       if (t) { o.mod += t.mod || 0; o.vig += t.vig || 0; o.str += t.str || 0; if (t.mod || t.vig || t.str) any = true; }
       var isIll = !!(x.ill && x.ill(d)), isAway = !!(x.away && x.away(d)); if (isIll) ill++; if (isAway) away++; if (isIll || isAway || x.signs && x.signs(d)) lost++;
       if (!isIll && !isAway && (t ? (t.mod || 0) + (t.vig || 0) + (t.str || 0) : 0) < 10) { run++; o.quiet = Math.max(o.quiet, run); } else run = 0;
       // The night before a day away was at home; the one that ends on it, or on the day home, was not.
       if (isAway && x.away(add(d, -1))) out++; else if (r && r.total > 0 && !r.sleepEstimated) { hh.push(r.total / 3600); if (m !== null) hm.push(m); } if (x.minimum && x.minimum(d)) o.min++; if (x.sore && x.sore(d)) o.sore++;
     }
+    // Today isn't over: its steps count once they lift the week, and never pull it down on a Sunday morning.
+    if (part !== null && (!steps.length || part > mean(steps))) steps.push(part);
     var ok = h.length >= 3 && mid.length >= 3, on = SC.unwrap(mid).map(function (m, k) { return (m + 1080) / 60 - half[k]; });
     o.nights = h.length; o.h = ok ? r2(mean(h)) : null; o.sd = ok ? r2(SC.spread(mid)) : null; o.dsd = ok ? r2(sd(h) * 60) : null; o.on = ok ? r2(mean(on)) : null;
     o.eff = ok && eff.length ? r2(mean(eff)) : null; o.bpm = bpm.length >= 3 ? r2(mean(bpm)) : null; o.steps = steps.length ? Math.round(mean(steps)) : null;
