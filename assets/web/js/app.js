@@ -7118,7 +7118,7 @@ quietFold('goal:rare', 'About you', S.hrAge && S.sex ? '' : 'Add your ' + [S.hrA
       justLogged(done); if (flow === 'food') rememberFood(done.filter(function (e) { return e.type === 'food'; }));
       save(); haptic(); render();
       if (bad.length) toast('Could not log ' + bad.join(', '));
-      else if (done.length) toastUndo(count > 1 ? count + ' entries logged' : bpSaid ? bpLogged(bpSaid) : loggedText(done[0]), function () { done.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); });
+      else if (done.length) toastUndo(count > 1 ? count + ' entries logged' : bpSaid ? bpLogged(bpSaid) : loggedText(done[0]), function () { done.forEach(function (e) { LS.remove(S, e.id); }); save(); render(); toast('Taken back'); }, '', count === 1 && done[0] && done[0].id);
     }
     return true;
   }
