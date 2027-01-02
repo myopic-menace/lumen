@@ -52,6 +52,10 @@ const saved = { '2026-12-11': { src: 'ring', sleepSource: 'ring', stagesMissing:
 const built = { '2026-12-11': { stageEst: r, total: 1, bedStart: '2026-12-10T23:10:00', bedEnd: '2026-12-11T06:50:00' }, '2026-12-12': { stageEst: r, bedStart: '2026-12-11T23:00:00', bedEnd: '2026-12-12T06:50:00' } };
 assert.strictEqual(RG.addStages(saved, built), 1);
 assert.strictEqual(saved['2026-12-11'].total, 25000); assert.strictEqual(saved['2026-12-11'].deep, undefined); assert(saved['2026-12-11'].stageEst); assert(!saved['2026-12-12'].stageEst);
+// Oxygen dips go on the same way, also on a night whose stages are left alone.
+const dipN = (x) => Object.assign({ sleepSource: 'ring', bedStart: '2026-12-10T23:00:00', bedEnd: '2026-12-11T06:50:00', total: 25000 }, x), dipS = { '2026-12-11': dipN({ bdi: 2, bdiSource: 'ring' }), '2026-12-12': dipN({}) };
+assert.strictEqual(RG.addStages(dipS, { '2026-12-11': dipN({ ringDips: 7 }), '2026-12-12': dipN({ ringDips: 4, bedStart: '2026-12-11T01:00:00' }) }), 0);
+assert.deepStrictEqual([dipS['2026-12-11'].ringDips, dipS['2026-12-11'].bdi, dipS['2026-12-12'].ringDips], [7, 2, undefined]);
 // A later reading of the night without an estimate doesn't leave the old one behind.
 RG.merge(saved, { '2026-12-11': { total: 26000, timeInBed: 28000, stagesMissing: true, sleepSource: 'ring', bedStart: '2026-12-10T23:00:00', bedEnd: '2026-12-11T06:50:00' } });
 assert(!saved['2026-12-11'].stageEst);

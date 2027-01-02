@@ -459,7 +459,7 @@
     if (hr.length) { r.hrCount = hr.length; r.hrSource = "ring"; r.hrLow = Math.min.apply(null, hr); r.hrAvg = Math.round(mean(hr) * 10) / 10; }
     if (curve.length >= 6) r.hrNight = curve.sort(function (a, b) { return a[0] - b[0]; });
     var ox = oxygen(ev, n);
-    if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.est) r.spo2Est = true; if (ox.bdi !== null) { r.bdi = ox.bdi; r.bdiSource = 'ring'; r.bdiHow = 2; } }
+    if (ox) { r.spo2 = ox.spo2; r.spo2Source = 'ring'; if (ox.est) r.spo2Est = true; if (ox.dips !== null) r.ringDips = ox.dips; }
     if (!br.length) { var be = breaths(nightBeats(ev, n)); if (be.rate !== null) { br.push(be.rate); r.respHow = 'beats'; } }
     if (br.length) r.respSource="ring";
     if (br.length) r.resp = Math.round(median(br) * 10) / 10;  // the middle one: tossing and turning throws single samples off
@@ -643,11 +643,8 @@
     return { total: asleep * 60, latency: onset < 0 ? null : onset * 60, from: 'motion' };
   }
 
-  /* Blood oxygen through the night: the ring's own percentages when it sends them, else the R-ratio curve. bdi counts
-     dips of 3 points or more below the 2 minutes before, lasting 10 seconds, an hour asleep (an oxygen desaturation
-     index). Breathing makes oxygen fall, never jump above its level, while an unsteady reading goes both ways. So rises
-     of the same size, in stretches with no dip within 2 minutes, show how many of the dips are only noise, and that many
-     come off. Breathing that stops every minute leaves no such stretch, and nothing comes off. Read against your own usual: at altitude everyone's numbers sit lower, and a ring is a rough instrument. */
+  /* Blood oxygen through the night: the ring's own percentages when it sends them, else the R-ratio curve. Read against
+     your own usual: at altitude everyone's numbers sit lower, and a ring is a rough instrument. */
   var SIG = 130;
   function oxygen(ev, n) {
     var pct = [], est = [];
@@ -661,34 +658,55 @@
     s.sort(function (a, b) { return a[0] - b[0]; });
     /* A weak light signal reads several points higher than a strong one in the same night. So the night's level comes from the strong readings, when there are 20 minutes of them. */
     var strong = s.filter(function (x) { return x[2] >= SIG; });
-    var avg = Math.round(mean((strong.length >= 1200 ? strong : s).map(function (x) { return x[1]; })) * 10) / 10, dips = 0, looked = 0, rises = 0, calm = 0, run = [];
-    // A dip is only looked for inside unbroken readings: across a gap, two far-apart moments are not a fall.
-    function scan() {
-      var v = run.map(function (x, i) { return median(run.slice(Math.max(0, i - 2), i + 3)); });  // one odd second is noise
-      looked += Math.max(0, v.length - 120);
-      var sum = [0]; for (var c = 0; c < v.length; c++) sum.push(sum[c] + v[c]);  // running sums, so the 2 minutes before cost one subtraction
-      function found(sign) {
-        var out = [];
-        for (var i = 120; i < v.length; i++) {
-          var base = (sum[i - 10] - sum[i - 120]) / 110;
-          if ((base - v[i]) * sign < 3) continue;
-          var k = i; while (k < v.length && (base - v[k]) * sign >= 2) k++;
-          if (k - i >= 10) { out.push([i, k]); i = k; }
-        }
-        return out;
-      }
-      var down = found(1), near = [];
-      dips += down.length;
-      down.forEach(function (d) { for (var i = Math.max(120, d[0] - 120); i < Math.min(v.length, d[1] + 120); i++) near[i] = true; });
-      for (var j = 120; j < v.length; j++) if (!near[j]) calm++;
-      rises += found(-1).filter(function (d) { return !near[d[0]]; }).length;
+    return { spo2: Math.round(mean((strong.length >= 1200 ? strong : s).map(function (x) { return x[1]; })) * 10) / 10, est: s === est, dips: s.length < 7200 ? null : s === est ? swings(s) : falls(s) };
+  }
+  // The readings on a line of whole seconds, holes filled straight across: { y, ok: 1 where there was a reading }.
+  function seconds(s) {
+    var t0 = s[0][0], N = Math.round((s[s.length - 1][0] - t0) / 10) + 1, y = new Float64Array(N), ok = new Uint8Array(N), last = -1;
+    s.forEach(function (x) {
+      var k = Math.round((x[0] - t0) / 10); if (ok[k]) return;
+      y[k] = x[1]; ok[k] = 1;
+      for (var q = last + 1; last >= 0 && q < k; q++) y[q] = y[last] + (x[1] - y[last]) * (q - last) / (k - last);
+      last = k;
+    });
+    return { y: y, ok: ok };
+  }
+  /* Oxygen dips an hour from the light readings, which wobble by 2 points from one moment to the next: counting falls of 3
+     points in them finds 30 an hour in anyone. But breathing that stops and starts makes oxygen swing once every 25 to 100
+     seconds, and the wobble has a known shape: what it does over that time follows from what it does over 6 to 15 seconds
+     (WOBBLE). What is left over that is the swing of the breathing. Turned into dips an hour on 25 sleep clinic nights with this
+     ring's wobble added (docs/READINGS.md). It tells many from few; a mild case can read as few. */
+  var WOBBLE = 1.55, DIPS = 1; // DIPS: raise it when the counting changes, and the nights still on the phone get it again
+  function swings(s) {
+    var l = seconds(s), N = l.y.length, all = new Float64Array(N + 1), got = new Float64Array(N + 1), i, n = 0, slow = 0, fast = 0;
+    for (i = 0; i < N; i++) { all[i + 1] = all[i] + l.y[i]; got[i + 1] = got[i] + l.ok[i]; }
+    function avg(c, i, w) { var h = w >> 1, a = Math.max(0, i - h), b = Math.min(N, i + w - h); return (c[b] - c[a]) / (b - a); }
+    for (i = 0; i < N; i++) {
+      if (avg(got, i, 45) <= 0.7) continue;
+      var m = avg(all, i, 15), u = m - avg(all, i, 45), v = avg(all, i, 6) - m;
+      slow += u * u; fast += v * v; n++;
     }
-    var at = null;
-    s.forEach(function (x) { if (at !== null && x[0] - at > 50) { scan(); run = []; } run.push(x[1]); at = x[0]; });
-    scan();
-    // Per hour of readings a dip could be seen in, not per hour in bed.
-    var hours = looked / 3600, noise = calm >= 1800 ? rises / (calm / 3600) : 0;
-    return { spo2: avg, est: s === est, bdi: hours >= 2 ? Math.round(Math.max(0, dips / hours - noise) * 10) / 10 : null };
+    return n < 7200 ? null : Math.round(35 * Math.sqrt(Math.max(0, (slow - WOBBLE * fast) / n - 0.02)));
+  }
+  /* The same from real percentages, counted the clinic's way: 3 points or more under the level of the 100 seconds before
+     (the highest fifth of them, because breathing that keeps stopping pulls the average down with it), for 8 seconds. */
+  function falls(s) {
+    var l = seconds(s), N = l.y.length, y = new Float64Array(N), near = [], n = 0, have = 0, i, k;
+    for (i = 0; i < N; i++) { y[i] = median(Array.from(l.y.subarray(Math.max(0, i - 2), i + 3))); have += l.ok[i]; }
+    function spot(v) { var a = 0, b = near.length; while (a < b) { var m = (a + b) >> 1; if (near[m] < v) a = m + 1; else b = m; } return a; }
+    var under = new Float64Array(N);
+    for (i = 0; i < N; i++) {
+      if (i >= 30) under[i] = near[Math.floor(0.8 * near.length)] - y[i];
+      near.splice(spot(y[i]), 0, y[i]); if (near.length > 100) near.splice(spot(y[i - 100]), 1);
+    }
+    for (i = 0; i < N; i++) {
+      if (!(under[i] >= 3)) continue;
+      var a = i; while (a > 0 && under[a - 1] >= 1.5) a--;
+      var ok = 0; for (k = a; k < N && under[k] >= 1.5; k++) ok += l.ok[k];
+      if (k - a >= 8 && ok > 0.8 * (k - a)) n++;
+      i = k;
+    }
+    return Math.round(10 * n / (have / 3600)) / 10;
   }
 
   /* Times awake in the night, for logging a bathroom trip the next morning: runs of 2 minutes or more awake after
@@ -950,7 +968,7 @@
   }
 
   // Every field of a day that belongs to its night.
-  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','nightFew','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','resp','respSource','respHow','tempC','tempHow','sleepSource'];
+  var NIGHT_KEYS = ['total','timeInBed','bedStart','bedEnd','unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','nightFew','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes','hrv','hrvCount','hrvSource','hrAvg','hrLow','hrCount','hrSource','hrNight','spo2','spo2Source','spo2Est','bdi','bdiSource','bdiHow','ringDips','resp','respSource','respHow','tempC','tempHow','sleepSource'];
   /* A night that is still going (0.137). Lumen opened at 3 AM used to show the 3 hours so far as the whole night, with
      scores, and a morning read while someone slept in did the same. While a night is open its fields are taken out of
      the built days and handed back on their own, for app.js to keep until the night is over. The rest of the day stays.
@@ -1012,7 +1030,7 @@
       if (r.total !== undefined) {
         ['unclassified','sleepEstimated','stagesMissing','windowEstimated','sleepFrom','ringSent','nightCut','nightFew','deep','rem','light','latency','efficiency','awake','hyp','stageEst','wakes'].forEach(k => delete rec[k]);
       }
-      if (r.spo2 !== undefined) { delete rec.spo2Est; if (rec.bdiSource === 'ring') ['bdi', 'bdiSource', 'bdiHow'].forEach(function (k) { delete rec[k]; }); }
+      if (r.spo2 !== undefined) { delete rec.spo2Est; delete rec.ringDips; if (rec.bdiSource === 'ring') ['bdi', 'bdiSource', 'bdiHow'].forEach(function (k) { delete rec[k]; }); }
       if (r.resp !== undefined) delete rec.respHow;
       if (rec.hrv !== undefined && !rec.hrvSource) rec.hrvSource = rec.src || 'legacy';
       if (rec.hrAvg !== undefined && !rec.hrSource) rec.hrSource = rec.src || 'legacy';
@@ -1051,8 +1069,9 @@
   function addStages(days, built) {
     var n = 0, near = function (a, b) { return Math.abs(Date.parse(a) - Date.parse(b)) <= 18e5; };
     Object.keys(built).forEach(function (d) {
-      var b = built[d], r = days[d];
-      if (r && b.stageEst && r.stagesMissing && r.sleepSource === 'ring' && near(r.bedStart, b.bedStart) && near(r.bedEnd, b.bedEnd)) { r.stageEst = b.stageEst; n++; }
+      var b = built[d], r = days[d]; if (!r || r.sleepSource !== 'ring' || !near(r.bedStart, b.bedStart) || !near(r.bedEnd, b.bedEnd)) return;
+      if (typeof b.ringDips === 'number') r.ringDips = b.ringDips;
+      if (b.stageEst && r.stagesMissing) { r.stageEst = b.stageEst; n++; }
     });
     return n;
   }
@@ -1067,7 +1086,7 @@
     return days;
   }
 
-  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, addStages: addStages, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, pastPaces: pastPaces, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts, _heartSleep: heartSleep };
+  var api = { breaths: breaths, nightBeats: nightBeats, openNight: openNight, keepOld: keepOld, addStages: addStages, DIPS: DIPS, swapOld: swapOld, asleepNow: asleepNow, nightsOnly: nightsOnly, pastPaces: pastPaces, nightTemp: nightTemp, usualTemp: usualTemp, summary: summary, naps: naps, parse: parse, clock: clock, build: build, merge: merge, decode: decode, localDay: localDay, localIso: localIso, _wakeBouts: wakeBouts, _heartSleep: heartSleep };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LumenRing = api;
 })(this);

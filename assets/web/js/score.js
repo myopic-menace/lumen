@@ -168,7 +168,7 @@
     if (f === 'lnHrv') return signal(r,'hrv') ? Math.log(r.hrv) : null;
     if (f === 'hrv' || f === 'hrAvg') return signal(r,f);
     if (f === 'activeCal' && r.activityHours < 16) return null;
-    if (f === 'mid') return midpoint(r);
+    if (f === 'mid') return r.nightCut ? null : midpoint(r);
     return r[f] !== undefined ? r[f] : null;
   }
 
@@ -514,6 +514,7 @@
      { at (0-1), afterMin, score, text } or null. */
   function recoveryIndex(r) {
     var c = r && r.hrNight;
+    if (r && r.nightCut) return null; // the ring stopped: the low may have come after
     if (!Array.isArray(c) || c.length < 12 || !(r.timeInBed > 3 * 3600)) return null;
     var half = 22.5 * 60 / r.timeInBed * 1000, best = null;
     c.forEach(function (p) {
@@ -552,13 +553,14 @@
     return { mean: mean(h), sd: sd(h) };
   }
 
-  /* Oxygen dips an hour. Nights the ring read before unsteady readings were taken off read too high, so they never stand
-     beside newer ones. Another app's number counts as it is. */
+  /* Oxygen dips an hour. The ring's come from ringDips (ring.js); what was saved as bdi before that missed most of them on
+     clinic nights, so it stands beside nothing. Another app's number counts as it is. */
   /* 0.159: a breathing rate Lumen worked out from the heartbeats (ring.js, breaths). It is shown as an estimate, and no score,
      sign of illness or doctor note uses it until it has been checked against real nights. respRate: the rate those may use. */
   function breathEst(r) { return !!r && r.respSource === 'ring' && r.respHow === 'beats'; }
   function respRate(r) { return r && typeof r.resp === 'number' && !breathEst(r) ? r.resp : null; }
-  function dips(r) { return r.bdi === undefined || r.bdi === null || r.bdiSource === 'ring' && r.bdiHow !== 2 ? null : r.bdi; }
+  function dips(r) { return typeof r.ringDips === 'number' ? r.ringDips : r.bdi === undefined || r.bdi === null || r.bdiSource === 'ring' ? null : r.bdi; }
+  function dipsFrom(r) { return typeof r.ringDips === 'number' ? 'ring' : r.bdiSource; }
 
   /* Breathing at night over the 30 nights up to `end`: the middle night's oxygen dips, so one rough night doesn't name
      the month, and a word for it from the bands sleep clinics use (5 and 15 an hour). Nights from one source only,
@@ -568,8 +570,8 @@
     var v = [], src;
     for (var i = 0; i < 30; i++) {
       var r = days[addDays(end, -i)], x = r ? dips(r) : null; if (x === null) continue;
-      if (src === undefined) src = r.bdiSource;
-      if (r.bdiSource === src) v.push(x);
+      if (src === undefined) src = dipsFrom(r);
+      if (dipsFrom(r) === src) v.push(x);
     }
     if (!v.length) return null;
     var m = Math.round(median(v) * 10) / 10;

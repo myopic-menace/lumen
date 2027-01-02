@@ -1,6 +1,6 @@
 /* Lumen: sleep stages and lying awake, estimated from the ring's heartbeats and movement (Jan 2027).
 
-   The ring sends no stages to Lumen, so three small networks read each half minute of the night: how fast the heart beats
+   The ring sends no stages to Lumen, so two small networks read each half minute of the night: how fast the heart beats
    against the night's own usual, how much it varies, how regular the breathing in it is, and how strongly the hand
    moved. They were taught on nights from sleep labs where experts marked every half minute (docs/SLEEP-STAGES.md says
    which, how well they agree with them, and how to teach them again). Weights: stagesnet.js. No DOM, so Node can run it. */
@@ -151,7 +151,7 @@
     });
     return x;
   }
-  // [awake, light, deep, REM] chances for each half minute: three networks taught apart, averaged, miss less than one.
+  // [awake, light, deep, REM] chances for each half minute: networks taught apart, averaged, miss less than one.
   function chances(rows, move) {
     var N = net(), n = rows.length, x0 = inputs(rows, move), out = rows.map(function () { return [0, 0, 0, 0]; }), i, c;
     N.nets.forEach(function (L) {
@@ -164,7 +164,7 @@
   }
 
   /* ---------- one night ---------- */
-  var NAME = ['a', 'l', 'd', 'r'], HOW = 1;
+  var NAME = ['a', 'l', 'd', 'r'], HOW = 2;
   /* The night from the ring's events (ring.js night()): n.start, n.end in ring time. null without beats over most of it.
      { how, hyp: "a4l22d18...", awake, light, deep, rem (seconds), latency }. hyp has one letter a half minute. */
   var KEPT = {};  // every sync reads the last nights again: the same readings give the same answer

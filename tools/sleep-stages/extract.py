@@ -1,5 +1,5 @@
 import sys,os,subprocess,numpy as np,csv,edf
-from scipy.signal import butter,sosfiltfilt,find_peaks
+from scipy.signal import butter,sosfiltfilt,find_peaks,resample_poly
 def parab(y,i):
     i=np.clip(i,1,len(y)-2);a,b,c=y[i-1],y[i],y[i+1];d=a-2*b+c;return i+np.where(np.abs(d)>1e-9,.5*(a-c)/np.where(np.abs(d)>1e-9,d,1),0)
 def runmed(x,t,w):  # robust scale per block
@@ -17,8 +17,11 @@ def sec(x,fs): n=int(len(x)//fs);return x[:int(n*fs)].reshape(n,int(fs))
 def boas(i):
     O='https://s3.amazonaws.com/openneuro.org/ds005555/sub-%d/eeg/sub-%d_task-Sleep_acq-'%(i,i);f='/tmp/dl/b%d.edf'%i
     if 'PSG_PULSE' not in open('../data/ch/%dp.tsv'%i).read(): return
-    get(O+'psg_eeg.edf',f);h,a=edf.read(f,lambda l:l in('PSG_PULSE','PSG_SPO2'));os.remove(f)
-    x,fs=a['PSG_PULSE'];t,amp,sc=pleth(x.astype(float),fs);dur=len(x)/fs;mv=np.zeros(0);rot=mv
+    get(O+'psg_eeg.edf',f);h,a=edf.read(f,lambda l:l in('PSG_PULSE','PSG_THOR','PSG_ABD','PSG_THER'));os.remove(f)
+    x,fs=a['PSG_PULSE'];t,amp,sc=pleth(x.astype(float),fs)
+    rs={k:resample_poly(a['PSG_'+k][0].astype(float),1,int(a['PSG_'+k][1]//8)).astype('f4') for k in('THOR','ABD','THER') if 'PSG_'+k in a}  # for ../breathing-check
+    if rs: np.savez_compressed('../resp/b%d.npz'%i,fs=8,**rs)
+    dur=len(x)/fs;mv=np.zeros(0);rot=mv
     if 'IMU_1' in open('../data/ch/%dh.tsv'%i).read():
         get(O+'headband_eeg.edf',f);_,b=edf.read(f,lambda l:'IMU' in l);os.remove(f)
         mv=np.sqrt(sum(sec(b['HB_IMU_%d'%k][0],256).std(1)**2 for k in(1,2,3)));rot=np.array([sec(b['HB_IMU_%d'%k][0],256).mean(1) for k in(1,2,3)])
