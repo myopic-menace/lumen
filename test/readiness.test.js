@@ -123,7 +123,7 @@ t('0.80: the shares listed under How scores work are the shares the score really
     let sum = 0;
     all[k].parts.forEach(p => {
       const m = SC.METHODS.find(x => x.k === (NAMES[p.k] || p.k) && x.w.indexOf(s) === 0); assert.ok(m, s + ': ' + p.k + ' is listed');
-      assert.strictEqual(+/([\d.]+)%?$/.exec(m.w)[1], p.w); assert.strictEqual(/takes off/.test(m.w), !!p.off); assert.ok(p.score !== null, p.k); sum += p.off ? 0 : p.w;
+      assert.strictEqual(+/([\d.]+)%?$/.exec(m.w)[1], p.w); assert.strictEqual(/up to −/.test(m.w), !!p.off); assert.ok(p.score !== null, p.k); sum += p.off ? 0 : p.w;
     });
     assert.strictEqual(sum, 100); assert.ok(SC.to100(all[k].parts, {}).every(x => x.need), s + ': every part says what 100 takes');
   });
