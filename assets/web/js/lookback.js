@@ -111,7 +111,7 @@
       if (b.v !== null) {
         // The change is between the two numbers on the page, so 47 after 67 is down 20 and never 21.
         var av = shown(m, a.v), bv = shown(m, b.v), x = av - bv, rel = bv ? Math.abs(x / bv) : 0;
-        var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : b.v === 0 ? x === 0 : rel < (m.k === 'hrv' ? 0.1 : 0.03); // a week's HRV swings this much by itself
+        var small = m.k === 'bed' ? Math.abs(x) < 10 : m.abs ? Math.abs(x) < (m.k === 'active' || m.k === 'drinks' || m.k === 'mood' ? 0.25 : 1.5) : b.v === 0 ? x === 0 : rel < (m.k === 'hrv' || m.k === 'exMin' ? 0.1 : 0.03); // a week's HRV swings this much by itself
         // Days go up and down by themselves, and so do their averages. Within one and a half standard errors nothing is said to have moved.
         var swing = !small && !m.week && Math.abs(a.v - b.v) < 1.5 * Math.sqrt(a.se2 + b.se2);
         if (swing) r.change = 'a usual swing';
