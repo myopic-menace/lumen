@@ -258,8 +258,8 @@ public final class Phone extends BroadcastReceiver {
             if ("h".equals(p[0]) || "t".equals(p[0])) continue;
             int nid = key.hashCode();
             Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            String act = r.optString("act", ""); // a step Lumen opens at, from its own whitelist (the wind-down nudge opens breathing)
-            if (act.matches("[a-z]{2,20}")) open.putExtra("lumenAct", act).putExtra("lumenId", "");
+            String act = r.optString("act", ""), arg = r.optString("arg", ""); // a step Lumen opens at, from its own whitelist (the wind-down nudge opens breathing)
+            if (act.matches("[a-z]{2,20}")) open.putExtra("lumenAct", act).putExtra("lumenId", arg.matches("[A-Za-z0-9|_-]{0,80}") ? arg : "");
             Notification.Builder b = new Notification.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_mono)
                 .addExtras(keyed(key))

@@ -594,14 +594,20 @@
     Object.keys(copy).forEach(function (k) { e[k] = copy[k]; });
     e.mod = (opts && opts.now) || Date.now();
     touch();
-    if (e.type === 'food') cafSync(S, e, e.mod);
+    if (e.type === 'food') { cafSync(S, e, e.mod); if (e.name && !foodCalled(S, e.name)) remember(S, 'food', e, e.mod); }
     return true;
+  }
+  // A food taken back minutes after it was first logged was a slip: it doesn't stay among the saved ones.
+  function forget(S, e, now) {
+    var it = foodCalled(S, e.name); if (!it || it.fav || it.uses !== 1 || it.id.slice(0, 8) !== e.id.slice(0, 8) || !(now - parseInt(e.id.slice(0, 8), 36) < 6e5)) return;
+    if (S.log.some(function (x) { return x !== e && !x.del && x.type === 'food' && foodCalled(S, x.name) === it; }) || combos(S).some(function (c) { return (c.foods || []).indexOf(it.id) >= 0; })) return;
+    dropItem(S, 'food', it.id, { now: now });
   }
   function remove(S, id, opts) {
     var e = find(S, id);
     if (!e || e.del) return false;
     if (e.type==='food' && S.foodComplete) delete S.foodComplete[e.day];
-    if (e.type === 'food') unportion(S, e);
+    if (e.type === 'food') { unportion(S, e); forget(S, e, (opts && opts.now) || Date.now()); }
     var keep = { id: e.id, type: e.type, at: e.at, day: e.day, src: e.src, del: true, mod: (opts && opts.now) || Date.now() };
     if (e.hr) keep.hr = e.hr;
     Object.keys(e).forEach(function (k) { delete e[k]; });
@@ -617,7 +623,7 @@
   function tagName(v) { var n = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 40).trim(); return n.toLowerCase() === 'late meal' ? 'Ate late' : n; }
   /* A dose in words: "2 capsules", "1 tablet", "2,000 IU". Counted units agree with the number, whichever form was
      saved (the form offers "capsule", an imported list says "capsules"); measures like mg never change. */
-  var COUNTED = { capsule: 'capsules', tablet: 'tablets', softgel: 'softgels', gummy: 'gummies', scoop: 'scoops', drop: 'drops', spray: 'sprays', puff: 'puffs', patch: 'patches', pill: 'pills', serving: 'servings', packet: 'packets', lozenge: 'lozenges' };
+  var COUNTED = { capsule: 'capsules', tablet: 'tablets', softgel: 'softgels', gummy: 'gummies', scoop: 'scoops', drop: 'drops', spray: 'sprays', puff: 'puffs', patch: 'patches', pill: 'pills', serving: 'servings', packet: 'packets', lozenge: 'lozenges', unit: 'units', piece: 'pieces', dose: 'doses', shot: 'shots' };
   var ONE_OF = {}; Object.keys(COUNTED).forEach(function (k) { ONE_OF[COUNTED[k]] = k; });
   function doseUnit(dose, unit) {
     var u = String(unit || ''), low = u.toLowerCase(), one = +dose === 1;
@@ -952,7 +958,7 @@
     var it = foodCalled(S, e.name), back = it && /,@([\d.]+)=(.+)$/.exec(it.portions || '');
     if (!it || !it.portions) return;
     if (back && back[2] === e.id) timesFood(it, +back[1]);
-    it.portions = it.portions.replace(/,@.*$/, back && back[2] !== e.id ? '$&' : '').replace(/,\^[\d.]+$/, back && back[2] === e.id && /,\^/.test(it.portions) && +(/,\^([\d.]+)/.exec(it.portions)[1]) === +back[1] ? '' : '$&').split(',').map(function (p) { var a = p.split(':'); return +a[0] === +e.qty && a[1] > 1 ? a[0] + ':' + (a[1] - 1) : p; }).join(',');
+    it.portions = it.portions.replace(/,@.*$/, back && back[2] !== e.id ? '$&' : '').replace(/,\^[\d.]+$/, back && back[2] === e.id && /,\^/.test(it.portions) && +(/,\^([\d.]+)/.exec(it.portions)[1]) === +back[1] ? '' : '$&').split(',').map(function (p) { var a = p.split(':'); return +a[0] !== +e.qty ? p : a[1] > 1 ? a[0] + ':' + (a[1] - 1) : +e.qty === +it.qty ? p : ''; }).filter(Boolean).join(',');
   }
 
   /* ---------- meal combos: several saved foods logged as one ---------- */
@@ -1231,7 +1237,7 @@
   var api = { doseUnit: doseUnit, doseWords: doseWords,
     tagRules: tagRules, setTagRule: setTagRule, awayOn: awayOn, stayOn: stayOn, endStay: endStay, awayNight: awayNight, nightsAway: nightsAway, addNightsAway: addNightsAway, usualTags: usualTags, toggleUsualTag: toggleUsualTag, confirmUsualTags: confirmUsualTags, tagName: tagName, tagNames: tagNames, allTags: allTags, TAG_LIB: TAG_LIB, tagLib: tagLib, dayTag: dayTag, setDayTag: setDayTag, tagMinutes: tagMinutes, SCHEMA: SCHEMA, TYPES: TYPES, ITEM_KINDS: ITEM_KINDS, US: US, DAY_COLS: DAY_COLS,
     toUS: toUS, fromUS: fromUS, shownUnit: shownUnit, localStamp: localStamp, stampOk: stampOk, dayOf: dayOf, stampFor: stampFor, dayStartOf: dayStartOf, uid: uid,
-    FOOD_NUTR: FOOD_NUTR, foodCalled: foodCalled, renameFood: renameFood, renameCombo: renameCombo, blankLog: blankLog, migrate: migrate, add: add, update: update, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
+    FOOD_NUTR: FOOD_NUTR, foodCalled: foodCalled, renameFood: renameFood, renameCombo: renameCombo, blankLog: blankLog, migrate: migrate, add: add, update: update, cafSync: cafSync, remove: remove, undelete: undelete, moveDay: moveDay, moveBack: moveBack, addAll: addAll, reunit: reunit, reunitBack: reunitBack, find: find,
     forDay: forDay, touch: touch, revision: function () { return rev; }, ofType: ofType, days: days, checkin: checkin, summary: summary, dayCols: dayCols,
     saveItem: saveItem, dropItem: dropItem, items: items, recent: recent, quick: quick, combos: combos, saveCombo: saveCombo, dropCombo: dropCombo, foodSnap: foodSnap, logCombo: logCombo, logSaved: logSaved, volume: volume, mealFor: mealFor,
     merge: merge, purge: purge, files: files, fullFile: fullFile, FULL: FULL, csv: csv

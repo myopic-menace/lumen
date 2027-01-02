@@ -1,6 +1,8 @@
 /* Supplements and medications: set up a list without logging, mark taken at an earlier time, dropdowns for units. */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
+// After midnight the evening's doses come first, which isn't what this checks: the clock is moved on to the morning.
+if (new Date().getHours() < 6) { var RealDate = Date, ahead = 9 * 36e5; global.Date = class extends RealDate { constructor() { if (arguments.length) super(...arguments); else super(RealDate.now() + ahead); } static now() { return RealDate.now() + ahead; } }; }
 var LS = require('../assets/web/js/store.js');
 global.LumenStore = LS;
 var HB = require('../assets/web/js/habits.js');

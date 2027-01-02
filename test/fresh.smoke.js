@@ -27,4 +27,15 @@ A.click('xset', 'alerts'); check('the check-ins follow the new times', /6:45 AM/
 A = open(s => { delete s.profile; }); A.click('settings'); A.click('xset', 'alerts');
 check('before setup there are no check-in switches', !/xalquiz/.test(A.html())); A.click('xset', 'you');
 check('before setup there is Set up, and no sleep times', !/xsleeptimes/.test(A.html()) && /data-act="qstart" data-id="setup">Set up</.test(A.html()), A.text());
+
+// Back goes to the page something was opened from.
+const head = () => (/<h[12][^>]*>([\s\S]*?)<\/h[12]>/.exec(A.html()) || [0, ''])[1].replace(/<[^>]+>/g, ' ').trim();
+A = open(done); A.tab('today'); A.ring('sleep'); A.click('mopen', 'all'); const list = head(); A.click('mopen', 'hrv'); A.back();
+check('a number opened from last night’s numbers goes back to them', /night/.test(list) && head() === list, head()); A.back(); check('and then to Today', /Today/.test(head()), head());
+A = open(done); A.tab('today'); A.ring('sleep'); A.click('xscorecmp'); check('Scores, before and now opens from Today', /before and now/.test(head()), head()); A.back(); check('and goes back to Today', /Today/.test(head()), head());
+A = open(done); A.click('settings'); A.click('xset', 'about'); A.click('xset', 'scorecmp'); A.back(); check('a page opened from the Settings list goes back to the list', head() === 'Settings', head());
+A = open(done); A.tab('trends'); A.click('vtopic', 'body'); const w = head(); A.click('mwhgo', 'kg'); check('Log weight opens its short sheet', /ll-sheet/.test(A.html())); A.back(); check('closed with nothing saved, Weight is back', head() === w, head());
+A = open(done); A.tab('today'); A.ring('sleep'); A.click('vopen', 'sleep:sleep'); check('Sleep trends opens from Today', !/Today/.test(head()), head()); A.back(); check('and goes back to Today', /Today/.test(head()), head());
+A = open(done); A.click('settings'); A.click('ltagrules'); check('Recurring tags opens from Settings', /Recurring tags/.test(A.text())); A.back(); check('and Back is Settings', head() === 'Settings', head());
+A = open(done); A.tab('trends'); A.click('vtopic', 'food'); A.click('mwhgo', 'food'); check('Add food opens from Food in Health', !/Protein/.test(head()) && A.st() && /Food|food/.test(A.text()), head()); A.back(); check('and Back is that page of Health', /vtopic|Rating/.test(A.html()) && head() === 'Food', head() + A.text().slice(0, 200));
 console.log(n - bad + ' of ' + n + ' passed'); process.exit(bad ? 1 : 0);

@@ -2797,7 +2797,7 @@ input::placeholder, input { text-overflow: ellipsis; }
 
 /* ===== 0.134: food logged roughly ===== */
 .typedrow { align-items: center; gap: 12px; } .typedrow .k { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; min-height: 48px; }
-.typedrow .k b, .typedrow .k i { display: block; white-space: normal; overflow: visible; -webkit-line-clamp: none; } .typedrow .btn { width: auto; flex: none; margin: 0; min-width: 76px; }
+.typedrow .k b, .typedrow .k i { display: block; white-space: normal; overflow: visible; -webkit-line-clamp: none; } .typedrow .k i + b { margin-top: 10px; } .typedrow .btn { width: auto; flex: none; margin: 0; min-width: 76px; }
 .view .chips.vsize, .view .chips.mealpick { flex-wrap: wrap; margin: 6px 0 12px; } .vlike { margin: 6px 0 0; }
 .fd-just { margin: 12px 0 4px; } .fd-just p { margin: 0 2px 8px; }
 .fd-next .linkbtn { display: block; margin: 8px 0 0; } .fd-leave { width: 100%; margin: 4px 0 12px; }
@@ -2860,7 +2860,7 @@ input::placeholder, input { text-overflow: ellipsis; }
 .ll-totals b { flex: 1; min-width: 0; font: 500 17px/1.3 var(--sk-body); color: var(--sk-text); }
 .ll-row { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 46px; text-align: left; font: 400 14px/1.25 var(--sk-body); color: var(--sk-muted-frost); } .ll-row .badge { width: 28px; height: 28px; flex: none; } .ll-row .badge svg { width: 16px; height: 16px; }
 .ll-row b { flex: 0 1 auto; min-width: 0; font: 500 16px/1.25 var(--sk-body); color: var(--sk-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ll-row u { margin-left: -4px; }
-.ll-row i { flex: 0 100 auto; min-width: 2.7em; max-width: 42%; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ll-row i.whole { flex-shrink: 0; } .ll-row b + time, .ll-row u + time { margin-left: auto; } .ll-row time { flex: none; min-width: 60px; text-align: right; white-space: nowrap; }
+.ll-row i { flex: 0 99999 auto; min-width: 2.7em; max-width: 42%; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ll-row i.whole { flex-shrink: 0; } .ll-row b + time, .ll-row u + time { margin-left: auto; } .ll-row time { flex: none; min-width: 60px; text-align: right; white-space: nowrap; }
 .ll-none { padding: 14px 0; margin: 0; } .ll-review { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .ll-review .ic { width: 18px; height: 18px; } .view .ll-tools { flex: none; width: 40px; margin-right: -10px; box-shadow: none !important; background: none !important; }
 /* The symbols at the foot stay in reach of the thumb. */
 .ll-foot { position: sticky; bottom: calc(var(--sb) - 34px); z-index: 4; display: flex; justify-content: center; pointer-events: none; margin-top: 4px; }
@@ -2872,7 +2872,7 @@ input::placeholder, input { text-overflow: ellipsis; }
 .ll-sheet .shead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .ll-sheet .shead > b { flex: 1; min-width: 0; overflow-wrap: anywhere; } .sheet .shead .sk-x { margin-right: -8px; box-shadow: none !important; background: none !important; }
 html.kb-up .sheetwrap { bottom: var(--kb, 0px); } html.kb-up .ll-sheet { max-height: 96%; padding-bottom: 16px; }
 html:has(.ll-foot) #toast { bottom: calc(var(--sb) + 186px); }
-html:has(.ll-sheet) #toast { bottom: auto; top: calc(var(--st) + 12px); }
+html:has(.ll-sheet) #toast { bottom: auto; top: calc(var(--st) + 12px); } html:has(.ll-sheet):has(#unsaved:not([hidden])) #toast { top: calc(var(--st) + 66px); }
 /* Over a sheet only Undo takes a tap: one beside it closes the sheet, as anywhere outside. */
 html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #toast .undo { pointer-events: auto; padding: 10px 8px; margin: -8px -6px; min-height: 44px; }
 .ll-sheet > .btn, .ll-site > .btn { width: 100%; margin-top: 12px; } .ll-sheet .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; } .view .ll-sheet .kicker { margin: 0; display: flex; align-items: center; gap: 8px; } .ll-sheet .kicker .ic { flex: none; width: 18px; height: 18px; } .ll-sheet .logsearch { margin: 0 0 14px; } .ll-sheet .chip .ic { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
@@ -3093,6 +3093,7 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 .sc-wake #sc-anchor::-webkit-calendar-picker-indicator { width: 20px; height: 20px; margin-left: 8px; opacity: .7; } .view .chips + .glass.card.au-disc { margin-top: 16px !important; } .au-disc .bar { margin: 6px 0 12px; } .rwrap:has(> .rpaired:last-child) { margin-bottom: var(--sk-gap); }
 .view .hl-i .cfoot { margin: 6px 0; }
 .view .qb .lr-note { padding: 0; border: 0; margin: 0 0 12px; } .qb .lr-bar { margin: 4px 0 8px; } .view .qb .lr-pr { margin: 0 0 8px; } .view .qb .lr-p { margin: 0 0 12px; } .qb .au-map { margin-bottom: 12px; }
+.ffstar { width: 44px; height: 44px; font-size: 20px; color: var(--sk-muted-frost); } .ffstar.on { color: var(--sk-a1); }
 
 /* Large text. A button's words get room above and below when they take two lines, and a word is never cut in two while a
    smaller gap between its letters would keep it whole. */
@@ -3118,3 +3119,4 @@ html:has(.ll-sheet) #toast.act { pointer-events: none; } html:has(.ll-sheet) #to
 /* First or last of its kind: no line above nothing, no frame inside a frame, room before the next card. */
 .card > .lg-set:first-child { margin-top: 0; padding-top: 0; border-top: 0; } .view .week-view .sk-sleep .glass.card.wkb { box-shadow: none !important; }
 .view .rule-row { align-items: center; } .rule-row > span:first-child { display: flex; align-items: center; } .view .rule-row + .glass { margin-top: 16px !important; }
+.setrow.ns { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); } .setrow.bw.ns { grid-template-columns: 44px minmax(0, 1fr); }

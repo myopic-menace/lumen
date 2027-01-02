@@ -38,6 +38,8 @@ function open(state, o = {}) {
   check('and it does not try forever on its own', A.calls.filter(c => c.m === 'hcWriteAll').length <= 1, A.calls.map(c => c.m));
   /* Microphone and files. */
   A = open(st()); A.tab('log'); A.toast(); A.click('xvoice'); await A.say('voiceListen', { ok: true, text: '' }); check('a microphone that heard nothing says so', /No words came through/.test(A.toast()));
+  A.click('xvoice'); await A.say('voiceListen', { ok: true, text: 'How much water today?' }); check('a question said aloud is answered on the sheet', /value="How much water today"/.test(A.html()) && /Water/.test(A.text()) && !/Lumen heard/.test(A.text()));
+  A.click('llshut'); A.click('xvoice'); await A.say('voiceListen', { ok: true, text: 'a coffee' }); check('what is said to log is still checked first', /Lumen heard/.test(A.text()));
   A.click('xvoice'); await A.say('voiceListen', { ok: false, cancelled: true }); check('backing out of it says nothing', A.toast() === '');
   for (const [page, act, m] of [['export', 'restore', 'openBackup'], ['export', 'backup', 'saveBackup'], ['export', 'exfolder', 'exportFolder'], ['ring', 'import', 'pickImport']]) {
     A = open(st()); A.set(page); A.toast(); A.click(act); const was = A.state; await A.say(m, { ok: false, error: 'The phone is out of space' }); check(m + ' that fails says why and changes no records', /out of space/.test(A.toast()) && JSON.stringify(JSON.parse(was).log) === JSON.stringify(A.st().log));
