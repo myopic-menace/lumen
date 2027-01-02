@@ -183,7 +183,7 @@ echo "▸ Simulated chest strap (Java: the real Live against a pretend strap and
 mkdir -p $B/ssim
 javac -nowarn -cp $JC -d $B/ssim $(find test/ringsim test/strapsim -name '*.java') src/com/ev/lumen/{RingLink,RingProto,Strap,StrapProto,Live}.java 2>&1 | grep -vE 'JAVA_TOOL|^Note' || true
 pids=()
-for part in 1 2 3; do java -cp $B/ssim:$JC com.ev.lumen.StrapSim $part > $B/ssim/$part.log 2>/dev/null & pids+=($!); done
+for part in 1 2 3 4; do java -cp $B/ssim:$JC com.ev.lumen.StrapSim $part > $B/ssim/$part.log 2>/dev/null & pids+=($!); done
 for pid in "${pids[@]}"; do wait "$pid" || { cat $B/ssim/*.log; exit 1; }; done
 grep -h "tests passed" $B/ssim/*.log
 

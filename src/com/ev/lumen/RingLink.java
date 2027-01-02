@@ -322,10 +322,11 @@ final class RingLink {
     private int[] waitOp(int type, long ms) throws Exception {
         long end = SystemClock.elapsedRealtime() + ms;
         while (true) {
+            giveWay();
             long left = end - SystemClock.elapsedRealtime();
             if (left <= 0) return null;
-            int[] o = ops.poll(left, TimeUnit.MILLISECONDS);
-            if (o == null) return null;
+            int[] o = ops.poll(Math.min(left, SLICE_MS), TimeUnit.MILLISECONDS);
+            if (o == null) continue;
             if (o[0] == OP_CONN && o[2] != BluetoothProfile.STATE_CONNECTED && type != OP_CONN)
                 throw linkLost();
             if (o[0] == type) return o;
@@ -363,7 +364,9 @@ final class RingLink {
         long began = SystemClock.elapsedRealtime();
         sc.startScan(f, new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scb);
         try {
-            if (observed.await(ms, TimeUnit.MILLISECONDS) && failure.get() < 0) {
+            long until = began + ms;
+            while (!observed.await(Math.max(0, Math.min(SLICE_MS, until - SystemClock.elapsedRealtime())), TimeUnit.MILLISECONDS) && SystemClock.elapsedRealtime() < until) giveWay();
+            if (observed.getCount() == 0 && failure.get() < 0) {
                 // Give a second nearby ring time to appear; never guess which to configure.
                 known.await(SCAN_SETTLE_MS, TimeUnit.MILLISECONDS);
             }
@@ -403,7 +406,7 @@ final class RingLink {
         say("Connecting to the ring");
         try { open(d); }
         catch (Exception first) {
-            close();
+            close(); giveWay();
             boolean silent = first instanceof NoAnswer;
             t("first connection " + (silent ? "not answered" : "refused"));
             if (silent && !again) throw first;
@@ -530,7 +533,13 @@ final class RingLink {
             if (disconnected) throw linkLost();
             long left = deadline - SystemClock.elapsedRealtime();
             if (left <= 0) throw new Lost("The ring did not finish its reply. Try syncing again.");
-            byte[] n = notes.poll(Math.min(left, quietMs), TimeUnit.MILLISECONDS);
+            byte[] n = null;
+            for (long quiet = SystemClock.elapsedRealtime() + Math.min(left, quietMs); n == null && !disconnected; ) {
+                giveWay();
+                long rest = quiet - SystemClock.elapsedRealtime();
+                if (rest <= 0) break;
+                n = notes.poll(Math.min(rest, SLICE_MS), TimeUnit.MILLISECONDS);
+            }
             if (disconnected) throw linkLost();
             if (n == null) { t("sent " + sentKind(req) + ", quiet after " + kinds(out)); return out; }
             if (seen != null) seen.bytes(bytes += n.length);
@@ -774,7 +783,7 @@ final class RingLink {
        that is cut off resumes where it stopped. */
     SyncResult sync() throws Exception {
         if (!BUSY.compareAndSet(false, true)) { if (ready()) close(); throw new Exception("The ring is busy. Try again in a moment."); }
-        try { if (!ready()) dropWarm(); return syncLocked(); } finally { BUSY.set(false); }
+        try { reading = true; if (wantedAt > 0) throw new Exception(FIRST); if (!ready()) dropWarm(); return syncLocked(); } finally { reading = false; BUSY.set(false); }
     }
 
     /* A lost link used to end the sync. 0.130: the ring is connected again and the read carries on from the last batch
@@ -793,6 +802,7 @@ final class RingLink {
         byte[] key = RingProto.unhex(hexKey);
         Reading rd = new Reading();
         lapStart();
+        polite = true;
         try {
             int lost = 0, all = 0;
             Exception why = null;
@@ -842,7 +852,7 @@ final class RingLink {
             if (rd.batches > 0) lap("read, " + rd.batches + (rd.batches == 1 ? " batch" : " batches"));
             describe();
             return rd.res;
-        } finally { fast = false; lapEnd(); close(); }
+        } finally { polite = fast = false; lapEnd(); close(); }
     }
 
     /* 0.130: the ring's history, read in batches. Normal batches hold 255 events, and a night is many thousands, so most
@@ -1046,8 +1056,19 @@ final class RingLink {
     /* 0.133.9: a workout waits for a sync that is under way, and for the page to have saved what it read. */
     static volatile boolean syncing = false;
     private static volatile long savingUntil = 0;
+    /* A workout comes before a read of the ring's history, this page's or one in the background: none starts while it wants
+       the ring, and one under way gets ten seconds to finish. Most need no more; one that looks for a ring out of reach,
+       or reads a whole night, would keep the workout waiting for minutes. What it has read is saved batch by batch, so the
+       next read carries on from there. */
+    static final String FIRST = "Your workout comes first. Lumen reads the rest of the ring after it.";
+    static long YIELD_MS = 10000, SLICE_MS = 500;
+    private static volatile boolean reading = false;
+    private static volatile long wantedAt = 0; // since when a workout wants the ring, 0 when none does
+    static void want(boolean on) { if (!on) wantedAt = 0; else if (wantedAt == 0) wantedAt = Math.max(1, SystemClock.elapsedRealtime()); }
+    private void giveWay() throws Exception { long w = wantedAt; if (polite && w > 0 && SystemClock.elapsedRealtime() - w > YIELD_MS) throw new Exception(FIRST); }
+    private boolean polite = false; // this link only reads the history
     static void saving(boolean on) { savingUntil = on ? SystemClock.elapsedRealtime() + 20000 : 0; }
-    static boolean taken() { return syncing || SystemClock.elapsedRealtime() < savingUntil; }
+    static boolean taken() { return syncing || reading || SystemClock.elapsedRealtime() < savingUntil; }
     void live(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long maxMs, int[] workout) throws Exception {
         if (!BUSY.compareAndSet(false, true)) throw new Exception("The ring is busy. Try again in a moment.");
         int feature = workout == null ? RingProto.FEATURE_DAYTIME_HR : RingProto.FEATURE_EXERCISE_HR;
@@ -1107,7 +1128,20 @@ final class RingLink {
     private void startExercise(int[] w) throws Exception {
         if (!RingProto.accepted(RingProto.findExt(request(RingProto.reqWorkoutHr(w[0], w[1], w[2]), ext(0x2a), QUIET_MS), 0x2a))
             || !RingProto.accepted(RingProto.findExt(request(RingProto.reqSetFeatureMode(RingProto.FEATURE_EXERCISE_HR, RingProto.MODE_REQUESTED), ext(0x23), QUIET_MS), 0x23)))
-            throw new Exception("The ring did not start its workout heart rate.");
+            throw new Refused();
+    }
+    private static final class Refused extends Exception { Refused() { super("The ring did not start its workout heart rate."); } }
+    /* A ring that says no to one kind of workout is put back to its own ways and asked for the next. Returns the kind it took. */
+    private int startAny(int[] kinds, int kind, int[] w) throws Exception {
+        for (int i = 0; ; i++) {
+            try { startExercise(new int[]{ kinds[kind], w[1], w[2] }); return kind; }
+            catch (Refused e) {
+                t("workout heart rate: kind " + kinds[kind] + " refused");
+                if (i >= kinds.length) throw e; // the first one twice: it may only have been busy with something of its own
+                request(RingProto.reqSetFeatureMode(RingProto.FEATURE_EXERCISE_HR, RingProto.MODE_AUTOMATIC), ext(0x23), QUIET_MS);
+                kind = (kind + 1) % kinds.length;
+            }
+        }
     }
 
     /* The kinds tried in turn when the ring takes the workout but gives no number: the one asked for, walking, running. */
@@ -1120,7 +1154,7 @@ final class RingLink {
     private void exercise(Beat out, java.util.concurrent.atomic.AtomicBoolean stop, long end, int[] w) throws Exception {
         int[] kinds = kinds(w[0]);
         int kind = 0, over = 0;
-        startExercise(w);
+        kind = startAny(kinds, kind, w);
         out.state("live");
         hush = true;
         byte[] last = null;
@@ -1138,13 +1172,13 @@ final class RingLink {
                     hush = false;
                     t("workout heart rate: no number for " + (t0 - heard) / 1000 + " s (" + how + "), started over as kind " + kinds[kind]);
                     try { request(RingProto.reqSetFeatureMode(RingProto.FEATURE_EXERCISE_HR, RingProto.MODE_AUTOMATIC), ext(0x23), QUIET_MS); } catch (Exception e) { if (disconnected) throw linkLost(); }
-                    startExercise(new int[]{ kinds[kind], w[1], w[2] });
+                    kind = startAny(kinds, kind, w);
                     hush = true;
                     heard = SystemClock.elapsedRealtime(); check = heard + CHECK_MS; last = null;
                 } else if (t0 >= check) {
                     check = t0 + CHECK_MS;
                     RingProto.Packet st = RingProto.findExt(request(RingProto.reqParamRead(RingProto.FEATURE_EXERCISE_HR), ext(0x21), QUIET_MS), 0x21);
-                    if (st != null && st.payload.length > 2 && st.u8(2) != RingProto.MODE_REQUESTED) { hush = false; t("workout heart rate had stopped (mode " + st.u8(2) + "), started again"); startExercise(new int[]{ kinds[kind], w[1], w[2] }); hush = true; }
+                    if (st != null && st.payload.length > 2 && st.u8(2) != RingProto.MODE_REQUESTED) { hush = false; t("workout heart rate had stopped (mode " + st.u8(2) + "), started again"); kind = startAny(kinds, kind, w); hush = true; }
                 }
                 RingProto.Packet p = RingProto.findExt(request(RingProto.reqFeatureLatest(RingProto.FEATURE_EXERCISE_HR), ext(0x25), QUIET_MS), 0x25);
                 asked++;
