@@ -13,7 +13,9 @@
     'Mood swings', 'Irritable', 'Anxious', 'Low mood', 'Cravings', 'Nausea', 'Trouble sleeping', 'Hot flashes', 'Joint pain', 'Muscle aches'];
   var BLEED = { light: 1, medium: 1, heavy: 1 };
 
-  function dnum(d) { return Math.floor(Date.parse(d + 'T12:00:00Z') / 864e5); }
+  // A day as a number, remembered: a phase for every day there is asks for the same few period days each time.
+  var DN = new Map();
+  function dnum(d) { var n = DN.get(d); if (n === undefined) { if (DN.size > 5000) DN.clear(); DN.set(d, n = Math.floor(Date.parse(d + 'T12:00:00Z') / 864e5)); } return n; }
   function dstr(n) { return new Date(n * 864e5).toISOString().slice(0, 10); }
   function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
 
@@ -82,11 +84,11 @@
      faster and breathing quicker for about two weeks, and none of that is illness or poor recovery. The current cycle
      is judged by the usual length, so it needs two complete ones. A period that is late is still after. */
   function sides(log, today) {
-    var P = periods(log, today), st = status(log, today), memo = {};
+    var P = periods(log, today).map(function (p) { return { a: dnum(p.start), z: dnum(p.end) }; }), st = status(log, today), from = st.enough ? dnum(st.lastStart) : 0, memo = {};
     return function (day) {
       if (day in memo) return memo[day];
-      var x = dnum(day), off = null, n = st.enough ? x - dnum(st.lastStart) + 1 : 0;
-      for (var i = 0; i + 1 < P.length; i++) { var a = dnum(P[i].start), L = dnum(P[i + 1].start) - a; if (x >= a && x < a + L && L >= 15 && L <= 60) { if (x <= dnum(P[i].end)) return memo[day] = 'before'; off = x - a + 1 - (L - 14); } }
+      var x = dnum(day), off = null, n = st.enough ? x - from + 1 : 0;
+      for (var i = 0; i + 1 < P.length; i++) { var a = P[i].a, L = P[i + 1].a - a; if (x >= a && x < a + L && L >= 15 && L <= 60) { if (x <= P[i].z) return memo[day] = 'before'; off = x - a + 1 - (L - 14); } }
       if (off === null && n >= 1 && n <= st.avgLen + 14 && day <= today) { if (day <= st.lastEnd) return memo[day] = 'before'; off = n - (st.avgLen - 14); }
       // Two days either side of the estimate it could be either half, so it is compared with neither.
       return memo[day] = off === null || Math.abs(off) <= 2 ? null : off > 0 ? 'after' : 'before';

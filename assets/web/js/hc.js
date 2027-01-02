@@ -302,7 +302,7 @@
   function minsOf(at) { var m = /^(\d{4}-\d\d-\d\d)T(\d\d):(\d\d)/.exec(at || ''); return m ? Date.parse(m[1] + 'T00:00:00Z') / 60000 + (+m[2]) * 60 + (+m[3]) : null; }
   function auto(raw, S) {
     var out = { entries: [], steps: {} }, log = (S && S.log) || [], days = (S && S.days) || {}, ids = {};
-    log.forEach(function (e) { ids[e.id] = 1; });
+    if ((raw.ex || []).length) log.forEach(function (e) { ids[e.id] = 1; }); // most reads bring no workout
     // The same workout from two apps is one workout: the ring maker's copy, else the one with heart rate, else the longer.
     var rank = function (x) { return (x.o === RING_APP ? 1e7 : 0) + (x.hrz ? 1e6 : 0) + (+x.min || 0); };
     var taken = log.filter(function (e) { return e.src === 'hc' && (e.type === 'cardio' || e.type === 'workout'); }).map(function (e) { var m = /^hc-(.*)-(\d+)$/.exec(e.id); return { app: m ? m[1] : '', t: minsOf(e.at), min: e.min || 0, del: !!e.del }; });

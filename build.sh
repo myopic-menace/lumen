@@ -140,6 +140,7 @@ TZ=America/Denver node test/ringwhy.test.js | tail -1
 TZ=America/Denver node test/ringwhy.smoke.js | tail -1
 node test/longstress.test.js | tail -1
 TZ=America/Denver node test/strapring.smoke.js | tail -1
+TZ=America/Denver node test/speed.smoke.js | tail -1
 tools/more-tests.sh
 
 echo "▸ Ring protocol tests (Java)"

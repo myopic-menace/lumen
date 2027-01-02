@@ -347,14 +347,15 @@
   function touch() { rev++; }
   function index(S) {
     if (IX && IX.log === S.log && IX.n === S.log.length && IX.rev === rev) return IX;
-    var byDay = {};
+    var byDay = {}, kinds = Object.create(null);
     for (var i = 0; i < S.log.length; i++) {
       var e = S.log[i];
       if (!e || e.del) continue;
       (byDay[e.day] || (byDay[e.day] = [])).push(e);
+      (kinds[e.type] || (kinds[e.type] = [])).push(e);
     }
     Object.keys(byDay).forEach(function (d) { byDay[d].sort(byTime); });
-    IX = { log: S.log, n: S.log.length, rev: rev, byDay: byDay };
+    IX = { log: S.log, n: S.log.length, rev: rev, byDay: byDay, kinds: kinds };
     return IX;
   }
 
@@ -838,7 +839,7 @@
      The caller gets its own copy, as before. */
   function ofType(S, type) {
     var ix = index(S), T = ix.byType || (ix.byType = {}), l = T[type];
-    if (!l) { l = []; for (var i = 0; i < S.log.length; i++) { var e = S.log[i]; if (e && !e.del && e.type === type) l.push(e); } T[type] = l.sort(byTime); }
+    if (!l) l = T[type] = (ix.kinds[type] || []).slice().sort(byTime);
     return l.slice();
   }
   function days(S) {

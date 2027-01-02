@@ -11,7 +11,8 @@
 (function (root) {
   'use strict';
   var DAYS = 90, NEED = 30, FREE = 8, WORK = 12, EARLY = 144, LATE = 255, LEAST = 420, MOST = 540;
-  function addDays(d, n) { var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
+  // score.js steps a plain date with arithmetic, to the same answer; on its own, through Date.
+  function addDays(d, n) { if (root.LumenScore) return root.LumenScore.addDays(d, n); var t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
   function median(a) { var s = a.slice().sort(function (x, y) { return x - y; }), h = s.length >> 1; return s.length ? (s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2) : null; }
   function srcs() { return root.LumenSources || (typeof require === 'function' ? require('./sources.js') : null); }
   function wrap(m) { return ((Math.round(m) % 1440) + 1440) % 1440; }
