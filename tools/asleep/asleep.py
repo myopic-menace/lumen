@@ -36,6 +36,11 @@ def asleep():
     if 'IDLE' not in sh('dumpsys deviceidle get deep'): note('the phone would not go to sleep: ' + s)
 def awake(): sh('dumpsys deviceidle unforce; dumpsys battery reset; input keyevent 224; wm dismiss-keyguard')
 def posted(): return sh(f'dumpsys notification --noredact | grep -A60 "pkg={PKG}"')
+def code(k): # as Java's String.hashCode, which numbers a reminder's notification
+    h = 0
+    for ch in k: h = (31 * h + ord(ch)) & 0xffffffff
+    return h - (1 << 32) if h >> 31 else h
+def in_shade(*keys): l = sh('cmd notification list'); return [k for k in keys if f'|{PKG}|{code(k)}|' in l]
 def until(f, secs, step=3):
     t = time.time()
     while time.time() - t < secs:
@@ -123,12 +128,12 @@ time.sleep(4); check('the next read is set', 'com.ev.lumen' in sh(f'dumpsys jobs
 print('▸ The same with Lumen still open behind another app, and a glass tapped there')
 def glasses(): return len([e for e in js('state.json').get('log', []) if e.get('type') == 'water'])
 def front(): sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(10)
-had = glasses(); end(); front(); sh('input keyevent 3'); time.sleep(2); p = pid()
+had = glasses(); end(); was = in_shade(f's:gone:{day}:morning', 'n:test'); front(); sh('input keyevent 3'); time.sleep(2); p = pid()
 sh(f'am broadcast -a com.ev.lumen.WATER -n {PKG}/.Phone'); time.sleep(1)
 made = day_read('run', False); until(filled, 60, 0.5)
 check('the glass is saved in the background', glasses() == had + 1 and not js('actions.json').get('items'), f'{had} before, {glasses()} now')
-front(); sh('input keyevent 3'); time.sleep(3); left = posted()
-check('opening Lumen takes down the reminder that is no longer needed, and no other', 'No longer needed' not in left and 'Made-up reminder' in left, left[:300])
+front(); sh('input keyevent 3'); time.sleep(3)
+check('opening Lumen takes down the reminder that is no longer needed, and no other', f's:gone:{day}:morning' in was and in_shade(f's:gone:{day}:morning', 'n:test') == ['n:test'], f'{was} before, now: ' + sh('cmd notification list'))
 check('and still there after Lumen was opened and left again', glasses() == had + 1 and pid() == p, f'{glasses()} glasses' + ('' if pid() == p else ', but Lumen had been ended meanwhile'))
 
 print('▸ Android takes the page\'s memory back halfway')
