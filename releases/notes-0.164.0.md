@@ -15,6 +15,7 @@
 - Oxygen dips at night are counted a new way, checked against sleep clinic nights. Dips from before start fresh.
 - Sleep stages agree better with sleep lab experts. Nights still on the phone are estimated again.
 - A very short night, under 3 hours, is saved when the ring shows you were up the rest of it.
+- Daytime heart rate no longer drops to 50 or 60 for five minutes when your hand was moving.
 - The Steps page says when your phone missed some.
 
 **Workouts**
@@ -39,3 +40,4 @@
 - Restoring a backup on a new phone fills in the days since right away.
 - The night the clocks change counts as on time, so it can score a few points higher.
 - Cycle phases wait until two cycles are known.
+- In your first weeks, Health and the roadmap ask for the same cardio.
