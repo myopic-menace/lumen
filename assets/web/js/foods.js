@@ -366,7 +366,7 @@
      fifteen fries, never fifteen orders. The second number is the fewest that are pieces: "2 fries" are two orders. */
   var PIECES = { 'Sushi roll': [8, 3], 'Nachos, loaded': [30, 3], 'Nachos with cheese': [30, 3], 'Cheese fries': [40, 3], 'Chick-fil-A waffle fries': [20, 3], 'Cheese curds, fried': [20, 3], 'Pretzel bites with cheese': [15, 3], 'Egg whites': [3.7, 1], 'Almonds': [23, 1], 'Walnuts': [7, 1], 'Cashews': [18, 1], 'Peanuts': [28, 1], 'Pistachios': [49, 1], 'Pecans': [19, 1], 'Macadamia nuts': [11, 1], 'Mixed nuts': [20, 3], 'Strawberries': [12, 1], 'Blueberries': [105, 1], 'Raspberries': [65, 1],
     'Blackberries': [30, 1], 'Grapes': [30, 1], 'Cherries': [17, 1], 'Raisins': [85, 5], 'Potato chips': [15, 3], 'Tortilla chips': [10, 3], 'Nacho cheese tortilla chips': [11, 3], 'Corn chips': [32, 3], 'Pretzels': [17, 3], 'Shrimp, cooked': [16, 1], 'French fries': [40, 3], 'McDonald\'s fries': [45, 3],
-    'Curly fries': [25, 3], 'Sweet potato fries': [25, 3], 'Ravioli': [12, 2], 'Falafel wrap': [9, 2], 'M&M\'s': [55, 3], 'Peanut M&M\'s': [21, 3], 'Jelly beans': [10, 2], 'Green beans, cooked': [23, 3], 'Brussels sprouts, roasted': [8, 1], 'Dried fruit': [6, 1], 'Edamame, in the pod': [31, 5], 'Milk chocolate bar': [10, 1], 'Mushrooms, cooked': [4, 1], 'Celery sticks': [25, 2] };
+    'Curly fries': [25, 3], 'Sweet potato fries': [25, 3], 'Ravioli': [12, 2], 'Falafel wrap': [9, 2], 'M&M\'s': [55, 3], 'Peanut M&M\'s': [21, 3], 'Jelly beans': [10, 2], 'Green beans, cooked': [23, 3], 'Brussels sprouts, roasted': [8, 1], 'Dried fruit': [6, 1], 'Edamame, in the pod': [31, 5], 'Milk chocolate bar': [10, 1], 'Mushrooms, cooked': [4, 1], 'Celery sticks': [25, 2], 'Wheat Thins': [16, 1], 'Triscuits': [6, 1], 'Fig bars': [2, 1], 'Asparagus': [6, 2] };
   function pieceOf(name, nouns) {
     if (nouns.indexOf('baby') >= 0 && /^Carrot/.test(name)) return [6, 1]; if (nouns.indexOf('cherry') >= 0 && /^Tomato/.test(name) || nouns.indexOf('grape') >= 0 && /^Tomato/.test(name)) return [7, 1];
     if (name === 'Cheese crackers') return nouns.indexOf('goldfish') >= 0 ? [54, 3] : [27, 3]; if (name === 'Gummy candy') return nouns.indexOf('skittle') >= 0 ? [26, 3] : null;
@@ -425,8 +425,8 @@
     var kind = '', pc = !sz && t && !(x.id && !x.words && !G[bu] && !ML[bu]) && !(/^(?:wrap|sandwich|bowl|burrito|sub|plate|taco)$/.test(bu) && nouns.indexOf(bu) >= 0) && pieceOf(t.name, nouns);
     // "A few fries", "a couple chips": some of the pieces, never that many orders or bags.
     if (pc && pc[1] >= 3 && a.pair && q === 2) { a.many = true; return { qty: q, unit: 'pieces', f: q / pc[0] * scale * a.k }; }
-    if (a.few && !G[bu] && !ML[bu] && (pc && pc[1] >= 3 || /^(?:order|plate|bowl|basket|bag|box|share|meal)$/.test(bu) && nouns.indexOf(bu) < 0)) { a.many = true; f = pc ? q * 2 / pc[0] * scale * a.k : .25; return pc ? { qty: q * 2, unit: 'pieces', f: f } : end(null); }
-    if (pc && !a.few && q >= pc[1]) { f = q / pc[0] * scale * a.k; return { qty: q, unit: q === 1 ? 'piece' : 'pieces', f: f }; }
+    if (a.few && !G[bu] && !ML[bu] && (pc && (pc[1] >= 3 || bu === 'cracker') || /^(?:order|plate|bowl|basket|bag|box|share|meal)$/.test(bu) && nouns.indexOf(bu) < 0)) { a.many = true; f = pc ? q * 2 / pc[0] * scale * a.k : .25; return pc ? { qty: q * 2, unit: 'pieces', f: f } : end(null); }
+    if (pc && (!a.few || !G[bu] && !ML[bu]) && q >= pc[1]) { f = q / pc[0] * scale * a.k; return { qty: q, unit: q === 1 ? 'piece' : 'pieces', f: f }; }
     if (a.few && (G[bu] || ML[bu])) { f = .5; a.many = true; } // "a few chips" is half a bag, not three ounces
     else if (nouns.indexOf(stem(bu)) >= 0) f = q / bq * (/^half /.test(x.unit) ? 2 : 1);
     else {
