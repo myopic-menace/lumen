@@ -85,7 +85,7 @@ async function sync(state, W) { const A = open(state, W); A.o.clock.now += 40 * 
 
   // The roadmap's look ahead once wrote into the length of time Health shows.
   const H = s => { const A = app(Object.assign(plain(seed), { hrAge: 38, sex: 'm', heightCm: 180, longPlan: { seen: true } }), { native: true, clock: clock() }); A.tab('trends'); A.click('vtopic', 'move');
-    if (s) { A.click('mwhopen', 'move'); A.click('mopen', 'roadmap'); A.click('mroadmore', 'look'); assert.ok(/Follow the plan and expect/.test(A.text()), A.text().slice(0, 300)); A.back(); A.tab('trends'); A.click('vtopic', 'move'); } return A.html(); };
+    if (s) { A.click('mwhopen', 'move'); A.click('mopen', 'roadmap'); A.click('mroadmore', 'look'); assert.ok(/Follow the plan and expect/.test(A.text()), A.text().slice(0, 300)); A.back(); A.click('mback'); A.click('mback'); } return A.html(); };
   ok('Health is the same after the roadmap and its look ahead', H(true) === H(false));
 
   const auto = (idle, text) => {
